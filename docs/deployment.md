@@ -506,3 +506,25 @@ The only way to catch this class of bug is to assert the migration itself —
 `StockMovementStatusBackfillTest` checks the column is nullable and that a row
 with a `NULL` status is backfilled — or to run against a database that already
 has the old shape.
+## Chapa payment gateway environment (sandbox default)
+
+Chapa is optional; set `CHAPA_ENABLED=false` to rely solely on manual payment methods.
+When `CHAPA_ENABLED=true`, the backend validates configuration at startup and refuses to
+start if any required value is missing. **Sandbox is the default.** Never commit keys.
+
+| Variable | Required | Notes |
+|---|---|---|
+| `CHAPA_ENABLED` | yes | `true` / `false`. |
+| `CHAPA_MODE` | no | `sandbox` (default) / `live`. `live` requires a production profile; blocked in dev/test. |
+| `CHAPA_SECRET_KEY` | when enabled | Chapa secret key; sandbox requires test key `CHASECK_TEST-...`. Server-side only. |
+| `CHAPA_BASE_URL` | no | `https://api.chapa.co/v1`. https only. |
+| `CHAPA_CALLBACK_URL` | when enabled | public URL `.../api/v1/payments/chapa/callback`. |
+| `CHAPA_RETURN_URL` | when enabled | browser return URL `.../payments/chapa/return`. |
+| `CHAPA_WEBHOOK_SECRET` | when enabled | webhook secret hash (HMAC-SHA256); match Chapa dashboard. |
+| `CHAPA_CONNECT_TIMEOUT_MS` / `CHAPA_READ_TIMEOUT_MS` | no | HTTP timeouts. |
+| `CHAPA_VERIFY_MAX_ATTEMPTS` | no | bounded verification retries (1..5). |
+| `SPRING_PROFILES_ACTIVE` | no | `chapa-sandbox`, or `prod,chapa-live` for live. |
+
+Frontend optional hint `NEXT_PUBLIC_CHAPA_ENABLED`; authoritative source is backend
+`/api/v1/payments/chapa/status`. No Chapa secret is exposed to the frontend. Full details:
+[docs/payments-chapa.md](payments-chapa.md).

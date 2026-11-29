@@ -16,6 +16,7 @@ interface Payment {
   id: string | number;
   date: string | null;
   reference: string | null;
+  externalReference: string | null;
   type: string | null;
   party: string | null;
   partyType: string | null;
@@ -64,6 +65,7 @@ function normalizePayment(payment: ApiPayment): Payment {
     date: payment.date ?? payment.createdAt ?? null,
 
     reference: payment.reference ?? null,
+    externalReference: payment.externalReference ?? null,
 
     // A payment row carries no customer or supplier name — only the order it
     // settles. Without this fallback the Party column was always an em dash,
@@ -138,14 +140,14 @@ export default function PaymentsPage() {
         // reference — which it does for every row the API produces, since a
         // payment carries no customer name — the same string appeared under both
         // Reference and Party.
-        render: (value) => (
-          <span className="font-mono text-xs">{String(value ?? "—")}</span>
+        render: (value, row) => (
+          <div><span className="font-mono text-xs">{String(value ?? "�")}</span>{row.externalReference && (<p className="text-[10px] text-gray-500 font-mono">ext: {row.externalReference}</p>)}</div>
         ),
       },
       {
         key: "type",
         label: "Type",
-        render: (value) => (
+        render: (value, row) => (
           <Badge variant={isReceived(value as string | null) ? "success" : "danger"}>
             {isReceived(value as string | null) ? "Received (In)" : "Made (Out)"}
           </Badge>
@@ -168,7 +170,7 @@ export default function PaymentsPage() {
       {
         key: "method",
         label: "Method",
-        render: (value) => (
+        render: (value, row) => (
           <span className="capitalize">{String(value ?? "—")}</span>
         ),
       },
@@ -219,3 +221,10 @@ export default function PaymentsPage() {
     </div>
   );
 }
+
+
+
+
+
+
+

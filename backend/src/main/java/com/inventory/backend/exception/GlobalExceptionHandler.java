@@ -251,6 +251,64 @@ public ResponseEntity<ApiResponse<Void>> handleConflict(DataIntegrityViolationEx
                 "Authentication failed. Please check your details and try again.");
     }
 
+    // ---- Chapa payment integration ----
+
+    @ExceptionHandler(com.inventory.backend.chapa.ChapaConfigurationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleChapaConfiguration(
+            com.inventory.backend.chapa.ChapaConfigurationException ex) {
+        // Fail safe: Chapa misconfiguration never degrades to a silent success.
+        log.error("Chapa configuration problem: {}", ex.getMessage());
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "CHAPA_NOT_CONFIGURED",
+                "Chapa payments are not available right now. No payment was recorded.");
+    }
+
+    @ExceptionHandler(com.inventory.backend.chapa.ChapaPaymentException.class)
+    public ResponseEntity<ApiResponse<Void>> handleChapaPayment(
+            com.inventory.backend.chapa.ChapaPaymentException ex) {
+        return build(HttpStatus.BAD_REQUEST, "CHAPA_PAYMENT_ERROR", ex.getMessage());
+    }
+
+    @ExceptionHandler(com.inventory.backend.chapa.ChapaTransactionNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleChapaNotFound(
+            com.inventory.backend.chapa.ChapaTransactionNotFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, "CHAPA_TRANSACTION_NOT_FOUND", ex.getMessage());
+    }
+
+    @ExceptionHandler(com.inventory.backend.chapa.ChapaAccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleChapaAccessDenied(
+            com.inventory.backend.chapa.ChapaAccessDeniedException ex) {
+        return build(HttpStatus.FORBIDDEN, "CHAPA_ACCESS_DENIED", ex.getMessage());
+    }
+
+    @ExceptionHandler(com.inventory.backend.chapa.ChapaInitializationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleChapaInitialization(
+            com.inventory.backend.chapa.ChapaInitializationException ex) {
+        // Nothing is credited; the local record is not left completed.
+        return build(HttpStatus.BAD_GATEWAY, "CHAPA_INITIALIZATION_FAILED",
+                "Could not initialize a Chapa payment. No payment was recorded. Please try again.");
+    }
+
+    @ExceptionHandler(com.inventory.backend.chapa.ChapaVerificationUnavailableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleChapaVerificationUnavailable(
+            com.inventory.backend.chapa.ChapaVerificationUnavailableException ex) {
+        // Pending state preserved; safe retry.
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "CHAPA_VERIFICATION_UNAVAILABLE",
+                "Could not verify the payment with Chapa right now. It is still pending; please retry.");
+    }
+
+    @ExceptionHandler(com.inventory.backend.chapa.ChapaApiException.class)
+    public ResponseEntity<ApiResponse<Void>> handleChapaApi(
+            com.inventory.backend.chapa.ChapaApiException ex) {
+        return build(HttpStatus.BAD_GATEWAY, "CHAPA_API_ERROR",
+                "Chapa rejected the request. No payment was recorded.");
+    }
+
+    @ExceptionHandler(com.inventory.backend.chapa.ChapaException.class)
+    public ResponseEntity<ApiResponse<Void>> handleChapa(com.inventory.backend.chapa.ChapaException ex) {
+        return build(HttpStatus.BAD_GATEWAY, "CHAPA_ERROR",
+                "Chapa payment processing failed. No payment was recorded.");
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGeneral(Exception ex) {
         log.error("Unhandled exception (requestId={})", MDC.get(RequestIdFilter.MDC_REQUEST_ID_KEY), ex);

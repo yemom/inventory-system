@@ -68,7 +68,7 @@ public class FinanceService {
         if (amount == null || amount.signum() <= 0) {
             throw new IllegalArgumentException("A payment must be for a positive amount.");
         }
-        SaleOrder sale = saleOrderRepository.findById(saleOrderId)
+        SaleOrder sale = saleOrderRepository.findByIdForUpdate(saleOrderId)
                 .orElseThrow(() -> new IllegalArgumentException("Sale not found: id=" + saleOrderId));
 
         BigDecimal already = paymentRepository.sumCompletedForSale(saleOrderId);
@@ -100,7 +100,9 @@ public class FinanceService {
                 .build();
         Payment saved = paymentRepository.save(payment);
 
-        BigDecimal paidNow = already.add(amount);
+        // Amount paid is recomputed from the authoritative completed payment
+        // ledger, not a running counter, so it cannot drift.
+        BigDecimal paidNow = paymentRepository.sumCompletedForSale(saleOrderId);
         sale.setAmountPaid(paidNow);
         sale.setPaymentStatus(paidNow.compareTo(invoiceTotal) >= 0 ? "PAID" : "PARTIAL");
         saleOrderRepository.save(sale);
@@ -112,6 +114,9 @@ public class FinanceService {
                         sale.getOrderNumber(), saved.getPaymentMethod()));
         return saved;
     }
+
+    /** Payment method recorded for verified Chapa gateway settlements. */
+    public static final String PAYMENT_METHOD_CHAPA = "CHAPA";
 
     /**
      * Records money paid to a supplier against a purchase order.
@@ -343,7 +348,7 @@ public class FinanceService {
     }
 
     private String nextPaymentReference() {
-        return "PAY-" + System.currentTimeMillis();
+        return "PAY-" + java.util.UUID.randomUUID();
     }
 
     private User currentUser() {

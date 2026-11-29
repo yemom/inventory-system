@@ -597,6 +597,8 @@ public class AccountingService {
         // standalone entries for payments that settled part or all of a receivable)
         List<Payment> payments = paymentRepository.findAll().stream()
                 .filter(pay -> pay.getDirection() != null)
+                // Only money that actually moved: pending/failed payments never hit accounting.
+                .filter(pay -> com.inventory.backend.model.Payment.STATUS_COMPLETED.equals(pay.getStatus()))
                 .collect(Collectors.toList());
         for (Payment pay : payments) {
             String payRef = pay.getReference();
