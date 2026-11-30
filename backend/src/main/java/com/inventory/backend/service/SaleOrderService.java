@@ -542,7 +542,13 @@ public class SaleOrderService {
                 .createdBy(currentUserEntity == null ? "system" : currentUserEntity.getUsername())
                 .createdByUser(currentUserEntity)
                 .build();
-        paymentRepository.save(payment);
+        // Chapa hosted-checkout sales record their payment ONLY after server-side
+        // verification (ChapaPaymentService); no pending payment row is created
+        // here, so a verified Chapa payment is exactly one incoming payment.
+        boolean chapa = "CHAPA".equalsIgnoreCase(saved.getPaymentMethod() == null ? "" : saved.getPaymentMethod());
+        if (!chapa) {
+            paymentRepository.save(payment);
+        }
 
         if ("UNPAID".equals(paymentStatus)) {
             saved.setAmountPaid(BigDecimal.ZERO);

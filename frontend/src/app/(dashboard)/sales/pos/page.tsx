@@ -32,6 +32,9 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { customersApi, type Customer } from "@/lib/api/customersApi";
 
 import { salesApi } from "@/lib/api/salesApi";
+import { paymentsApi } from "@/lib/api/paymentsApi";
+import { useChapaEnabled } from "@/hooks/useChapa";
+import { isSafeChapaCheckoutUrl } from "@/lib/payments/chapaCheckoutUrl";
 import { warehousesApi, type Warehouse } from "@/lib/api/warehousesApi";
 
 import type { Product } from "@/lib/api/productsApi";
@@ -65,7 +68,7 @@ interface ReceiptOrder {
   discountAmount: number;
   taxAmount: number;
   total: number;
-  paymentMethod: "cash" | "bank" | "mobile";
+  paymentMethod: "cash" | "bank" | "mobile" | "chapa";
   tendered: number;
   change: number;
 }
@@ -96,14 +99,17 @@ export default function POSPage() {
 
   const [taxEnabled, setTaxEnabled] = useState<boolean>(true);
 
-  const [paymentMethod, setPaymentMethod] = useState<
-    "cash" | "bank" | "mobile"
-  >("cash");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank" | "mobile" | "chapa">("cash");
+
+  // Chapa sandbox: prevent duplicate submission while a checkout is starting.
+  const chapaInFlight = useRef(false);
 
   const [tenderedAmount, setTenderedAmount] = useState<string>("");
 
   const { user, hasPermission } = useAuth();
   const canCreateSale = hasPermission("SALE_CREATE");
+  const canCreatePayment = hasPermission("PAYMENT_CREATE");
+  const { data: chapaEnabled = false } = useChapaEnabled();
 
   /*
    * Where the goods come from.
@@ -472,21 +478,113 @@ export default function POSPage() {
       mobile: "MOBILE_MONEY",
     };
 
+    const saleItems = cart.map((item) => ({
+      productId: item.product.id,
+      quantity: item.quantity,
+      unitPrice: Number(item.product.sellingPrice || 0),
+      discount: 0,
+    }));
+
+    // ---------------- Chapa sandbox checkout ----------------
+    if (paymentMethod === "chapa") {
+      // Chapa only for real customers with an email (Chapa requires it).
+      if (!canCreatePayment) {
+        toast(
+          "error",
+          "Permission Denied",
+          "Your account does not have permission to take payments (PAYMENT_CREATE).",
+        );
+        return;
+      }
+      if (!customerObj) {
+        toast(
+          "warning",
+          "Customer required",
+          "Select a customer for Chapa payment.",
+        );
+        return;
+      }
+      if (total <= 0 || !Number.isFinite(total)) {
+        toast("error", "Invalid amount", "Amount must be a positive number.");
+        return;
+      }
+      if (chapaInFlight.current || submitting) {
+        return; // prevent duplicate submission
+      }
+      chapaInFlight.current = true;
+      setSubmitting(true);
+      try {
+        // 1. create the sale UNPAID + paymentMethod CHAPA (nothing collected yet)
+        const created = await salesApi.create({
+          customerName: customerObj.name,
+          customerId: Number(customerObj.id),
+          warehouseId: warehouseId ?? undefined,
+          discount: discountAmount,
+          tax: taxAmount,
+          paymentMethod: "CHAPA",
+          paymentStatus: "UNPAID",
+          idempotencyKey: idempotencyKey.current,
+          items: saleItems,
+        });
+        const saleOrderId = created?.id;
+        if (!saleOrderId) throw new Error("Sale could not be created");
+
+        const amount = Number(created?.finalAmount ?? created?.total ?? total);
+        // 2. initialize Chapa hosted checkout (server validates everything)
+        const init = await paymentsApi.chapaInitialize({
+          saleOrderId,
+          amount,
+          currency: "ETB",
+          customerEmail: customerObj.email ?? undefined,
+          phoneNumber: customerObj.phone ?? undefined,
+          idempotencyKey: `pos-${idempotencyKey.current}-${saleOrderId}`,
+        });
+        const checkoutUrl = init?.checkoutUrl;
+        // 3. redirect to Chapa's real hosted checkout; no fake checkout page
+        if (
+          typeof checkoutUrl !== "string" ||
+          !isSafeChapaCheckoutUrl(checkoutUrl)
+        ) {
+          throw new Error("Chapa did not return a valid checkout URL");
+        }
+        toast(
+          "success",
+          "Redirecting to Chapa",
+          "Complete payment on Chapa's secure checkout.",
+        );
+        await queryClient.invalidateQueries({ queryKey: ["sales"] });
+        await queryClient.invalidateQueries({ queryKey: ["payments"] });
+        window.location.assign(checkoutUrl);
+        return; // browser navigates away; nothing is marked paid here
+      } catch (error: unknown) {
+        const responseError = error as {
+          response?: { data?: { message?: string } };
+          message?: string;
+        };
+        const message =
+          responseError?.response?.data?.message ??
+          responseError?.message ??
+          "Unable to start Chapa payment. Please try again.";
+        toast("error", "Chapa payment failed", String(message));
+      } finally {
+        chapaInFlight.current = false;
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    // ---------------- existing manual payment methods ----------------
     const payload = {
       customerName: customerObj?.name ?? "Walk-in Customer",
       customerId: customerObj ? Number(customerObj.id) : undefined,
       warehouseId: warehouseId ?? undefined,
       discount: discountAmount,
       tax: taxAmount,
-      paymentMethod: paymentMethodMap[paymentMethod],
+      paymentMethod:
+        paymentMethodMap[paymentMethod as "cash" | "bank" | "mobile"],
       paymentStatus: "PAID",
       idempotencyKey: idempotencyKey.current,
-      items: cart.map((item) => ({
-        productId: item.product.id,
-        quantity: item.quantity,
-        unitPrice: Number(item.product.sellingPrice || 0),
-        discount: 0,
-      })),
+      items: saleItems,
     };
 
     try {
@@ -500,29 +598,39 @@ export default function POSPage() {
       const selectedWarehouseObj = warehouses.find((w) => w.id === warehouseId);
       const receiptItems: ReceiptItem[] = (created?.items ?? []).map(
         (item, idx) => ({
-              id: item.productId ?? item.id ?? idx,
-              name: item.productName ?? "Product",
-              sku: item.productSku ?? undefined,
-              quantity: item.quantity ?? 1,
-              unitPrice: Number(item.unitPrice ?? 0),
-              discount: Number(item.discount ?? 0),
-              total: Number(item.total ?? (Number(item.unitPrice ?? 0) * (item.quantity ?? 1))),
-            }),
+          id: item.productId ?? item.id ?? idx,
+          name: item.productName ?? "Product",
+          sku: item.productSku ?? undefined,
+          quantity: item.quantity ?? 1,
+          unitPrice: Number(item.unitPrice ?? 0),
+          discount: Number(item.discount ?? 0),
+          total: Number(
+            item.total ?? Number(item.unitPrice ?? 0) * (item.quantity ?? 1),
+          ),
+        }),
       );
 
       const orderData: ReceiptOrder = {
         reference,
-        customerName: created?.customerName ?? customerObj?.name ?? "Walk-in Customer",
-        cashierName: created?.cashier?.name ?? (user ? (user.fullName || user.username) : undefined),
+        customerName:
+          created?.customerName ?? customerObj?.name ?? "Walk-in Customer",
+        cashierName:
+          created?.cashier?.name ??
+          (user ? user.fullName || user.username : undefined),
         warehouseName: created?.warehouseName ?? selectedWarehouseObj?.name,
-        date: created?.createdAt ? new Date(created.createdAt).toISOString() : new Date().toISOString(),
+        date: created?.createdAt
+          ? new Date(created.createdAt).toISOString()
+          : new Date().toISOString(),
         items: receiptItems,
         subtotal: Number(created?.totalAmount ?? subtotal),
         discountAmount: Number(created?.discount ?? discountAmount),
         taxAmount: Number(created?.tax ?? taxAmount),
         total: Number(created?.finalAmount ?? created?.total ?? total),
         paymentMethod,
-        tendered: paymentMethod === "cash" ? tendered : Number(created?.finalAmount ?? total),
+        tendered:
+          paymentMethod === "cash"
+            ? tendered
+            : Number(created?.finalAmount ?? total),
         change: paymentMethod === "cash" ? change : 0,
       };
 
@@ -653,10 +761,10 @@ export default function POSPage() {
                     role="button"
                     tabIndex={isOutOfStock ? -1 : 0}
                     aria-disabled={isOutOfStock}
-                    aria-label={`${product.name}${isOutOfStock ? ' — out of stock' : ''}`}
+                    aria-label={`${product.name}${isOutOfStock ? " — out of stock" : ""}`}
                     onKeyDown={(event) => {
                       if (isOutOfStock) return;
-                      if (event.key === 'Enter' || event.key === ' ') {
+                      if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
                         addToCart(product);
                       }
@@ -769,16 +877,21 @@ export default function POSPage() {
                   ))}
                 </select>
               ) : warehouses.length === 1 ? (
-                <span className="rounded-lg bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700 dark:bg-gray-700 dark:text-gray-300" title="Active Warehouse">
+                <span
+                  className="rounded-lg bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700 dark:bg-gray-700 dark:text-gray-300"
+                  title="Active Warehouse"
+                >
                   {warehouses[0].name}
                 </span>
               ) : (
-                <span className="text-xs text-red-500">No active warehouse</span>
+                <span className="text-xs text-red-500">
+                  No active warehouse
+                </span>
               )}
             </div>
           </div>
 
-                    {/* Cart items */}
+          {/* Cart items */}
           <div className="flex-1 space-y-2.5 divide-y divide-gray-100 overflow-y-auto p-4 dark:divide-gray-700/50">
             {cart.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center py-16 text-center text-gray-400">
@@ -912,7 +1025,7 @@ export default function POSPage() {
             </div>
 
             {/* Payment methods */}
-            <div className="grid grid-cols-3 gap-1.5 pt-1">
+            <div className="grid grid-cols-2 gap-1.5 pt-1 sm:grid-cols-4">
               {[
                 {
                   id: "cash" as const,
@@ -929,6 +1042,10 @@ export default function POSPage() {
                   label: "Mobile",
                   icon: Smartphone,
                 },
+                // Chapa sandbox: shown only when enabled + PAYMENT_CREATE.
+                ...(chapaEnabled && canCreatePayment
+                  ? [{ id: "chapa" as const, label: "Chapa", icon: CreditCard }]
+                  : []),
               ].map((method) => {
                 const Icon = method.icon;
 
@@ -1071,17 +1188,12 @@ export default function POSPage() {
             {/* Items from persisted payload */}
             <div className="space-y-1.5 border-y py-2">
               {receiptOrder.items.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="flex justify-between gap-3"
-                >
+                <div key={idx} className="flex justify-between gap-3">
                   <span className="max-w-[200px] truncate">
                     {item.name} × {item.quantity}
                   </span>
 
-                  <span>
-                    {formatCurrency(item.total)}
-                  </span>
+                  <span>{formatCurrency(item.total)}</span>
                 </div>
               ))}
             </div>
@@ -1150,3 +1262,6 @@ export default function POSPage() {
     </div>
   );
 }
+
+
+

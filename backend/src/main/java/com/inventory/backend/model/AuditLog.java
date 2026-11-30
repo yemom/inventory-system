@@ -21,10 +21,10 @@ public class AuditLog {
     private String entityType;
     private String entityId;
 
-    @Lob
+    @Column(columnDefinition = "text")
     private String previousValue;
 
-    @Lob
+    @Column(columnDefinition = "text")
     private String newValue;
 
     private String ipAddress;
@@ -32,3 +32,4 @@ public class AuditLog {
     @CreationTimestamp
     private LocalDateTime timestamp;
 }
+

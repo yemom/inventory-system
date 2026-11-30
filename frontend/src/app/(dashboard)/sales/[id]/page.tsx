@@ -20,6 +20,8 @@ import Button from '@/components/ui/Button';
 import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import { salesApi, type SaleOrder } from '@/lib/api/salesApi';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
+import ChapaPayButton from '@/components/payments/ChapaPayButton';
+import ChapaRefundButton from '@/components/payments/ChapaRefundButton';
 
 const statusVariant: Record<string, 'success' | 'info' | 'default' | 'danger'> = {
   delivered: 'success',
@@ -191,6 +193,32 @@ export default function SaleOrderDetailPage() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Chapa sandbox payment (hidden when disabled / no permission) */}
+        {(finalTotal - paidAmount) > 0 && order.paymentStatus !== 'REFUNDED' && order.status !== 'CANCELLED' && (
+          <Card>
+            <CardContent className="p-4">
+              <h2 className="mb-3 font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
+                <CreditCard size={18} className="text-blue-500" />
+                Pay with Chapa
+              </h2>
+              <ChapaPayButton
+                saleOrderId={order.id}
+                amount={finalTotal - paidAmount}
+                currency="ETB"
+              />
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Chapa gateway refund - only after the existing refund approval */}
+        {order.refundStatus === 'APPROVED' && (
+          <Card>
+            <CardContent className="p-4">
+              <ChapaRefundButton saleOrderId={order.id} />
+            </CardContent>
+          </Card>
+        )}
 
         {/* Items Table */}
         <Card>

@@ -76,6 +76,13 @@
 			<version>1.3.30</version>
 		</dependency>
 
+		<!-- Flyway database migrations -->
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-core</artifactId>
+		</dependency>
+		<!-- Flyway 9 PostgreSQL support is included in flyway-core. -->
+
 		<!-- JWT Authentication -->
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>

@@ -1388,3 +1388,18 @@ No open-source license is currently specified for this repository. If the projec
 <p align="center">
   <strong>StockFlow — Turning Business Operations into Clear, Connected Information.</strong>
 </p>
+
+## Chapa sandbox payments (optional)
+
+StockFlow can accept payments through **Chapa**'s official API in **TEST/SANDBOX mode** as an
+additional payment method on sales/POS, alongside existing manual methods (CASH, BANK_TRANSFER,
+MOBILE_MONEY, ...). Chapa hosted checkout is used; nothing is marked paid until the backend
+server-side verifies the transaction. Webhook signature verification (HMAC-SHA256), idempotency,
+tenant isolation, and concurrency-safe exactly-once payment recording are built in. Chapa
+gateway refund execution and supplier payouts are **not** implemented; refunds keep the existing
+authorized/manual process. **No keys are committed.**
+
+Set CHAPA_ENABLED=true, CHAPA_MODE=sandbox, CHAPA_SECRET_KEY (Chapa **test** key,
+CHASECK_TEST-...), CHAPA_BASE_URL, CHAPA_CALLBACK_URL, CHAPA_RETURN_URL,
+CHAPA_WEBHOOK_SECRET. Full setup, sandbox testing, webhook details, troubleshooting, and
+live-mode rollout: **[docs/payments-chapa.md](docs/payments-chapa.md)**.

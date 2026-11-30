@@ -4,7 +4,9 @@ import com.inventory.backend.model.Customer;
 import com.inventory.backend.model.SaleOrder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,6 +21,17 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
     BigDecimal sumFinalAmount();
 
     Optional<SaleOrder> findByIdempotencyKey(String idempotencyKey);
+
+    /**
+     * Row-level pessimistic write lock on a sale, used by every payment path
+     * (manual and Chapa) so concurrent payments serialize on the sale and the
+     * outstanding balance is recomputed against the authoritative completed
+     * payment ledger. Prevents two concurrent payments from together
+     * exceeding the outstanding balance.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM SaleOrder s WHERE s.id = :id")
+    Optional<SaleOrder> findByIdForUpdate(@Param("id") Long id);
 
     /**
      * Sales with their lines, products, customer, cashier and warehouse.

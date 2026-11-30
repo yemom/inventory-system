@@ -1,4 +1,4 @@
-﻿import apiClient, { fetchAllPages } from './apiClient';
+import apiClient, { fetchAllPages } from './apiClient';
 
 export interface Payment {
   id: string | number;
@@ -81,6 +81,134 @@ export const paymentsApi = {
     const res = await apiClient.post('/payments/refunds', data);
     return res.data?.data ?? res.data;
   },
+
+  // ---------------------------------------------------------------------
+  // Chapa sandbox payments (real Chapa hosted checkout; server-verified)
+  // ---------------------------------------------------------------------
+
+  /** Whether Chapa is enabled; never exposes secrets. */
+  chapaStatus: async (): Promise<ChapaStatus> => {
+    const res = await apiClient.get('/payments/chapa/status');
+    return res.data?.data ?? res.data;
+  },
+
+  /**
+   * Initialize a Chapa transaction. Requires PAYMENT_CREATE. Returns the real
+   * Chapa checkout_url; nothing is marked completed. Amount/currency/tenant/
+   * outstanding are re-validated server-side; we never trust the browser.
+   */
+  chapaInitialize: async (data: ChapaInitializeRequest): Promise<ChapaInitializationResult> => {
+    const res = await apiClient.post('/payments/chapa/initialize', data);
+    return res.data?.data ?? res.data;
+  },
+
+  /**
+   * Server-side verification for the return page. Requires PAYMENT_READ.
+   * Never passes a query-string status; only the transaction reference.
+   */
+  chapaVerify: async (txRef: string): Promise<ChapaVerificationResult> => {
+    const res = await apiClient.get(`/payments/chapa/verify/${encodeURIComponent(txRef)}`);
+    return res.data?.data ?? res.data;
+  },
+
+  /** Gateway refunds for a verified Chapa payment (requires existing refund approval). */
+  chapaRefund: async (data: {
+    txRef: string;
+    amount: number;
+    reason?: string;
+    idempotencyKey: string;
+  }): Promise<ChapaRefundResult> => {
+    const res = await apiClient.post('/payments/chapa/refunds', data);
+    return res.data?.data ?? res.data;
+  },
+
+  chapaRefundStatus: async (id: number): Promise<ChapaRefundResult> => {
+    const res = await apiClient.get(`/payments/chapa/refunds/${id}`);
+    return res.data?.data ?? res.data;
+  },
+
+  /** Reconcile a gateway refund with Chapa's verification endpoint. */
+  chapaRefundVerify: async (id: number): Promise<ChapaRefundResult> => {
+    const res = await apiClient.post(`/payments/chapa/refunds/${id}/verify`);
+    return res.data?.data ?? res.data;
+  },
+
+  /** Completed Chapa payments for a sale (refund selection). */
+  chapaTransactionsForSale: async (saleOrderId: string | number): Promise<ChapaTransactionStatusView[]> => {
+    const res = await apiClient.get(`/payments/chapa/transactions/by-sale/${saleOrderId}`);
+    return res.data?.data ?? res.data;
+  },
+  /** Read-only transaction status. Requires PAYMENT_READ. */
+  chapaTransaction: async (txRef: string): Promise<ChapaTransactionStatusView> => {
+    const res = await apiClient.get(`/payments/chapa/transactions/${encodeURIComponent(txRef)}`);
+    return res.data?.data ?? res.data;
+  },
 };
+
+export interface ChapaStatus {
+  enabled: boolean;
+  mode: string;
+  currency: string;
+}
+
+export interface ChapaInitializeRequest {
+  saleOrderId: string | number;
+  amount: number;
+  currency?: string;
+  customerEmail?: string;
+  firstName?: string;
+  lastName?: string;
+  phoneNumber?: string;
+  idempotencyKey?: string;
+}
+
+export interface ChapaInitializationResult {
+  txRef: string;
+  checkoutUrl: string;
+  saleOrderId: string;
+  status: string;
+  amount: string;
+  currency: string;
+  duplicate?: boolean;
+}
+
+export interface ChapaVerificationResult {
+  txRef: string;
+  status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'EXPIRED' | 'UNKNOWN';
+  verified: boolean;
+  alreadyProcessed: boolean;
+  amount?: number;
+  currency?: string;
+  paymentId?: number | null;
+  saleOrderId?: number | null;
+  saleAmountPaid?: number | null;
+  saleOutstanding?: number | null;
+  salePaymentStatus?: string | null;
+  message?: string;
+}
+
+export interface ChapaTransactionStatusView {
+  txRef: string;
+  status: string;
+  saleOrderId?: number | null;
+  saleOrderNumber?: string | null;
+  amount?: number;
+  currency?: string;
+  checkoutCreated?: boolean;
+  paymentId?: number | null;
+  webhookStatus?: string | null;
+}
+
+export interface ChapaRefundResult {
+  id: number;
+  txRef: string;
+  status: 'REQUESTED' | 'INITIATED' | 'COMPLETED' | 'FAILED' | 'REVERSED' | 'AMBIGUOUS';
+  amount?: number;
+  currency?: string;
+  chapaRefundId?: string | null;
+  refundPaymentId?: number | null;
+  alreadyProcessed?: boolean;
+  message?: string;
+}
 
 export default paymentsApi;

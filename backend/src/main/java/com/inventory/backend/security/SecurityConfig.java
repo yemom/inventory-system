@@ -137,6 +137,14 @@ public class SecurityConfig {
                                                         "/api/v1/chatbot/customer/conversations/**")
                                                 .permitAll()
 
+                                                // Chapa webhook + callback: reachable by Chapa, which has no JWT.
+                                                // Minimum safe exception ONLY for these exact paths; webhook requests
+                                                // are authenticated by documented HMAC-SHA256 signature verification,
+                                                // and callbacks only trigger server-side re-verification. Nothing else
+                                                // is opened up; all payment-management endpoints remain authenticated.
+                                                .requestMatchers(HttpMethod.POST, "/api/v1/payments/chapa/webhook").permitAll()
+                                                .requestMatchers(HttpMethod.GET, "/api/v1/payments/chapa/callback").permitAll()
+
                                                 // Public health check (no sensitive data; show-details=never).
                                                 // "/actuator/health/**" rather than the
                                                 // exact path: the liveness/readiness
