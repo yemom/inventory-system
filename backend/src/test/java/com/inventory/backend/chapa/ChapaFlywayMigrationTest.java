@@ -43,7 +43,7 @@ class ChapaFlywayMigrationTest {
         Flyway flyway = flyway("classpath:db/migration");
         var result = flyway.migrate();
         assertTrue(result.success);
-        assertTrue(result.migrationsExecuted >= 1);
+        assertTrue(result.migrationsExecuted >= 8);
 
         ValidateResult validation = flyway.validateWithResult();
         assertTrue(validation.validationSuccessful, () -> "flyway validate failed: " + validation.errorDetails);
@@ -60,7 +60,7 @@ class ChapaFlywayMigrationTest {
             // unique constraints
             assertTrue(constraintExists(c, "uq_chapa_tx_ref"));
             assertTrue(constraintExists(c, "uq_chapa_tx_payment"));
-            assertTrue(constraintExists(c, "uq_chapa_tx_idempotency"));
+            assertTrue(constraintExists(c, "uq_chapa_tx_idempotency_active"));
             assertTrue(constraintExists(c, "uq_chapa_webhook_event_key"));
             // checks
             assertTrue(constraintExists(c, "chk_chapa_tx_status"));

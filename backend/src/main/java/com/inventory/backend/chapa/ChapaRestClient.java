@@ -71,9 +71,7 @@ public class ChapaRestClient implements ChapaClient {
                                 res.getStatusCode().value(), null);
                     })
                     .onStatus(HttpStatusCode::is5xxServerError, (req, res) -> {
-                        throw new ChapaApiException(
-                                "Chapa service error during initialization",
-                                res.getStatusCode().value(), null);
+                        throw new ChapaInitializationException("Chapa service error during initialization (ambiguous)", null, true);
                     })
                     .body(ChapaInitializeResponse.class);
 
@@ -81,7 +79,7 @@ public class ChapaRestClient implements ChapaClient {
                 throw new ChapaInitializationException(
                         "Chapa returned an invalid initialization response for tx_ref=" + safe(txRef));
             }
-            if (!isSafeCheckoutUrl(response.checkoutUrl())) {
+            if (!ChapaCheckoutUrlValidator.isSafeCheckoutUrl(response.checkoutUrl(), ChapaCheckoutUrlValidator.trustedHosts(properties.getCheckoutTrustedHosts()))) {
                 throw new ChapaInitializationException(
                         "Chapa returned an unsafe checkout URL for tx_ref=" + safe(txRef));
             }
@@ -195,4 +193,5 @@ public class ChapaRestClient implements ChapaClient {
         return value == null ? "" : value;
     }
 }
+
 

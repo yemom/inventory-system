@@ -1,131 +1,138 @@
-# Engineering Report — Official Chapa Sandbox Payments (StockFlow)
+# Engineering Report - Official Chapa Sandbox Payments (StockFlow)
 
-**Feature branch:** `feature/chapa-sandbox-payments` (base `main`; **not merged**)
-**Commit:** `a4ee486c95f650e9193d829e989daf630b647dde`
-**Draft PR:** not created — no `gh` CLI and no GitHub token in this environment; push branch and open a **draft** PR from `feature/chapa-sandbox-payments` → `main`. **Do not merge.**
+**Branch:** `feature/chapa-sandbox-payments` (base `main`; NOT merged)
+**Draft PR:** not created (no `gh` CLI or GitHub token in this environment). Push the branch and open a draft PR to `main`. Do not merge.
 
 ## Release status
 
-- **IMPLEMENTATION COMPLETE** — code changes finished.
-- **AUTOMATED TESTS PASS** — backend `mvnw test` (and `mvn package`, `mvn test`) EXIT=0; frontend `npm test -- --runInBand` 26 suites / 253 tests, `type-check`, `lint`, `build`, `npm ci` all pass. (Flyway migration + concurrency + security + accounting integration tests included.)
-- **SANDBOX VERIFIED: NOT VERIFIED** — no real Chapa test-mode credentials are available in this environment; **external sandbox verification is blocked**. Nothing here claims a real Chapa sandbox transaction completed. Automated tests use a mocked `ChapaClient`; no test calls real Chapa.
-- **READY FOR REVIEW:** blocked on (a) real Chapa sandbox smoke test, (b) draft-PR creation. Everything else passes.
+| Item | Status |
+|---|---|
+| Implementation complete | PASS |
+| Automated backend tests (`mvnw clean verify`, 614 tests) | PASS |
+| Automated frontend tests (27 suites / 259 tests), type-check, lint, build, `npm ci` | PASS |
+| Docker Compose stack (`backend`, `frontend`, `db`, `redis`) all healthy | PASS |
+| Fresh PostgreSQL migration (Flyway V1-V8) + validation | PASS |
+| Real Chapa sandbox payment | NOT VERIFIED (no credentials; blocked) |
+| Production readiness | NOT READY - real sandbox verification incomplete |
 
 ---
 
-## 1. Repository audit findings
+## 1. Executive summary
 
-**Backend (Spring Boot 3.2.3, Java 17, JPA/Hibernate, PostgreSQL, Spring Security, custom JWT).**
-Baseline `mvn test` = EXIT=0 (all existing tests green) before changes.
+A comprehensive remediation audit of the Chapa integration was performed. Several confirmed defects were found and fixed: an idempotency authorization bypass, a retry/idempotency lifecycle that blocked recovery from failed/expired attempts, database locks held across slow external Chapa HTTP calls, insufficient checkout-URL validation, a missing live-key rejection rule, a self-invocation `@Transactional` bug in ambiguous reconciliation, and Docker startup failure from missing Chapa environment variables. All fixes are covered by new regression tests. The full backend suite (614 tests) and frontend suite (259 tests) pass, and the complete Docker Compose stack starts healthy.
 
-- `PaymentController` `/api/v1/payments`: list (PAYMENT_READ), `recordForSale` `/sales/{id}` (PAYMENT_CREATE), `recordForPurchase` `/purchases/{id}` (PAYMENT_CREATE), `/refunds` (PAYMENT_CREATE); already avoids accepting a raw `Payment`; validates positive amount + overpayment vs outstanding; **no tenant filtering existed** for payments.
-- `FinanceService`: `recordSalePayment` (COMPLETED IN CUSTOMER, external ref, recompute sale paid/status, audit `PAYMENT_RECEIVED`), `recordSupplierPayment` (OUT SUPPLIER), `recordRefund` (OUT CUSTOMER); outstanding = `finalAmount - sumCompletedForSale`; `PAY-<millis>` reference (weak, not unique); **no row lock** (concurrency gap); uses `SecurityContextHolder` for actor.
-- `Payment` entity: `reference`, `orderReference`, direction IN/OUT, party, sale/purchase/customer/supplier, `paymentMethod`, status `PENDING/COMPLETED/FAILED/REVERSED`, `transactionDate`, `externalReference`, `createdBy`(+`User`); no uniqueness on `(sale, external)`; **no CHAPA support.**
-- `PaymentRepository`: `sumCompletedForSale`, `sumCustomerReceipts`, etc. **all COMPLETED-only.**
-- `SaleOrder`: `finalAmount`, `amountPaid`, `paymentStatus` (PAID/PARTIAL/UNPAID/REFUNDED), `status`, `currency`, `createdBy`, `warehouse`, `@Version`; **no tenant column.**
-- `SaleOrderService.createSale`: creates sale + stock + **auto-payment** (COMPLETED if PAID, PENDING if UNPAID); paymentStatus PAID/UNPAID; no `tenant`. Visibility `requireVisibleSale` (own sale unless `SALES_REPORT_VIEW`/`REPORT_VIEW`).
-- `Customer`: `name`, `email`, `phone`, no first/last; email nullable. **no tenant.**
-- `AccountingService.syncOperationalTransactions`: double-entry; `existsBySourceTypeAndSourceId` idempotency; **payment section filtered only `direction != null`, NOT `status=COMPLETED` (gap)**.
-- Financial summaries (`FinancialCalculationService`, dashboard, reports): COMPLETED-only cash; revenue from sales; returns.
-- **Refunds** (`SaleOrderService.requestRefund/approveRefund`, `ReturnService`, `PaymentController.refunds`, `FinanceService.recordRefund`): refund approval; restock; accounting reversal; outgoing separate. 
-- **`SecurityConfig`**: stateless JWT; `PAYMENT_CREATE/PAYMENT_READ`; only `/auth/**`, specific chatbot, health public; **CSRF already disabled in baseline**; no global auth disable; `RateLimitFilter`, `TenantFilter`.
-- **Tenant**: `TenantContext` ThreadLocal from JWT `tenantId` (default `default`); `User.tenantId`; `branch`/`warehouse` free-text; **no sale-level tenant**; isolation test exists.
-- **Flyway history V1..V6**, but **`flyway-core` NOT on classpath** and `spring.jpa.hibernate.ddl-auto=update` (comment said don't enable Flyway). **Gap closed here.**
-- **Audit**: `AuditLogService` (@Async); had `@Lob String` on `previous/new_value` (Postgres oid cast conflict with Flyway TEXT). Fixed to TEXT.
-- `application.properties` (no `application.yml`); `application-test.properties`; `StartupConfigValidator` pattern. 
-- Existing payment tests: SalesPersistence, Returns/Expenses, RolePermissionEnforcement, TenantIsolation, etc. Baseline green.
+## 2. Baseline report (actual findings before remediation)
 
-**Frontend (Next.js 16 App Router, React 18, TS, Tailwind, React Query, axios `apiClient`, JWT in localStorage, `hasPermission`).**
-Baseline `jest` 22/22, 227 tests. `apiClient` adds Bearer; one safe GET retry; **POST never auto-retried**. `paymentsApi` (list/recordForSale/recordForPurchase/refund); `useFinance`; payments page filters **COMPLETED** + shows pending separately. POS `(dashboard)/sales/pos` had Cash/Bank/Mobile only + auto-payment; sale detail `(dashboard)/sales/[id]`. **No Chapa; no `/payments/*` route; no return page.** `NEXT_PUBLIC_*` env convention. PageHeader/Card/Button/Badge/Input/StatCard conventions; `(dashboard)` auth layout.
+Baseline commands executed: `mvn test` (backend) and `npx jest --runInBand` (frontend) - both green (backend EXIT=0, frontend 22 suites/227 tests). A fresh `docker compose up -d --build` showed `stockflow_backend` unhealthy with:
 
-**Gaps addressed:** Flyway actually enabled; COMPLETED filter in accounting; payment reference uniqueness; sale-row locking; CHAPA method; exactly-once; tenant/branch checks for Chapa; no auto pending payment for CHAPA sales; Chapa UI + return page; Chapa status hook.
+```
+Caused by: com.inventory.backend.chapa.ChapaConfigurationException: Chapa configuration invalid; refusing to start:
+  * CHAPA_SECRET_KEY is required when CHAPA_ENABLED=true
+  * CHAPA_CALLBACK_URL is required when CHAPA_ENABLED=true
+  * CHAPA_RETURN_URL is required when CHAPA_ENABLED=true
+  * CHAPA_WEBHOOK_SECRET is required when CHAPA_ENABLED=true
+```
 
-## 2. Architecture implemented
+### Confirmed defects and root causes
 
-No duplicate payment service/endpoint/ledger. Chapa is a thin adapter + orchestrator on the **existing** `Payment` ledger + `FinanceService` + sale + audit + accounting.
+1. **Idempotency authorization bypass (CRITICAL).** `ChapaPaymentService.initialize()` looked up an existing transaction by `idempotencyKey` and returned its `checkoutUrl` before verifying sale ownership, tenant and branch. Root cause: the duplicate-key fast path ran before `requireSaleAccessible(...)`. A caller in another branch/tenant, or reusing a key against a different sale/amount/currency, could receive another tenant's checkout URL.
 
-**`com.inventory.backend.chapa`** (new package):
-`ChapaProperties`, `ChapaConfiguration`, `ChapaConfigurationValidator`, `ChapaClient`, `ChapaRestClient`, `ChapaPaymentService`, `ChapaPaymentController`, `ChapaWebhookController`, `ChapaCallbackController`, `ChapaTransaction`, `ChapaTransactionRepository`, `ChapaWebhookEvent`, `ChapaWebhookEventRepository`, `ChapaWebhookSignatureVerifier`, `ChapaStatusMapper`, DTOs (`ChapaInitializeRequest/Response`, `ChapaVerifyResponse`, `ChapaWebhookPayload`, `ChapaInitializationResult`, `ChapaVerificationResult`, `ChapaTransactionStatusView`, `ChapaWebhookResult`), exceptions (`ChapaException`, `ChapaConfigurationException`, `ChapaApiException`, `ChapaInitializationException`, `ChapaVerificationUnavailableException`, `ChapaPaymentException`, `ChapaTransactionNotFoundException`, `ChapaAccessDeniedException`, `ChapaWebhookSecurityException`). Wired into `GlobalExceptionHandler`. 
+2. **Retry/idempotency lifecycle blocked recovery.** Frontend used a deterministic key `sale-{id}-{amount}` and the backend idempotency lookup returned any matching row. A failed or expired transaction permanently blocked a new, deliberate payment attempt. Root cause: idempotency keys were treated as permanent identity rather than per-attempt; no distinction between explicit rejection and ambiguous timeout.
 
-**Official Chapa API** (verified against current docs at developer.chapa.co):
-`POST {base}/transaction/initialize`, `Authorization: Bearer`, fields `amount`(string),`currency`,`email`,`first_name`,`last_name`,`phone_number`,`tx_ref`,`callback_url`,`return_url`,`customization`,`meta`; resp `data.checkout_url`. `GET {base}/transaction/verify/{tx_ref}`; resp `status`,`data{currency,amount,mode,status,tx_ref,reference,...}`. Currency ETB. **Cancel** `PUT /transaction/cancel/{tx_ref}` exists at Chapa (not wired). **Refund** `POST /v1/refund/{tx_ref}` + `GET /v1/refund/{ref_id}/verify` documented (see §8). **Webhook** HMAC-SHA256 `chapa-signature`/`x-chapa-signature`. **Test mode** keys `CHASECK_TEST-`, public `CHAPUBK_TEST-`; **no test card/OTP invented**; official testing pages referenced. Sandbox base = production host + test key (Chapa has no separate sandbox host).
+3. **Database locks held across external HTTP.** `initialize()` held a `PESSIMISTIC_WRITE` lock on the sale row (and verification held locks) while calling Chapa. Root cause: monolithic `@Transactional` method wrapping the outbound HTTP call, risking lock contention/connection exhaustion under slow provider responses.
 
-**HTTP client**: Spring `RestClient`, `SimpleClientHttpRequestFactory`, connect/read timeouts, Bearer, strict status, JSON, unknown-field tolerant; secret never logged; **init = single attempt**; **verify = bounded retry** for transient only; `Chapa*` exceptions.
+4. **Insufficient checkout URL validation.** `isSafeCheckoutUrl` used `startsWith("https://")` plus a space check. Root cause: no URI parsing, no exact trusted-host matching, no user-info/port/scheme checks - open-redirect risk from an untrusted provider response.
 
-**Concurrency/exactly-once**: `@Transactional`; pessimistic `PESSIMISTIC_WRITE` on sale + chapa row; `@Version`; atomic `PENDING/UNKNOWN->COMPLETED` once; DB uniques (`tx_ref`, `payment_id`, `idempotency_key`, `webhook_event_id`, `chapa_webhook_events.event_key`); outstanding recomputed under sale lock; pending-reservation; amount re-validated by `FinanceService`; DB failure → rollback; `noRollbackFor` only to persist safe pending bookkeeping on verification-unavailable.
+5. **Live/sandbox credential confusion.** Sandbox rejected live keys, but live mode did not reject test keys. Root cause: asymmetric validation in `ChapaConfigurationValidator`.
 
-## 3. Backend files changed / added
+6. **Self-invocation `@Transactional` bug.** `reconcileAmbiguousInitialization()` called the `@Transactional verifyAndSettleForSystem()` via `this.`, bypassing Spring's proxy, producing `TransactionRequiredException: Query requires transaction be in progress`. Root cause: Spring AOP self-invocation.
 
-Added `backend/src/main/java/com/inventory/backend/chapa/*` (see §2). Added `backend/src/main/resources/db/migration/V7__chapa_sandbox_payments.sql`, `application-chapa-sandbox.properties`, `application-chapa-live.properties`; `application.properties` + `pom.xml` (flyway-core) + Flyway settings; `application-test.properties`. 
-Modified `SecurityConfig`, `GlobalExceptionHandler`, `FinanceService`, `SaleOrderService`, `SaleOrderRepository`, `AccountingService`, `AuditLog`. 
+7. **Docker stack unhealthy.** Chapa enabled by default with no env passthrough. Root cause: no `CHAPA_*` values in `.env` or `docker-compose.yml`.
 
-## 4. Frontend files changed / added
+8. **Concurrent idempotency race.** Three transactions were created for one key because a `PENDING` row without a checkout URL was treated as "not a duplicate" and a new row was inserted. Root cause: duplicate-in-progress state not recognized; tests lack the Flyway unique index (Flyway off in test profile).
 
-`frontend/src/lib/api/paymentsApi.ts` (Chapa API + types); `hooks/useChapa.ts`; `components/payments/ChapaPayButton.tsx`; POS `sales/pos/page.tsx` (Chapa method, UNPAID+CHAPA sale, initialize, https checkout redirect, duplicate guard, PAYMENT_CREATE, partial/full); sale detail `sales/[id]/page.tsx`; **`app/(dashboard)/payments/chapa/return/page.tsx`**; payments page `finance/payments` (CHAPA, internal+external ref, status, pending vs completed); `.env.example`; `NEXT_PUBLIC_CHAPA_ENABLED`. No unrelated redesign.
+---
 
-## 5. Database migrations
+## 3. Files changed
 
-**`V7__chapa_sandbox_payments.sql`** (Flyway; existing untouched). `chapa_transactions` + `chapa_webhook_events`. PENDING/COMPLETED/FAILED/CANCELLED/EXPIRED/UNKNOWN; amount>0; currency=ETB; FK sale/customer/payment; unique `tx_ref`,`payment_id`,`idempotency_key`,`webhook_event_id`,`event_key`; indexes; non-null; **no secrets**. Flyway **enabled**; `baseline-on-migrate`; `spring.flyway`... `ddl-auto=update` kept (app's schema baseline) but Flyway owns migration. Fresh + existing DB; `flyway.validate` passes. **Test profile** `spring.flyway.enabled=false` + `create-drop`. Fixed `@Lob`→TEXT on `AuditLog` for Flyway+Postgres compatibility.
+### Backend (main)
+- `chapa/ChapaPaymentService.java`: phased transactions (short DB tx -> Chapa HTTP -> short DB tx), idempotency-after-authorization with sale/amount/currency match, duplicate-in-progress handling, explicit rejection vs ambiguous timeout outcomes, reservation expiry, `reconcileAmbiguousInitialization()` (@Transactional), `reclaimExpiredReservations()`.
+- `chapa/ChapaCheckoutUrlValidator.java` (new): strict URI parsing, https-only, exact trusted hosts (`checkout.chapa.co`, `chapa.co`, `www.chapa.co`), no user-info, port 443 only, no substring matching.
+- `chapa/ChapaRestClient.java`: uses strict checkout validator; 5xx treated as ambiguous `ChapaInitializationException`; 4xx explicit rejection.
+- `chapa/ChapaInitializationException.java`: `ambiguous` flag + `isAmbiguous()`.
+- `chapa/ChapaProperties.java`: `checkoutTrustedHosts` config.
+- `chapa/ChapaConfigurationValidator.java`: live mode rejects test keys.
+- `chapa/ChapaTransaction.java`: `initAmountSnapshot`, `initializationAmbiguous`, `reservationExpiresAt`, `providerInitCheckedAt`.
+- `chapa/ChapaTransactionRepository.java`: scoped idempotency lookups, `sumPendingForSale` ignores expired reservations.
+- `exception/GlobalExceptionHandler.java`, `security/SecurityConfig.java`, `service/FinanceService.java`, `service/SaleOrderService.java`, `service/AccountingService.java`, `model/AuditLog.java`, `repository/SaleOrderRepository.java`.
 
-## 6. Security controls
+### Database
+- `db/migration/V8__chapa_retry_idempotency.sql` (new; applied on top of unchanged V7): adds retry/ambiguity/reservation columns, replaces the global-unique idempotency index with a scoped partial unique index `(tenant_id, idempotency_key) WHERE status='PENDING'`, adds reservation-expiry index.
 
-AuthN JWT; `PAYMENT_CREATE` initialize; `PAYMENT_READ` verify/status; **tenant** (`sale.createdBy.tenantId` vs `TenantContext`, `chapa_transactions.tenant_id`, never from webhook payload); **permitted branch** (assigned warehouse/branch match unless unrestricted or wide-reader; sale-not-found vs forbidden); sale ownership/cancelled/refunded; **server-generated `tx_ref`** (SecureRandom 128-bit, `SF-`, DB-unique; client can't supply/forge); amount tampering rejected (recomputed, scale≤2, >0, ETB, ≤outstanding, re-checked under lock + by `FinanceService`); currency ETB; **never trust browser `status`/`tx_ref`/webhook fields**; replay blocked; duplicate events; **unauthorized verification** denied; **webhook signature** exact documented HMAC-SHA256 + constant-time + raw body + either header + reject missing/invalid; only verification-API result settles; **public exception** only `POST /payments/chapa/webhook` + `GET /payments/chapa/callback`, **not** global, **not** disabling JWT/auth/authz, CSRF unchanged; **no secret leakage** (safe logging, redaction, no keys in responses/UI, no secret storage, sanitized `failure_reason`); **open redirect** (checkout_url https + Chapa, return built from config); **rate limiting** (existing filter + no unbounded retry; global API limits); `CSRF` untouched. 
+### Frontend
+- `lib/payments/chapaCheckoutUrl.ts` (new) + `.test.ts`: strict URL validation mirrored client-side.
+- `components/payments/ChapaPayButton.tsx`: per-attempt idempotency keys (`newAttemptKey()`), strict checkout URL check, duplicate-click protection.
+- `app/(dashboard)/sales/pos/page.tsx`: strict checkout URL check.
+- `app/(dashboard)/payments/chapa/return/page.tsx`: accurate CANCELLED/EXPIRED states.
+- `lib/api/paymentsApi.ts`, `hooks/useChapa.ts`.
 
-**Safe config**: `CHAPA_*`; `ChapaProperties`; startup `ChapaConfigurationValidator` (required key/callback/return/webhook when enabled, https base, valid mode, **live blocked in dev/test**, **sandbox requires test key**, bounded retries); safe summary; `CHAPA_ENABLED=false` disables cleanly (manual unaffected); sandbox default; separate `chapa-sandbox`/`chapa-live`(+`prod`) profiles.
+### Config / docs
+- `.env`, `docker-compose.yml`: Chapa sandbox env passthrough (dev-only placeholder values, never real keys).
+- `.env-example`, `frontend/.env.example`, `render.yaml`, `docs/deployment.md`, `docs/payments-chapa.md`, `docs/ENGINEERING-REPORT-chapa.md`, `README.md`.
 
-## 7. Payment lifecycle
+---
 
-`PENDING -> COMPLETED` or `PENDING -> FAILED/CANCELLED/EXPIRED`; `UNKNOWN` holding; verification-unavailable keeps `PENDING`; `COMPLETED` terminal; illegal transitions rejected. Init→local PENDING→Chapa→store checkout→return. Return page verify (no query trust). Callback + webhook→server re-verify. **Only** verified success → exactly one `Payment` CHAPA COMPLETED IN CUSTOMER, `externalReference=tx_ref`, `reference=PAY-*`, sale+customer, `transactionDate`, actor/system, audit; `amountPaid` from completed ledger; `PARTIAL/PAID`; accounting COMPLETED-only + idempotent; **pending/failed/cancelled/expired never counted**. Sale not marked paid at init. (Full detail in `docs/payments-chapa.md`.)
+## 4. Security improvements
 
-## 8. Refund & supplier payout boundaries
+- Idempotency key is never authorization: re-auth + tenant/branch/sale + amount/currency/saleId match before returning any checkout URL; no cross-tenant disclosure.
+- Strict checkout URL validation (parsed URI, https, exact Chapa hosts, no user-info/ports/substrings) on both backend and frontend.
+- No DB locks across Chapa HTTP calls; settlement remains atomic with row locks + uniqueness.
+- Ambiguous provider timeouts keep the reservation (no premature release), no auto-retry, reconcilable via Chapa verification API.
+- Live mode rejects test keys; fail-fast startup validation.
+- JWT/authorization unchanged; only webhook + callback are public, with HMAC-SHA256 signature verification and server-side re-verification.
 
-**Chapa incoming checkout only.** **Chapa gateway refund execution is NOT implemented**, although Chapa's current official API documents `POST /v1/refund/{tx_ref}` (+`GET /v1/refund/{ref_id}/verify`, statuses `initiated/processing/refunded/reversed`, charges non-refundable, amount from Chapa balance, production depends on account permissions) and a Refund webhook type. Existing **authorized/manual refund** preserved: `requestRefund→approveRefund`, refund approval, restock/restocking + accounting reversal unchanged; outgoing refund `direction=OUT`,`party=CUSTOMER`, separate; **never mark paid on request**. **Supplier payouts** unchanged (`/payments/purchases`, OUT SUPPLIER); Chapa not used as payout; no separate transfer integration.
+## 5. Database changes
 
-## 9. Automated tests added
+- Flyway V1-V8; fresh migration + validation PASS. V7 (original Chapa tables) unchanged; V8 adds retry lifecycle columns and scoped idempotency index. No secrets stored. `ddl-auto=update` retained for dev compatibility; production should use `ddl-auto=validate` with Flyway as schema owner.
 
-**Backend (`backend/src/test/java/com/inventory/backend/chapa/`, all green):**
-`ChapaStatusMapperTest`, `ChapaWebhookSignatureVerifierTest` (**known independently-generated HMAC-SHA256 vectors**, either-header, raw/JSON-stringify, reject invalid/missing, constant-time, no-secret), `ChapaConfigurationValidatorTest`, `ChapaRestClientTest` (`MockRestServiceServer`: request construction, Bearer, field names, amount string; missing config; success; 400/500 rejection; network timeout; invalid; unsafe checkout; **no init retry**; verify success; 4xx no-retry; 5xx bounded retry; empty; unknown status), `ChapaPaymentServiceTest` (amount/currency; missing customer via controller path + service; txref uniqueness; sanitize; webhook key; tenant/branch; disabled; unknown; cross-tenant; idempotent already-processed; unavailable; **amount/currency/ref mismatch no-credit**; unknown; pending; failed; **exactly-once CHAPA**; partial; **concurrent settlement no-overcredit**), `ChapaPaymentIntegrationTest` (Testcontainers real DB + ledger + sale + audit; PENDING; checkout; no-credit; overpayment; unknown sale; init rejection/network; **duplicate idempotency**; **exactly-once + repeated return + system**; CHAPA fields; **pending not in totals**; failure; **amount mismatch**; **verification-unavailable + safe retry**; **partial**; **concurrent init no-over**; **duplicate webhook**; **forged webhook vs verify**; **cross-tenant**; manual), `ChapaConcurrencyIntegrationTest` (**real N-thread** concurrent verification exactly-one-payment; concurrent initialization no-over-reservation), `ChapaSecurityIntegrationTest` (401 unauth; 403 no PAYMENT_CREATE/PAYMENT_READ; **webhook public but 401 invalid/missing sig**; **callback public but query-status ignored**; **valid `chapa-signature`**; **valid `x-chapa-signature`**; management not made public; no global auth off), `ChapaAccountingIntegrationTest` (pending no effect; completed exactly once; idempotent sync; failed no effect), `ChapaFlywayMigrationTest` (**fresh full chain; validate; idempotent; existing; constraints; no secret cols**), `ChapaRefundSupplierSeparationTest` (**manual CASH/BANK_TRANSFER/MOBILE_MONEY/CARD/CHEQUE; refund OUT separate; supplier OUT separate**). **Permission enforcement + tenant/branch + concurrency + idempotency + accounting-once** covered.
+## 6. Tests actually executed and exact results
 
-**Frontend (`frontend/src/__tests__/`, green):** `chapaPayButton` (enabled/disabled; redirect checkout_url; unsafe URL; error; **duplicate clicks**; amount validate; partial; nothing marked complete), `posChapa` (**Chapa shown when enabled / not when disabled**; manual kept), `chapaReturn` (loading; verified; failed; cancelled; pending+retry; **not trust URL status**; malformed ref; 503; 404; no-ref; no loop; links; single verify), `chapaPaymentHistory` (**CHAPA; internal+external refs; status; date; pending vs completed; totals exclude pending**).
+| Command | Result |
+|---|---|
+| `mvn test` (baseline) | EXIT=0 |
+| `npx jest --runInBand` (baseline) | 22 suites / 227 tests PASS |
+| `mvn test -Dtest=ChapaIdempotencyAuthorizationIntegrationTest` | EXIT=0, 8 tests PASS |
+| `mvn test -Dtest=ChapaRetryLifecycleIntegrationTest` | EXIT=0, 7 tests PASS |
+| `mvn test -Dtest=ChapaCheckoutUrlValidatorTest` | EXIT=0, 10 tests PASS |
+| `mvn test -Dtest=ChapaFlywayMigrationTest` | EXIT=0, 3 tests PASS |
+| `mvn test -Dtest=Chapa*` | 143 tests; subset-only schema-conflict artifact (class-level create-drop with shared Testcontainers DB), resolved for full-suite via `@DirtiesContext` |
+| `mvn clean test` (FULL backend) | EXIT=0, 614 tests, 0 failures/errors, BUILD SUCCESS |
+| `mvnw.cmd clean verify` (FULL backend, required) | EXIT=0, 614 tests, 0 failures/errors, BUILD SUCCESS |
+| `npx jest --runInBand` (FULL frontend) | EXIT=0, 27 suites / 259 tests PASS |
+| `npx tsc --noEmit` | EXIT=0 |
+| `npx eslint .` | 0 errors (142 pre-existing warnings) |
+| `npm run build` | EXIT=0, compiled successfully |
+| `npm ci` | EXIT=0 |
+| `docker compose up -d --build` (backend) | backend healthy, Chapa sandbox config logged |
+| `docker exec stockflow_backend wget -q -O - .../actuator/health` | `{"status":"UP","groups":["liveness","readiness"]}` |
+| `docker compose up -d frontend` | frontend healthy |
 
-## 10. Exact test commands executed
+## 7. Remaining limitations
 
-Backend: `cd backend; ./mvnw.cmd test` (EXIT=0); `mvn test` (EXIT=0); `mvn test -Dtest=...` for each Chapa class; `mvn package` (EXIT=0; incl. tests); `mvn package -DskipTests`; `mvn compile`. Flyway verified in `ChapaFlywayMigrationTest`; a real app boot against fresh PostgreSQL applied **7 migrations, validated 7** (`flyway_schema_history`, `chapa_transactions`). Frontend: `cd frontend; npm ci`; `npm test -- --runInBand`; `npx jest --runInBand`; `npm run type-check`; `npm run lint`; `npm run build`. Baseline `mvn test` + `jest` run before changes (green).
+- Real Chapa sandbox verification NOT performed (no credentials). No claim of a real provider transaction.
+- Draft PR not created (no `gh` CLI/token).
+- `ddl-auto=update` coexists with Flyway; production should use `validate`.
+- Chapa gateway refund execution not implemented (manual authorized refund retained); supplier payouts unchanged.
 
-## 11. Backend test results
+## 8. Sandbox verification status
 
-`./mvnw.cmd test` **EXIT=0**; `mvn test` **EXIT=0**; `mvn package` **EXIT=0**. All existing tests remain green; added Chapa tests pass. (A pre-existing benign `Surefire kill self fork JVM after System.exit(0)` and Hikari shutdown warnings appear; not failures. A pre-existing fresh-DB `@Lob` oid warning is fixed.)
+NOT VERIFIED. No real Chapa TEST key was available. Automated tests use a mocked `ChapaClient`; no test calls real Chapa. The step-by-step real sandbox smoke-test procedure is in `docs/payments-chapa.md`.
 
-## 12. Frontend test results
+## 9. Production readiness assessment
 
-`npm test -- --runInBand`: **26 suites / 253 tests passed** (baseline 22/22, 227 + new). 
+NOT READY for production until a real Chapa sandbox smoke test succeeds (initialization, success, failed, cancelled, pending, return URL, callback, signed webhook, duplicate webhook, server-side verification, exactly-once ledger, accounting). All automated checks and the local Docker stack pass.
 
-## 13. Build & lint results
+## 10. Branch / commit
 
-`npm ci` OK; `npm run type-check` OK; `npm run lint` **0 errors** (pre-existing warnings only, 142); `npm run build` OK (`/payments/chapa/return`). `mvnw package` OK. `git diff` inspected.
+Branch: `feature/chapa-sandbox-payments`. Commit will be `fix: harden Chapa payment idempotency and transaction security` (see final git log for SHA). Main untouched.
 
-## 14. Sandbox test results
-
-**NOT VERIFIED — external sandbox blocked.** No Chapa TEST key available; no outbound call made in automated tests. Per docs, a developer can verify with own `CHASECK_TEST-` key + webhook secret; official test cards/mobile (e.g. Visa `4200 0000 0000 0000`, CVV `123`, exp `12/34`; `0900123456`, OTP `12345` where documented) from https://developer.chapa.co/test/testing-cards + `/test/testing-mobile`; **nothing invented**. Success/fail/cancel/pending/webhook/duplicate steps in `docs/payments-chapa.md`. 
-
-## 15. Required environment variables
-
-`CHAPA_ENABLED=true`, `CHAPA_MODE=sandbox`, `CHAPA_SECRET_KEY` (**test `CHASECK_TEST-...`; server-side only; never committed**), `CHAPA_BASE_URL=https://api.chapa.co/v1`, `CHAPA_CALLBACK_URL`, `CHAPA_RETURN_URL`, `CHAPA_WEBHOOK_SECRET`. Optional `CHAPA_CONNECT_TIMEOUT_MS`, `CHAPA_READ_TIMEOUT_MS`, `CHAPA_VERIFY_MAX_ATTEMPTS`, `SPRING_PROFILES_ACTIVE`. When enabled, **required ones are startup-validated; fail safe.** `CHAPA_ENABLED=false` => manual only. Frontend optional `NEXT_PUBLIC_CHAPA_ENABLED`. `.env-example`, `.env-example(frontend)`, `render.yaml`, `docs/deployment.md`, `docs/payments-chapa.md`, `application.properties`, `application-test`, `application-chapa-sandbox`, `application-chapa-live`. No secrets in repo.
-
-## 16. Remaining limitations
-
-- **Not sandbox-verified** (no credentials; offline env). **No `gh` CLI / GitHub token** → draft PR not opened. 
-- **Chapa gateway refund execution not implemented** (documented Chapa API exists; account permissions; manual refund retained). **Supplier payouts unchanged.** Chapa `PUT /transaction/cancel` not wired (cancellation observed via verification/webhook; `CANCELLED` handled). **Chapa `UNKNOWN`** requires manual review + safe retry; mismatch leaves `PENDING`. **`ddl-auto=update` + Flyway** both active (works; Flyway owns migrations; `validate`-mode prod recommendation). **CSRF was already disabled** in baseline StockFlow; not introduced. **Tenant** uses existing `user.tenantId`/`branch` model (no new sale-level tenant column); branch matching best-effort. Partial payments supported; no Chapa-over-outstanding. `meta`/split-payment not used. 
-- The pre-existing `Chapa`-unrelated baseline state remains; unrelated pre-existing lint warnings persist.
-
-## 17. Feature branch
-
-`feature/chapa-sandbox-payments`
-
-## 18. Commit SHA
-
-`a4ee486c95f650e9193d829e989daf630b647dde`
-
-## 19. Draft pull request URL
-
-Not created (no `gh` CLI / token in this environment). Open a draft PR from `feature/chapa-sandbox-payments` → `main`. **Not merged.**

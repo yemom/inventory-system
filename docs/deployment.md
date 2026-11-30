@@ -508,9 +508,12 @@ with a `NULL` status is backfilled — or to run against a database that already
 has the old shape.
 ## Chapa payment gateway environment (sandbox default)
 
-Chapa is optional; set `CHAPA_ENABLED=false` to rely solely on manual payment methods.
-When `CHAPA_ENABLED=true`, the backend validates configuration at startup and refuses to
-start if any required value is missing. **Sandbox is the default.** Never commit keys.
+Chapa sandbox is enabled by default. Set `CHAPA_ENABLED=false` to disable it and rely
+solely on manual payment methods. When enabled, the backend validates configuration at
+startup and refuses to start if any required value is missing. **Sandbox is the default.**
+Never commit real keys. `docker-compose.yml` passes all `CHAPA_*` values through from
+`.env` / the deployment environment; for local development `.env` includes clearly marked
+DEV-ONLY placeholder values so the Docker stack starts healthy without real credentials.
 
 | Variable | Required | Notes |
 |---|---|---|

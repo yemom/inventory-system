@@ -72,6 +72,9 @@ public class ChapaProperties {
     /** Read timeout for calls to Chapa, milliseconds. */
     private int readTimeoutMs = 15_000;
 
+    /** Extra explicitly trusted Chapa checkout hostnames (exact match, https only). */
+    private java.util.List<String> checkoutTrustedHosts = new java.util.ArrayList<>();
+
     /**
      * Maximum attempts for VERIFICATION calls (never for initialization).
      * Verification is safe to retry; initialization must never be retried
@@ -149,6 +152,14 @@ public class ChapaProperties {
 
     public void setReadTimeoutMs(int readTimeoutMs) {
         this.readTimeoutMs = readTimeoutMs;
+    }
+
+    public java.util.List<String> getCheckoutTrustedHosts() {
+        return checkoutTrustedHosts;
+    }
+
+    public void setCheckoutTrustedHosts(java.util.List<String> checkoutTrustedHosts) {
+        this.checkoutTrustedHosts = checkoutTrustedHosts;
     }
 
     public int getVerifyMaxAttempts() {

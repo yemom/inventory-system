@@ -154,6 +154,17 @@ webhooks/verifications cannot double-credit. DB transaction wraps payment + sale
 chapa update; failure rolls back. Pending/failed/cancelled/expired never increase
 collected revenue or cash.
 
+## 7a. Explicit retry / idempotency policy
+
+- **Per-attempt key.** The frontend generates a fresh idempotency key per deliberate payment attempt (`newAttemptKey()`). Double-clicks within one attempt share that key; a subsequent, deliberate retry gets a new key.
+- **Duplicate delivery.** Repeating the *same* initialize request (same key, sale, amount, currency) while a `PENDING` checkout exists returns that existing checkout (no second provider call). The backend **re-authorizes** (tenant + branch + sale ownership) and **verifies saleId/amount/currency match** before returning anything; the key is never authorization.
+- **Key misuse.** Reusing a key with a different sale, amount or currency is rejected. Cross-tenant/cross-branch callers get `403` with no transaction/checkout disclosure.
+- **Explicit rejection.** A Chapa `4xx` (bad key/validation) marks the transaction `FAILED`, releases the reservation, and a fresh attempt (new key) is allowed.
+- **Ambiguous timeout.** A network timeout, dropped connection, `5xx`, or unreadable/unsafe response is recorded as an ambiguous `PENDING` transaction (`initialization_ambiguous=true`). The reservation is **kept** (provider may have created it), nothing is marked completed, and initialization is **not** auto-retried. Reconcile with Chapa's verification API via `reconcileAmbiguousInitialization(txRef)` (system/admin) before starting a new attempt.
+- **Expired / terminal.** `FAILED`/`CANCELLED`/`EXPIRED` transactions are never reused as an active checkout; a new attempt uses a new key.
+- **Reservation recovery.** Pending reservations expire after 30 minutes (`ChapaPaymentService.RESERVATION_TTL_MINUTES`); `reclaimExpiredReservations()` marks abandoned, non-ambiguous pending records `EXPIRED` so the outstanding balance is released. Ambiguous reservations are never reclaimed until reconciled.
+- **Concurrency.** Sale-row locks, scoped unique index `(tenant_id, idempotency_key) WHERE status='PENDING'`, row-level locks and atomic state transitions prevent duplicate transactions and duplicate ledger entries.
+
 ## 8. API endpoints
 
 | Method | Path | Auth |

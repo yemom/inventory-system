@@ -17,6 +17,8 @@ type Phase =
   | { kind: "verified"; result: ChapaVerificationResult }
   | { kind: "pending"; result?: ChapaVerificationResult; message?: string }
   | { kind: "failed"; result?: ChapaVerificationResult; message?: string }
+  | { kind: "cancelled"; result?: ChapaVerificationResult; message?: string }
+  | { kind: "expired"; result?: ChapaVerificationResult; message?: string }
   | { kind: "unavailable"; message?: string }
   | { kind: "error"; message?: string }
   | { kind: "no_reference" };
@@ -52,8 +54,12 @@ export default function ChapaReturnPage() {
       const result = await paymentsApi.chapaVerify(txRef);
       if (result.verified && result.status === "COMPLETED") {
         setPhase({ kind: "verified", result });
-      } else if (result.status === "FAILED" || result.status === "CANCELLED" || result.status === "EXPIRED") {
+      } else if (result.status === "FAILED") {
         setPhase({ kind: "failed", result, message: result.message });
+      } else if (result.status === "CANCELLED") {
+        setPhase({ kind: "cancelled", result, message: result.message });
+      } else if (result.status === "EXPIRED") {
+        setPhase({ kind: "expired", result, message: result.message });
       } else if (result.status === "UNKNOWN") {
         setPhase({ kind: "failed", result, message: result.message ?? "Unknown payment status" });
       } else {
@@ -83,6 +89,7 @@ export default function ChapaReturnPage() {
   }, [verify]);
 
   const saleId = phase.kind === "verified" || phase.kind === "pending" || phase.kind === "failed"
+    || phase.kind === "cancelled" || phase.kind === "expired"
     ? phase.result?.saleOrderId
     : null;
 
@@ -150,6 +157,25 @@ export default function ChapaReturnPage() {
               <div className="mt-4">
                 <Button variant="outline" onClick={verify}>Retry verification</Button>
               </div>
+            </Notice>
+          )}
+
+          {phase.kind === "cancelled" && (
+            <Notice icon={<XCircle className="text-amber-500" size={28} />} title="Payment cancelled">
+              <Badge variant="warning">CANCELLED</Badge>
+              <p className="mt-2 text-sm text-gray-600">
+                {phase.message ?? "The payment was cancelled. No payment was recorded."}
+              </p>
+              <div className="mt-4"><Button variant="outline" onClick={verify}>Check again</Button></div>
+            </Notice>
+          )}
+
+          {phase.kind === "expired" && (
+            <Notice icon={<Clock className="text-amber-500" size={28} />} title="Payment expired">
+              <Badge variant="warning">EXPIRED</Badge>
+              <p className="mt-2 text-sm text-gray-600">
+                {phase.message ?? "The payment link expired. No payment was recorded; start a new attempt."}
+              </p>
             </Notice>
           )}
 

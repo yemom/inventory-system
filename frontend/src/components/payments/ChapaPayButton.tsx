@@ -6,8 +6,15 @@ import { CreditCard } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { paymentsApi } from "@/lib/api/paymentsApi";
+import { isSafeChapaCheckoutUrl } from "@/lib/payments/chapaCheckoutUrl";
 import { useChapaEnabled } from "@/hooks/useChapa";
 import { useAuth } from "@/lib/auth/AuthProvider";
+
+function newAttemptKey(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? "chapa-" + crypto.randomUUID()
+    : "chapa-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+}
 
 /**
  * "Pay with Chapa" for an existing sale. Creates a Chapa sandbox checkout
@@ -39,6 +46,7 @@ export default function ChapaPayButton({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
+  const attemptKey = useRef<string>(newAttemptKey());
 
   const canCreatePayment = hasPermission("PAYMENT_CREATE");
   if (!chapaEnabled || !canCreatePayment) {
@@ -73,10 +81,13 @@ export default function ChapaPayButton({
         customerEmail,
         phoneNumber: customerPhone,
         // stable per-sale-amount key prevents duplicate checkouts on re-click
-        idempotencyKey: `sale-${saleOrderId}-${(Math.round(chosen * 100) / 100).toFixed(2)}`,
+        // Per-attempt key: double-clicks within THIS attempt share it; a deliberate
+        // retry uses a NEW key so failed/expired attempts are not blocked. Backend
+        // re-authorizes and matches params; key is not authorization.
+        idempotencyKey: attemptKey.current,
       });
       const url = result?.checkoutUrl;
-      if (typeof url !== "string" || !/^https:\/\//.test(url)) {
+      if (!isSafeChapaCheckoutUrl(url)) {
         throw new Error("Chapa did not return a valid checkout URL");
       }
       window.location.assign(url); // real Chapa hosted checkout; no fake page
@@ -89,6 +100,8 @@ export default function ChapaPayButton({
     } finally {
       inFlight.current = false;
       setSubmitting(false);
+      // next deliberate attempt uses a fresh idempotency key
+      attemptKey.current = newAttemptKey();
     }
   };
 

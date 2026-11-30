@@ -31,8 +31,22 @@ public interface ChapaTransactionRepository extends JpaRepository<ChapaTransacti
 
     List<ChapaTransaction> findBySaleOrderIdAndStatus(Long saleOrderId, ChapaTransaction.Status status);
 
-    /** Total reserved by pending (not yet settled) Chapa checkouts on a sale. */
+    /**
+     * Total reserved by pending (not yet settled) Chapa checkouts on a sale.
+     * Expired reservations are NOT counted; ambiguous pending still counts.
+     */
     @Query("SELECT COALESCE(SUM(c.amount), 0) FROM ChapaTransaction c " +
-            "WHERE c.saleOrderId = :saleOrderId AND c.status = com.inventory.backend.chapa.ChapaTransaction$Status.PENDING")
-    java.math.BigDecimal sumPendingForSale(@Param("saleOrderId") Long saleOrderId);
+            "WHERE c.saleOrderId = :saleOrderId AND c.status = com.inventory.backend.chapa.ChapaTransaction$Status.PENDING AND (c.reservationExpiresAt IS NULL OR c.reservationExpiresAt > :now)")
+    java.math.BigDecimal sumPendingForSale(@Param("saleOrderId") Long saleOrderId, @Param("now") java.time.LocalDateTime now);
+
+    /** Scoped idempotency lookup: tenant + sale + key + ACTIVE pending. */
+    Optional<ChapaTransaction> findByTenantIdAndSaleOrderIdAndIdempotencyKeyAndStatus(
+            String tenantId, Long saleOrderId, String idempotencyKey, ChapaTransaction.Status status);
+
+    /** Any tenant+sale+key match (for match/reject checks regardless of status). */
+    List<ChapaTransaction> findByTenantIdAndSaleOrderIdAndIdempotencyKey(
+            String tenantId, Long saleOrderId, String idempotencyKey);
+
+    /** Any tenant+key match (key reuse with a different sale is rejected). */
+    List<ChapaTransaction> findByTenantIdAndIdempotencyKey(String tenantId, String idempotencyKey);
 }

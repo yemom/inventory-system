@@ -158,6 +158,20 @@ services:
       CHATBOT_MESSAGES_PER_WINDOW: ${CHATBOT_MESSAGES_PER_WINDOW:-30}
       CHATBOT_WINDOW_SECONDS: ${CHATBOT_WINDOW_SECONDS:-60}
 
+      # ============================================================
+      # Chapa payments (official Chapa API; sandbox/test mode by default)
+      # ============================================================
+      CHAPA_ENABLED: ${CHAPA_ENABLED:-true}
+      CHAPA_MODE: ${CHAPA_MODE:-sandbox}
+      CHAPA_SECRET_KEY: ${CHAPA_SECRET_KEY:-}
+      CHAPA_BASE_URL: ${CHAPA_BASE_URL:-https://api.chapa.co/v1}
+      CHAPA_CALLBACK_URL: ${CHAPA_CALLBACK_URL:-}
+      CHAPA_RETURN_URL: ${CHAPA_RETURN_URL:-}
+      CHAPA_WEBHOOK_SECRET: ${CHAPA_WEBHOOK_SECRET:-}
+      CHAPA_CONNECT_TIMEOUT_MS: ${CHAPA_CONNECT_TIMEOUT_MS:-5000}
+      CHAPA_READ_TIMEOUT_MS: ${CHAPA_READ_TIMEOUT_MS:-15000}
+      CHAPA_VERIFY_MAX_ATTEMPTS: ${CHAPA_VERIFY_MAX_ATTEMPTS:-2}
+
       SERVER_PORT: 8080
 
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,metrics,prometheus

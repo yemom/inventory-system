@@ -175,7 +175,7 @@ class ChapaConcurrencyIntegrationTest extends BaseIntegrationTest {
         assertEquals(1, success.get());
         assertTrue(rejected.get() >= 1);
         // sum of pending reservations never exceeds outstanding
-        BigDecimal pending = chapaTransactionRepository.sumPendingForSale(sale.getId());
+        BigDecimal pending = chapaTransactionRepository.sumPendingForSale(sale.getId(), java.time.LocalDateTime.now());
         assertTrue(pending.compareTo(new BigDecimal("100.00")) <= 0);
     }
 }

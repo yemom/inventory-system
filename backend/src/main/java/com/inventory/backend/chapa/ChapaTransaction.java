@@ -153,6 +153,22 @@ public class ChapaTransaction {
     @Column(name = "idempotency_key", length = 200)
     private String idempotencyKey;
 
+    /** Amount snapshot of the original request, for idempotent match checks. */
+    @Column(name = "init_amount_snapshot", precision = 15, scale = 2)
+    private java.math.BigDecimal initAmountSnapshot;
+
+    /** Provider outcome unknown (e.g. network timeout during initialization). */
+    @Column(name = "initialization_ambiguous", nullable = false)
+    private boolean initializationAmbiguous = false;
+
+    /** Provider re-checked after ambiguous initialization timestamp. */
+    @Column(name = "provider_init_checked_at")
+    private LocalDateTime providerInitCheckedAt;
+
+    /** Pending reservation expires at; expired pending can be reclaimed. */
+    @Column(name = "reservation_expires_at")
+    private LocalDateTime reservationExpiresAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

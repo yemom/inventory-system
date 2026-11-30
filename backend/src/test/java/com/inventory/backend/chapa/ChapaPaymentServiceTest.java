@@ -60,7 +60,7 @@ class ChapaPaymentServiceTest {
         auditLogService = Mockito.mock(AuditLogService.class);
 
         service = new ChapaPaymentService(properties, chapaClient, chapaTransactionRepository,
-                chapaWebhookEventRepository, saleOrderRepository, paymentRepository, financeService, auditLogService);
+                chapaWebhookEventRepository, saleOrderRepository, paymentRepository, financeService, auditLogService, null);
     }
 
     // ---------- amount validation ----------

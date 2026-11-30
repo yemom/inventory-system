@@ -148,7 +148,9 @@ class ChapaRestClientTest {
         // exactly ONE expectation; a retry would make the test fail
         server.expect(requestTo(ChapaProperties.OFFICIAL_BASE_URL + "/transaction/initialize"))
                 .andRespond(withServerError());
-        assertThrows(ChapaApiException.class, () -> client.initializeTransaction(req()));
+        // 5xx ambiguous; not retried
+        ChapaInitializationException e5 = assertThrows(ChapaInitializationException.class, () -> client.initializeTransaction(req()));
+        assertTrue(e5.isAmbiguous());
         server.verify();
     }
 
@@ -295,3 +297,4 @@ class ChapaRestClientTest {
         server.verify();
     }
 }
+

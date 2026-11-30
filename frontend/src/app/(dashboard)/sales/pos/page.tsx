@@ -34,6 +34,7 @@ import { customersApi, type Customer } from "@/lib/api/customersApi";
 import { salesApi } from "@/lib/api/salesApi";
 import { paymentsApi } from "@/lib/api/paymentsApi";
 import { useChapaEnabled } from "@/hooks/useChapa";
+import { isSafeChapaCheckoutUrl } from "@/lib/payments/chapaCheckoutUrl";
 import { warehousesApi, type Warehouse } from "@/lib/api/warehousesApi";
 
 import type { Product } from "@/lib/api/productsApi";
@@ -542,7 +543,7 @@ export default function POSPage() {
         // 3. redirect to Chapa's real hosted checkout; no fake checkout page
         if (
           typeof checkoutUrl !== "string" ||
-          !/^https:\/\//.test(checkoutUrl)
+          !isSafeChapaCheckoutUrl(checkoutUrl)
         ) {
           throw new Error("Chapa did not return a valid checkout URL");
         }

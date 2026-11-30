@@ -71,6 +71,12 @@ public class ChapaConfigurationValidator {
                         + "(prod/production/chapa-live); refusing accidental live activation "
                         + "in development or automated tests. Active profiles: " + active);
             }
+            // Live mode must reject sandbox/test credentials.
+            if (properties.hasSecretKey()
+                    && properties.getSecretKey().trim().startsWith(ChapaProperties.TEST_SECRET_KEY_PREFIX)) {
+                problems.add("CHAPA_MODE=live requires a Chapa LIVE secret key, not a test key "
+                        + "(test prefix " + ChapaProperties.TEST_SECRET_KEY_PREFIX + ")");
+            }
         }
 
         if (!properties.hasSecretKey()) {
