@@ -156,6 +156,79 @@ public class ChapaRestClient implements ChapaClient {
                         + " after " + maxAttempts + " attempt(s)", lastTransient);
     }
 
+    @Override
+    public ChapaRefundResponse initiateRefund(ChapaRefundRequest request) {
+        requireEnabledAndConfigured();
+        if (request == null || request.chapaReference() == null || request.chapaReference().isBlank()) {
+            throw new ChapaApiException("Original Chapa payment reference is required for a refund", -1, null);
+        }
+        // Documented API uses application/x-www-form-urlencoded.
+        var form = new org.springframework.util.LinkedMultiValueMap<String, String>();
+        form.add("reason", request.reason() == null ? "" : request.reason());
+        form.add("amount", request.amount());
+        form.add("reference", request.reference());
+        form.add("meta[reference]", request.reference());
+
+        try {
+            ChapaRefundResponse response = restClient.post()
+                    .uri(apiUrl("/refund/" + URLEncoder.encode(request.chapaReference(), StandardCharsets.UTF_8)))
+                    .header("Authorization", bearer())
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(form)
+                    .retrieve()
+                    .onStatus(HttpStatusCode::is4xxClientError, (req, res) -> {
+                        throw new ChapaApiException("Chapa rejected refund request", res.getStatusCode().value(), null);
+                    })
+                    .onStatus(HttpStatusCode::is5xxServerError, (req, res) -> {
+                        throw new ChapaVerificationUnavailableException("Chapa refund service error");
+                    })
+                    .body(ChapaRefundResponse.class);
+            if (response == null || !response.accepted()) {
+                throw new ChapaApiException("Chapa returned an invalid refund response", -1, null);
+            }
+            log.info("chapa.refund initiated ref_id={}", response.refId());
+            return response;
+        } catch (ChapaApiException | ChapaVerificationUnavailableException e) {
+            throw e;
+        } catch (ResourceAccessException e) {
+            // Network failure: provider MAY have created the refund -> ambiguous.
+            throw new ChapaVerificationUnavailableException("Chapa refund initiation timed out", e);
+        } catch (RestClientException e) {
+            throw new ChapaApiException("Chapa refund initiation failed", -1, null);
+        }
+    }
+
+    @Override
+    public ChapaRefundVerificationResponse verifyRefund(String refId) {
+        requireEnabledAndConfigured();
+        if (refId == null || refId.isBlank()) {
+            throw new ChapaVerificationUnavailableException("A refund id is required");
+        }
+        try {
+            ChapaRefundVerificationResponse response = restClient.get()
+                    .uri(apiUrl("/refund/" + URLEncoder.encode(refId, StandardCharsets.UTF_8) + "/verify"))
+                    .header("Authorization", bearer())
+                    .retrieve()
+                    .onStatus(HttpStatusCode::is4xxClientError, (req, res) -> {
+                        throw new ChapaApiException("Chapa rejected refund verification", res.getStatusCode().value(), null);
+                    })
+                    .onStatus(HttpStatusCode::is5xxServerError, (req, res) -> {
+                        throw new ChapaVerificationUnavailableException("Chapa refund verification service error");
+                    })
+                    .body(ChapaRefundVerificationResponse.class);
+            if (response == null) {
+                throw new ChapaVerificationUnavailableException("Chapa returned an empty refund verification response");
+            }
+            return response;
+        } catch (ChapaVerificationUnavailableException | ChapaApiException e) {
+            throw e;
+        } catch (ResourceAccessException e) {
+            throw new ChapaVerificationUnavailableException("Chapa refund verification timed out", e);
+        } catch (RestClientException e) {
+            throw new ChapaVerificationUnavailableException("Chapa refund verification failed", e);
+        }
+    }
+
     /** Absolute URL: does not rely on builder baseUrl being set. */
     private String apiUrl(String path) {
         return trimTrailingSlash(properties.getBaseUrl()) + path;

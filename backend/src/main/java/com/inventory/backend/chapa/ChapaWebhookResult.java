@@ -20,4 +20,12 @@ public record ChapaWebhookResult(
     public static ChapaWebhookResult ignored(String why) {
         return new ChapaWebhookResult(true, false, true, "PROCESSED", why);
     }
+
+    /**
+     * Event was received but could not be safely handled. It is acknowledged to
+     * stop infinite Chapa retries, but is reported as ERROR - never as PROCESSED.
+     */
+    public static ChapaWebhookResult failed(String why) {
+        return new ChapaWebhookResult(true, false, false, "ERROR", why);
+    }
 }

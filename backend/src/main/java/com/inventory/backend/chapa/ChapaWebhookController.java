@@ -72,8 +72,10 @@ public class ChapaWebhookController {
         // 3. process idempotently; payouts ignored; server-side re-verification
         try {
             ChapaWebhookResult result = chapaPaymentService.processWebhook(payload, eventKey);
+            // 200 acknowledges receipt (stops retries) but the body must not
+            // claim success when the event could not be safely handled.
             return ResponseEntity.ok(Map.of(
-                    "status", "ok",
+                    "status", "ERROR".equals(result.processingStatus()) ? "error" : "ok",
                     "duplicate", result.duplicate(),
                     "processing", result.processingStatus()));
         } catch (ChapaVerificationUnavailableException e) {

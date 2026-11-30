@@ -1,4 +1,4 @@
-﻿import apiClient, { fetchAllPages } from './apiClient';
+import apiClient, { fetchAllPages } from './apiClient';
 
 export interface Payment {
   id: string | number;
@@ -111,6 +111,33 @@ export const paymentsApi = {
     return res.data?.data ?? res.data;
   },
 
+  /** Gateway refunds for a verified Chapa payment (requires existing refund approval). */
+  chapaRefund: async (data: {
+    txRef: string;
+    amount: number;
+    reason?: string;
+    idempotencyKey: string;
+  }): Promise<ChapaRefundResult> => {
+    const res = await apiClient.post('/payments/chapa/refunds', data);
+    return res.data?.data ?? res.data;
+  },
+
+  chapaRefundStatus: async (id: number): Promise<ChapaRefundResult> => {
+    const res = await apiClient.get(`/payments/chapa/refunds/${id}`);
+    return res.data?.data ?? res.data;
+  },
+
+  /** Reconcile a gateway refund with Chapa's verification endpoint. */
+  chapaRefundVerify: async (id: number): Promise<ChapaRefundResult> => {
+    const res = await apiClient.post(`/payments/chapa/refunds/${id}/verify`);
+    return res.data?.data ?? res.data;
+  },
+
+  /** Completed Chapa payments for a sale (refund selection). */
+  chapaTransactionsForSale: async (saleOrderId: string | number): Promise<ChapaTransactionStatusView[]> => {
+    const res = await apiClient.get(`/payments/chapa/transactions/by-sale/${saleOrderId}`);
+    return res.data?.data ?? res.data;
+  },
   /** Read-only transaction status. Requires PAYMENT_READ. */
   chapaTransaction: async (txRef: string): Promise<ChapaTransactionStatusView> => {
     const res = await apiClient.get(`/payments/chapa/transactions/${encodeURIComponent(txRef)}`);
@@ -170,6 +197,18 @@ export interface ChapaTransactionStatusView {
   checkoutCreated?: boolean;
   paymentId?: number | null;
   webhookStatus?: string | null;
+}
+
+export interface ChapaRefundResult {
+  id: number;
+  txRef: string;
+  status: 'REQUESTED' | 'INITIATED' | 'COMPLETED' | 'FAILED' | 'REVERSED' | 'AMBIGUOUS';
+  amount?: number;
+  currency?: string;
+  chapaRefundId?: string | null;
+  refundPaymentId?: number | null;
+  alreadyProcessed?: boolean;
+  message?: string;
 }
 
 export default paymentsApi;

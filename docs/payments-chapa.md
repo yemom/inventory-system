@@ -275,23 +275,70 @@ features depend on your Chapa account tier/onboarding.
 
 ## 13. Refunds and supplier payouts
 
-**Chapa hosted customer checkout is incoming money only.** It is **not** used as a
-supplier payout or refund API.
+**Customer checkout is incoming money. Gateway refunds are outgoing money and are a
+separate workflow.** The existing manual refund process (request -> approve -> restock ->
+accounting reversal) is unchanged and remains authoritative for authorization.
 
-**Chapa gateway refund execution:** Chapa's current official API documents a refund
-endpoint (`POST /v1/refund/{tx_ref}` + `GET /v1/refund/{ref_id}/verify`, refund statuses
-`initiated`/`processing`/`refunded`/`reversed`; charges are non-refundable; amounts are
-deducted from your Chapa balance; production use depends on Chapa account permissions and
-the transaction reference). **StockFlow does NOT implement gateway refund execution on
-this branch.** Refunds keep the existing **authorized/manual** process, which is
-unchanged: preserve refund approval (`requestRefund` → `approveRefund`), stock
-return/restocking rules, accounting treatment of returns, and record outgoing refunds
-**separately** from incoming customer payments (`direction=OUT`, `party=CUSTOMER`,
-never conflated with CHAPA incoming). **A refund is never marked paid just because a
-refund request was created.** **Supplier payouts** remain on the existing supplier
-payment workflow (`POST /api/v1/payments/purchases/{id}`, `direction=OUT`, `party=SUPPLIER`)
-unless a separate supported Chapa transfer integration is deliberately designed; the
-Chapa transfer APIs are not used here.
+### 13.1 Chapa gateway refund (implemented)
+
+Per the current official Chapa documentation (https://developer.chapa.co/refund):
+
+- `POST https://api.chapa.co/v1/refund/{chapa_reference}` with `Authorization: Bearer
+  <secret key>` and form-encoded `reason`, `amount`, `reference`, `meta[reference]`.
+  The path parameter is the **Chapa-issued reference of the original payment**
+  (`data.reference`, e.g. `APezQ1KKswbb`) stored in `chapa_transactions.chapa_reference`
+  - NOT our `tx_ref`.
+- `GET https://api.chapa.co/v1/refund/{ref_id}/verify` returns `data.status` of
+  `initiated`, `processing`, `refunded` or `reversed`.
+- Chapa charges are non-refundable; the refund is deducted from the available Chapa
+  balance; account permissions and balance are prerequisites (NOT verifiable without
+  real credentials).
+
+StockFlow implements this in `ChapaRefundService` / `ChapaRefundController`:
+
+| Method | Path | Auth |
+|---|---|---|
+| POST | `/api/v1/payments/chapa/refunds` | JWT + `PAYMENT_CREATE` **and** `SALE_REFUND_APPROVE` |
+| GET | `/api/v1/payments/chapa/refunds/{id}` | JWT + `PAYMENT_READ` |
+| POST | `/api/v1/payments/chapa/refunds/{id}/verify` | JWT + `PAYMENT_CREATE` |
+
+Controls:
+
+1. Only a **verified COMPLETED Chapa payment** (`paymentId != null`, Chapa reference
+   known) can be refunded.
+2. The sale must already have `refundStatus = APPROVED` (existing approval workflow) and
+   the actor must pass tenant + branch + sale ownership checks plus
+   `SALE_REFUND_APPROVE`.
+3. Amount must be positive, 2dp, ETB, and must not exceed captured amount minus
+   already-completed refunds. Partial and full refunds are supported.
+4. `idempotencyKey` is mandatory, scoped to `(tenant_id, idempotency_key)` with a DB
+   unique index; reuse with different tx/amount/currency is rejected; a duplicate
+   returns the existing refund without a second gateway call.
+5. Phased transactions: short DB tx to authorize/reserve -> Chapa HTTP with **no DB
+   lock** -> short DB tx to record outcome. Explicit 4xx rejection marks `FAILED`;
+   timeout/5xx marks `AMBIGUOUS` and keeps the reservation (no auto-retry).
+6. Reconciliation via the documented verify endpoint. Only `refunded` creates a
+   ledger entry; `reversed` marks `REVERSED`; `initiated`/`processing`/unknown create
+   no financial effect and remain safely retryable.
+7. Exactly one outgoing `Payment` (`direction=OUT`, `party=CUSTOMER`, `method=CHAPA`)
+   is created via the existing `FinanceService.recordRefund` when Chapa confirms,
+   guarded by `uq_chapa_refund_completed_payment`. The original incoming payment is
+   never modified. Full audit trail in `chapa_refunds` + audit logs
+   (`CHAPA_REFUND_INITIATED`, `CHAPA_REFUND_FAILED`, `CHAPA_REFUND_COMPLETED`).
+8. Frontend: on an approved sale detail page, `ChapaRefundButton` initiates a refund
+   with a fresh per-attempt key and reconciles status through the backend only.
+
+**Real gateway refund execution is NOT VERIFIED** - no Chapa TEST credentials are
+available. Automated tests use a mocked `ChapaClient`; account-level refund support,
+balances and live outcomes must be confirmed in sandbox before production use.
+
+### 13.2 Manual refunds and supplier payouts
+
+Manual refunds remain available at `POST /api/v1/payments/refunds` and the sale
+approval endpoints; they are outgoing CUSTOMER payments and are never conflated with
+incoming CHAPA receipts. **Supplier payouts remain on the existing supplier payment
+workflow** (`POST /api/v1/payments/purchases/{id}`, `direction=OUT`, `party=SUPPLIER`).
+Chapa transfer/payout APIs are not used; no fake payout endpoint was added.
 
 ## 14. Database (Flyway)
 

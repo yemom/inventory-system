@@ -21,6 +21,7 @@ import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import { salesApi, type SaleOrder } from '@/lib/api/salesApi';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 import ChapaPayButton from '@/components/payments/ChapaPayButton';
+import ChapaRefundButton from '@/components/payments/ChapaRefundButton';
 
 const statusVariant: Record<string, 'success' | 'info' | 'default' | 'danger'> = {
   delivered: 'success',
@@ -206,6 +207,15 @@ export default function SaleOrderDetailPage() {
                 amount={finalTotal - paidAmount}
                 currency="ETB"
               />
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Chapa gateway refund - only after the existing refund approval */}
+        {order.refundStatus === 'APPROVED' && (
+          <Card>
+            <CardContent className="p-4">
+              <ChapaRefundButton saleOrderId={order.id} />
             </CardContent>
           </Card>
         )}

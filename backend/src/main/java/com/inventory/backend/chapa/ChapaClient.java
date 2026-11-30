@@ -26,4 +26,13 @@ public interface ChapaClient {
      * @throws ChapaVerificationUnavailableException if verification cannot be completed
      */
     ChapaVerifyResponse verifyTransaction(String txRef);
+
+    /**
+     * POST {base}/refund/{chapaReference} - documented Chapa refund initiation.
+     * Form body: reason, amount, reference (our unique id), meta[reference].
+     */
+    ChapaRefundResponse initiateRefund(ChapaRefundRequest request);
+
+    /** GET {base}/refund/{refId}/verify - documented refund status lookup. */
+    ChapaRefundVerificationResponse verifyRefund(String refId);
 }

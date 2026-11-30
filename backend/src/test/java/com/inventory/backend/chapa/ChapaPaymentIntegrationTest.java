@@ -364,6 +364,30 @@ class ChapaPaymentIntegrationTest extends BaseIntegrationTest {
         assertEquals(0, paymentRepository.sumCompletedForSale(sale.getId()).compareTo(new BigDecimal("100.00")));
     }
 
+    /**
+     * Regression: a webhook that could not be safely handled must NEVER be
+     * reported as successfully processed, even though it is acknowledged to
+     * stop infinite provider retries.
+     */
+    @Test
+    void webhook_failure_notReportedAsProcessed() {
+        when(chapaClient.initializeTransaction(any())).thenReturn(okInit(null));
+        ChapaInitializationResult init = chapaPaymentService.initialize(cmd(sale.getId(), "100.00"), cashier, "default");
+        when(chapaClient.verifyTransaction(init.txRef()))
+                .thenThrow(new ChapaPaymentException("provider verification failed"));
+
+        ChapaWebhookPayload payload = new ChapaWebhookPayload(
+                "charge.success", "API", null, null, null, null, "ETB", "100.00", null,
+                "success", "test", null, null, init.txRef(), null, null, null);
+
+        ChapaWebhookResult result = chapaPaymentService.processWebhook(
+                payload, ChapaPaymentService.webhookEventKey(payload));
+
+        assertEquals("ERROR", result.processingStatus());
+        assertFalse("PROCESSED".equals(result.processingStatus()));
+        assertEquals(0, paymentRepository.sumCompletedForSale(sale.getId()).compareTo(BigDecimal.ZERO));
+    }
+
     @Test
     void webhook_doesNotTrustPayload_verifiesAgainstChapa() {
         when(chapaClient.initializeTransaction(any())).thenReturn(okInit(null));

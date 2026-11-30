@@ -43,7 +43,7 @@ class ChapaFlywayMigrationTest {
         Flyway flyway = flyway("classpath:db/migration");
         var result = flyway.migrate();
         assertTrue(result.success);
-        assertTrue(result.migrationsExecuted >= 8);
+        assertTrue(result.migrationsExecuted >= 9);
 
         ValidateResult validation = flyway.validateWithResult();
         assertTrue(validation.validationSuccessful, () -> "flyway validate failed: " + validation.errorDetails);
@@ -52,6 +52,7 @@ class ChapaFlywayMigrationTest {
         try (Connection c = dataSource().getConnection()) {
             assertTrue(tableExists(c, "chapa_transactions"));
             assertTrue(tableExists(c, "chapa_webhook_events"));
+            assertTrue(tableExists(c, "chapa_refunds"));
             assertTrue(columnExists(c, "chapa_transactions", "tx_ref"));
             assertTrue(columnExists(c, "chapa_transactions", "payment_id"));
             assertTrue(columnExists(c, "chapa_transactions", "tenant_id"));
@@ -62,6 +63,8 @@ class ChapaFlywayMigrationTest {
             assertTrue(constraintExists(c, "uq_chapa_tx_payment"));
             assertTrue(constraintExists(c, "uq_chapa_tx_idempotency_active"));
             assertTrue(constraintExists(c, "uq_chapa_webhook_event_key"));
+            assertTrue(constraintExists(c, "uq_chapa_refund_idempotency"));
+            assertTrue(constraintExists(c, "uq_chapa_refund_completed_payment"));
             // checks
             assertTrue(constraintExists(c, "chk_chapa_tx_status"));
             assertTrue(constraintExists(c, "chk_chapa_tx_amount_positive"));

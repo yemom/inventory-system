@@ -89,6 +89,16 @@ public class ChapaPaymentController {
         return ResponseEntity.ok(ApiResponse.ok("Chapa transaction", ChapaTransactionStatusView.of(tx)));
     }
 
+    /** Completed Chapa payments for a sale, for refund selection. */
+    @GetMapping("/transactions/by-sale/{saleOrderId}")
+    @PreAuthorize("hasAuthority('PAYMENT_READ')")
+    public ResponseEntity<ApiResponse<java.util.List<ChapaTransactionStatusView>>> completedForSale(
+            @PathVariable Long saleOrderId) {
+        return ResponseEntity.ok(ApiResponse.ok("Completed Chapa transactions",
+                chapaPaymentService.listCompletedForSale(saleOrderId, ChapaPaymentService.currentTenant())
+                        .stream().map(ChapaTransactionStatusView::of).toList()));
+    }
+
     private User currentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || authentication.getName() == null

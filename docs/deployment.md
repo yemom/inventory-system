@@ -529,5 +529,7 @@ DEV-ONLY placeholder values so the Docker stack starts healthy without real cred
 | `SPRING_PROFILES_ACTIVE` | no | `chapa-sandbox`, or `prod,chapa-live` for live. |
 
 Frontend optional hint `NEXT_PUBLIC_CHAPA_ENABLED`; authoritative source is backend
-`/api/v1/payments/chapa/status`. No Chapa secret is exposed to the frontend. Full details:
-[docs/payments-chapa.md](payments-chapa.md).
+`/api/v1/payments/chapa/status`. No Chapa secret is exposed to the frontend. Flyway
+migrations V7 (gateway transactions), V8 (retry/idempotency) and V9 (gateway refunds)
+are applied automatically on startup; production should use `ddl-auto=validate` with
+Flyway as the schema owner. Full details: [docs/payments-chapa.md](payments-chapa.md).

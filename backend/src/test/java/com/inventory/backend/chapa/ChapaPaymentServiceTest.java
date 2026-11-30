@@ -63,6 +63,65 @@ class ChapaPaymentServiceTest {
                 chapaWebhookEventRepository, saleOrderRepository, paymentRepository, financeService, auditLogService, null);
     }
 
+    /**
+     * Regression: settlement must run inside a Spring transaction so the
+     * CHAPA status update and the ledger payment commit atomically, and the
+     * external Chapa HTTP call must run with NO transaction/lock held.
+     */
+    @Test
+    void verify_phases_noTransactionDuringHttp_atomicSettlement() {
+        var ptm = Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class);
+        // Simulate AbstractPlatformTransactionManager's synchronization lifecycle so
+        // isSynchronizationActive() reflects a real Spring transaction.
+        Mockito.when(ptm.getTransaction(Mockito.any())).thenAnswer(inv -> {
+            if (!org.springframework.transaction.support.TransactionSynchronizationManager
+                    .isSynchronizationActive()) {
+                org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+            }
+            return new org.springframework.transaction.support.SimpleTransactionStatus();
+        });
+        Mockito.doAnswer(inv -> {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+            return null;
+        }).when(ptm).commit(Mockito.any());
+        Mockito.doAnswer(inv -> {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+            return null;
+        }).when(ptm).rollback(Mockito.any());
+        ChapaPaymentService txService = new ChapaPaymentService(properties, chapaClient,
+                chapaTransactionRepository, chapaWebhookEventRepository, saleOrderRepository,
+                paymentRepository, financeService, auditLogService, ptm);
+
+        ChapaTransaction tx = pendingTx("SF-tx", 1L, new BigDecimal("100.00"), "default");
+        SaleOrder sale = sale("SO-1", new BigDecimal("100.00"), null);
+        Mockito.when(chapaTransactionRepository.findByTxRef("SF-tx")).thenReturn(Optional.of(tx));
+        Mockito.when(chapaTransactionRepository.findByTxRefForUpdate("SF-tx")).thenReturn(Optional.of(tx));
+        Mockito.when(saleOrderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(sale));
+        Mockito.when(paymentRepository.sumCompletedForSale(1L)).thenReturn(BigDecimal.ZERO,
+                new BigDecimal("100.00"), new BigDecimal("100.00"));
+
+        // Phase B: no transaction active while calling Chapa
+        Mockito.when(chapaClient.verifyTransaction("SF-tx")).thenAnswer(inv -> {
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager
+                    .isSynchronizationActive(), "no DB transaction/lock during Chapa HTTP call");
+            return successVerify("SF-tx", "100.00", "ETB", "success");
+        });
+        // Phase C: transaction active while recording the payment
+        com.inventory.backend.model.Payment payment = new com.inventory.backend.model.Payment();
+        payment.setId(55L);
+        Mockito.when(financeService.recordSalePayment(Mockito.eq(1L), Mockito.any(), Mockito.any(),
+                Mockito.any(), Mockito.any())).thenAnswer(inv -> {
+                    assertTrue(org.springframework.transaction.support.TransactionSynchronizationManager
+                            .isSynchronizationActive(), "settlement must be transactional");
+                    return payment;
+                });
+
+        ChapaVerificationResult result = txService.verifyAndSettle("SF-tx", null, "system", "default", "test");
+        assertTrue(result.verified());
+        Mockito.verify(financeService, Mockito.times(1)).recordSalePayment(
+                Mockito.eq(1L), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
+    }
+
     // ---------- amount validation ----------
 
     @Test
