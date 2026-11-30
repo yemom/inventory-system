@@ -1,16 +1,11 @@
 # Continuous integration for StockFlow.
 #
-# Two independent jobs, neither of which needs production credentials:
-#
-#   backend  — compiles, runs the full unit + integration suite. The integration
-#              tests start a throwaway PostgreSQL through Testcontainers, so this
-#              job needs no secrets and never touches a real database.
-#   frontend — type-check, lint, unit tests and a production build.
-#
-# Docker builds are validated separately from the Java build because the images
-# already build the same sources on every push; `docker` below is a smoke build
-# of the backend image only, which is the one whose Dockerfile can fail on a
-# stale layer or a bad JAR glob.
+#   backend  - compiles and runs the full unit + integration suite against a
+#              dedicated, ephemeral PostgreSQL 16 service container. The job
+#              never needs production credentials and cannot reach a real
+#              database: TEST_DATABASE_* are mandatory, with no safe fallback.
+#   frontend - type-check, lint, unit tests and a production build.
+#   docker   - smoke build of both images, validating the Dockerfiles.
 
 name: CI
 
@@ -31,11 +26,36 @@ permissions:
 
 jobs:
   backend:
-    name: Backend — compile and test
+    name: Backend - compile and test
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: backend
+
+    # The integration suite uses this dedicated, throwaway database ONLY.
+    # It is destroyed with the runner. No repository secret is required.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: inventory_test_db
+          POSTGRES_USER: stockflow
+          POSTGRES_PASSWORD: CI-Only-Test-Password-9f3a91c4
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stockflow -d inventory_test_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+          --health-start-period 10s
+
+    env:
+      TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/inventory_test_db
+      TEST_DATABASE_USERNAME: stockflow
+      TEST_DATABASE_PASSWORD: CI-Only-Test-Password-9f3a91c4
+
     steps:
       - uses: actions/checkout@v4
 
@@ -46,17 +66,39 @@ jobs:
           java-version: '17'
           cache: maven
 
-      - name: Compile
-        run: mvn -B -q clean compile
+      - name: Verify PostgreSQL service is ready
+        # No client tools required: the service health check uses pg_isready
+        # inside the container; this extra gate only needs a TCP connection.
+        run: |
+          for i in $(seq 1 30); do
+            if (echo > /dev/tcp/127.0.0.1/5432) >/dev/null 2>&1; then
+              echo "PostgreSQL is accepting connections"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "PostgreSQL did not become ready" >&2
+          exit 1
 
-      # Testcontainers provisions its own PostgreSQL; no service container and no
-      # repository credentials are required for this to run on a pull request.
+      - name: Compile
+        run: mvn -B clean compile
+
       - name: Test
         run: mvn -B clean test
 
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-surefire-reports
+          path: backend/target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7
+
   frontend:
-    name: Frontend — types, lint, tests, build
+    name: Frontend - types, lint, tests, build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
@@ -90,8 +132,9 @@ jobs:
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8081/api/v1
 
   docker:
-    name: Docker — backend image builds
+    name: Docker - image builds
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 

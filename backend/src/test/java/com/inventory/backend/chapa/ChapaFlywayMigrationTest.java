@@ -3,105 +3,154 @@ package com.inventory.backend.chapa;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.output.ValidateResult;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Confirms Flyway migration V7 (and the full V1..V7 chain) succeeds on a
- * fresh database AND applies cleanly on top of an existing schema, with the
- * unique constraints / FKs the Chapa integration relies on. Flyway validate
- * passes. No real Chapa service is involved.
+ * Confirms the full Flyway chain (V1..V9) succeeds on a genuinely FRESH
+ * database and validates, using the same mandatory TEST_DATABASE_* service
+ * configuration as the rest of the integration suite. A unique temporary
+ * database is created and dropped per test - no Docker/Testcontainers startup.
  */
-@Testcontainers
 class ChapaFlywayMigrationTest {
 
-    @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
-            .withDatabaseName("chapa_migration_test")
-            .withUsername("stockflow")
-            .withPassword("test-password");
+    private static String testUrl() {
+        String url = System.getenv("TEST_DATABASE_URL");
+        if (url == null || url.isBlank()) {
+            throw new IllegalStateException("TEST_DATABASE_URL is required for ChapaFlywayMigrationTest");
+        }
+        return url;
+    }
 
-    private Flyway flyway(String... locations) {
+    private static String testUser() {
+        String user = System.getenv("TEST_DATABASE_USERNAME");
+        if (user == null || user.isBlank()) {
+            throw new IllegalStateException("TEST_DATABASE_USERNAME is required for ChapaFlywayMigrationTest");
+        }
+        return user;
+    }
+
+    private static String testPassword() {
+        String password = System.getenv("TEST_DATABASE_PASSWORD");
+        if (password == null || password.isBlank()) {
+            throw new IllegalStateException("TEST_DATABASE_PASSWORD is required for ChapaFlywayMigrationTest");
+        }
+        return password;
+    }
+
+    /** Admin URL points at the default `postgres` database so CREATE DATABASE works. */
+    private static String adminUrl() {
+        int slash = testUrl().lastIndexOf('/');
+        if (slash < 0) throw new IllegalStateException("Invalid TEST_DATABASE_URL");
+        return testUrl().substring(0, slash + 1) + "postgres";
+    }
+
+    private static String databaseUrl(String database) {
+        int slash = testUrl().lastIndexOf('/');
+        return testUrl().substring(0, slash + 1) + database;
+    }
+
+    private void withFreshDatabase(Consumer<DataSource> body) {
+        String db = "flyway_test_" + UUID.randomUUID().toString().replace("-", "");
+        try (Connection admin = java.sql.DriverManager.getConnection(adminUrl(), testUser(), testPassword());
+             Statement stmt = admin.createStatement()) {
+            stmt.execute("CREATE DATABASE " + db);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not create temporary test database: " + e.getMessage(), e);
+        }
+        try {
+            org.postgresql.ds.PGSimpleDataSource ds = new org.postgresql.ds.PGSimpleDataSource();
+            ds.setUrl(databaseUrl(db));
+            ds.setUser(testUser());
+            ds.setPassword(testPassword());
+            body.accept(ds);
+        } finally {
+            try (Connection admin = java.sql.DriverManager.getConnection(adminUrl(), testUser(), testPassword());
+                 Statement stmt = admin.createStatement()) {
+                stmt.execute("DROP DATABASE IF EXISTS " + db);
+            } catch (SQLException ignored) {
+                // best-effort cleanup; the runner destroys the service anyway
+            }
+        }
+    }
+
+    private Flyway flyway(DataSource ds) {
         return Flyway.configure()
-                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-                .locations(locations)
+                .dataSource(ds)
+                .locations("classpath:db/migration")
                 .baselineOnMigrate(true)
                 .baselineVersion("1")
                 .load();
     }
 
     @Test
-    void freshDatabase_fullChainSucceeds_andValidates() throws SQLException {
-        Flyway flyway = flyway("classpath:db/migration");
-        var result = flyway.migrate();
-        assertTrue(result.success);
-        assertTrue(result.migrationsExecuted >= 9);
+    void freshDatabase_fullChainSucceeds_andValidates() {
+        withFreshDatabase(ds -> {
+            Flyway flyway = flyway(ds);
+            var result = flyway.migrate();
+            assertTrue(result.success);
+            assertTrue(result.migrationsExecuted >= 9);
 
-        ValidateResult validation = flyway.validateWithResult();
-        assertTrue(validation.validationSuccessful, () -> "flyway validate failed: " + validation.errorDetails);
+            ValidateResult validation = flyway.validateWithResult();
+            assertTrue(validation.validationSuccessful, () -> "flyway validate failed: " + validation.errorDetails);
 
-        // schema created
-        try (Connection c = dataSource().getConnection()) {
-            assertTrue(tableExists(c, "chapa_transactions"));
-            assertTrue(tableExists(c, "chapa_webhook_events"));
-            assertTrue(tableExists(c, "chapa_refunds"));
-            assertTrue(columnExists(c, "chapa_transactions", "tx_ref"));
-            assertTrue(columnExists(c, "chapa_transactions", "payment_id"));
-            assertTrue(columnExists(c, "chapa_transactions", "tenant_id"));
-            assertTrue(columnExists(c, "chapa_transactions", "idempotency_key"));
-            assertTrue(columnExists(c, "chapa_transactions", "webhook_event_id"));
-            // unique constraints
-            assertTrue(constraintExists(c, "uq_chapa_tx_ref"));
-            assertTrue(constraintExists(c, "uq_chapa_tx_payment"));
-            assertTrue(constraintExists(c, "uq_chapa_tx_idempotency_active"));
-            assertTrue(constraintExists(c, "uq_chapa_webhook_event_key"));
-            assertTrue(constraintExists(c, "uq_chapa_refund_idempotency"));
-            assertTrue(constraintExists(c, "uq_chapa_refund_completed_payment"));
-            // checks
-            assertTrue(constraintExists(c, "chk_chapa_tx_status"));
-            assertTrue(constraintExists(c, "chk_chapa_tx_amount_positive"));
-            // foreign keys
-            assertTrue(constraintExists(c, "fk_chapa_tx_payment"));
-        }
+            try (Connection c = ds.getConnection()) {
+                assertTrue(tableExists(c, "chapa_transactions"));
+                assertTrue(tableExists(c, "chapa_webhook_events"));
+                assertTrue(tableExists(c, "chapa_refunds"));
+                assertTrue(columnExists(c, "chapa_transactions", "tx_ref"));
+                assertTrue(columnExists(c, "chapa_transactions", "payment_id"));
+                assertTrue(columnExists(c, "chapa_transactions", "tenant_id"));
+                assertTrue(columnExists(c, "chapa_transactions", "idempotency_key"));
+                assertTrue(columnExists(c, "chapa_transactions", "webhook_event_id"));
+                assertTrue(constraintExists(c, "uq_chapa_tx_ref"));
+                assertTrue(constraintExists(c, "uq_chapa_tx_payment"));
+                assertTrue(constraintExists(c, "uq_chapa_tx_idempotency_active"));
+                assertTrue(constraintExists(c, "uq_chapa_webhook_event_key"));
+                assertTrue(constraintExists(c, "uq_chapa_refund_idempotency"));
+                assertTrue(constraintExists(c, "uq_chapa_refund_completed_payment"));
+                assertTrue(constraintExists(c, "chk_chapa_tx_status"));
+                assertTrue(constraintExists(c, "chk_chapa_tx_amount_positive"));
+                assertTrue(constraintExists(c, "fk_chapa_tx_payment"));
+            } catch (SQLException e) {
+                throw new AssertionError(e);
+            }
+        });
     }
 
     @Test
     void migrationIsIdempotent_andAppliesOnExistingSchema() {
-        Flyway flyway = flyway("classpath:db/migration");
-        flyway.migrate();
-        // re-running migrate against an already-migrated DB is a no-op
-        var second = flyway.migrate();
-        assertTrue(second.success);
-        assertEquals(0, second.migrationsExecuted);
-        assertTrue(flyway.validateWithResult().validationSuccessful);
+        withFreshDatabase(ds -> {
+            Flyway flyway = flyway(ds);
+            assertTrue(flyway.migrate().success);
+            var second = flyway.migrate();
+            assertTrue(second.success);
+            assertEquals(0, second.migrationsExecuted);
+            assertTrue(flyway.validateWithResult().validationSuccessful);
+        });
     }
 
     @Test
-    void noSecretColumnsInChapaTables() throws SQLException {
-        flyway("classpath:db/migration").migrate();
-        try (Connection c = dataSource().getConnection()) {
-            // nothing resembling a secret key / card credential is stored
-            assertFalse(columnExists(c, "chapa_transactions", "secret_key"));
-            assertFalse(columnExists(c, "chapa_transactions", "card_number"));
-            assertFalse(columnExists(c, "chapa_transactions", "cvv"));
-            assertFalse(columnExists(c, "chapa_webhook_events", "secret"));
-        }
-    }
-
-    private DataSource dataSource() {
-        org.postgresql.ds.PGSimpleDataSource ds = new org.postgresql.ds.PGSimpleDataSource();
-        ds.setUrl(postgres.getJdbcUrl());
-        ds.setUser(postgres.getUsername());
-        ds.setPassword(postgres.getPassword());
-        return ds;
+    void noSecretColumnsInChapaTables() {
+        withFreshDatabase(ds -> {
+            flyway(ds).migrate();
+            try (Connection c = ds.getConnection()) {
+                assertFalse(columnExists(c, "chapa_transactions", "secret_key"));
+                assertFalse(columnExists(c, "chapa_transactions", "card_number"));
+                assertFalse(columnExists(c, "chapa_transactions", "cvv"));
+                assertFalse(columnExists(c, "chapa_webhook_events", "secret"));
+            } catch (SQLException e) {
+                throw new AssertionError(e);
+            }
+        });
     }
 
     private boolean tableExists(Connection c, String table) throws SQLException {
@@ -117,7 +166,6 @@ class ChapaFlywayMigrationTest {
     }
 
     private boolean constraintExists(Connection c, String name) throws SQLException {
-        // check constraints + FKs live in pg_constraint; unique indexes in pg_indexes
         try (ResultSet rs = c.createStatement().executeQuery(
                 "SELECT 1 FROM pg_constraint WHERE conname = '" + name + "'")) {
             if (rs.next()) return true;
@@ -128,4 +176,3 @@ class ChapaFlywayMigrationTest {
         }
     }
 }
-
