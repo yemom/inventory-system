@@ -32,7 +32,7 @@ if (
   throw new Error('Chrome E2E may run only against a loopback HTTP frontend URL.');
 }
 
-const mavenWrapper = process.platform === 'win32' ? '.\\mvnw.cmd' : './mvnw';
+const mavenWrapper = process.platform === 'win32' ? '.\\mvnw.cmd' : 'sh ./mvnw';
 
 export default defineConfig({
   testDir: './e2e',
@@ -61,11 +61,13 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `${mavenWrapper} -B -q spring-boot:run`,
+      command: `${mavenWrapper} -B spring-boot:run`,
       cwd: backendRoot,
       url: `${backendOrigin}/actuator/health`,
       timeout: 180_000,
       reuseExistingServer: false,
+      stdout: 'pipe',
+      stderr: 'pipe',
       env: {
         SPRING_PROFILES_ACTIVE: 'test',
         SPRING_CONFIG_ADDITIONAL_LOCATION: 'file:./src/test/resources/',
