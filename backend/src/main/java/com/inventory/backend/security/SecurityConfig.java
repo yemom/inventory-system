@@ -176,9 +176,10 @@ public class SecurityConfig {
                                                 UsernamePasswordAuthenticationFilter.class)
 
                                 // -------------------------------------------------
-                                // TENANT FILTER (resolves tenant from JWT)
+                                // TENANT FILTER (after JWT bearer authentication and
+                                // the standard authentication filter position)
                                 // -------------------------------------------------
-                                .addFilterBefore(
+                                .addFilterAfter(
                                                 tenantFilter,
                                                 UsernamePasswordAuthenticationFilter.class)
 
