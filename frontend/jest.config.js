@@ -20,6 +20,11 @@ const customJestConfig = {
   // API-only tests that don't need a DOM can add @jest-environment node docblock
   testEnvironment: 'jest-environment-jsdom',
   testTimeout: TEST_TIMEOUT_MS,
+  // Next's standalone output includes another copy of package.json; scanning
+  // generated build files makes Jest report a duplicate package name.
+  modulePathIgnorePatterns: ['<rootDir>/.next/'],
+  // Browser specs use Playwright's runner and must never be collected by Jest.
+  testPathIgnorePatterns: ['<rootDir>/node_modules/', '<rootDir>/e2e/'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
   },

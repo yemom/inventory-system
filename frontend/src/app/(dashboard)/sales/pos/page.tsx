@@ -30,12 +30,10 @@ import { useProducts } from "@/hooks/useProducts";
 import { useAuth } from "@/lib/auth/AuthProvider";
 
 import { customersApi, type Customer } from "@/lib/api/customersApi";
-
 import { salesApi } from "@/lib/api/salesApi";
 import { paymentsApi } from "@/lib/api/paymentsApi";
 import { useChapaEnabled } from "@/hooks/useChapa";
 import { isSafeChapaCheckoutUrl } from "@/lib/payments/chapaCheckoutUrl";
-import { warehousesApi, type Warehouse } from "@/lib/api/warehousesApi";
 
 import type { Product } from "@/lib/api/productsApi";
 
@@ -78,12 +76,6 @@ export default function POSPage() {
 
   const { toast } = useToast();
 
-  /*
-   * Customers are loaded directly from customersApi.
-   *
-   * This avoids the previous build error:
-   * "Export useCustomers doesn't exist in target module"
-   */
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loadingCustomers, setLoadingCustomers] = useState(false);
 
@@ -92,8 +84,9 @@ export default function POSPage() {
 
   const [cart, setCart] = useState<CartItem[]>([]);
 
-  const [selectedCustomerId, setSelectedCustomerId] =
-    useState<string>("walk-in");
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("walk-in");
+  // Optional email needed only for Chapa hosted checkout; no customer directory selection.
+  const [chapaEmail, setChapaEmail] = useState<string>("");
 
   const [discountPercent, setDiscountPercent] = useState<number>(0);
 
@@ -111,15 +104,7 @@ export default function POSPage() {
   const canCreatePayment = hasPermission("PAYMENT_CREATE");
   const { data: chapaEnabled = false } = useChapaEnabled();
 
-  /*
-   * Where the goods come from.
-   *
-   * If exactly one active warehouse exists, it is automatically resolved.
-   * If multiple active warehouses exist, the cashier is required to explicitly choose one.
-   */
-  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [warehouseId, setWarehouseId] = useState<number | null>(null);
-
+  // The selling warehouse/branch is resolved by the backend from the authenticated cashier.
   const [receiptOrder, setReceiptOrder] = useState<ReceiptOrder | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
@@ -137,106 +122,32 @@ export default function POSPage() {
       : `sale-${Date.now()}-${Math.random().toString(36).slice(2)}`,
   );
 
-  /*
-   * Load active warehouses and auto-select based on the authenticated user's
-   * assigned warehouse name (user.warehouse), or fall back to auto-selecting
-   * when only one active warehouse exists.
-   *
-   * Auto-selection is purely for UX convenience — the backend still enforces
-   * stock validation and warehouse ownership, so this cannot bypass controls.
-   */
   useEffect(() => {
     let mounted = true;
-
-    warehousesApi
-      .list()
-      .then((data) => {
-        if (!mounted) return;
-        const active = (Array.isArray(data) ? data : []).filter(
-          (w) => w.active,
-        );
-        setWarehouses(active);
-
-        // 1. Try to match the user's assigned warehouse by name.
-        const userWarehouseName = user?.warehouse;
-        if (userWarehouseName) {
-          const matched = active.find(
-            (w) =>
-              w.name.trim().toLowerCase() ===
-              userWarehouseName.trim().toLowerCase(),
-          );
-          if (matched) {
-            setWarehouseId(matched.id);
-            return;
-          }
-        }
-
-        // 2. If only one active warehouse exists, auto-select it.
-        if (active.length === 1) {
-          setWarehouseId(active[0].id);
-        } else {
-          // 3. Multiple warehouses and no user assignment — require explicit choice.
-          setWarehouseId(null);
-        }
-      })
-      .catch(() => {
-        if (mounted) setWarehouses([]);
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [user?.warehouse]);
-
-  /*
-   * Load customers.
-   */
-  useEffect(() => {
-    let mounted = true;
-
     const loadCustomers = async () => {
+      setLoadingCustomers(true);
       try {
-        setLoadingCustomers(true);
-
         const data = await customersApi.list();
-
-        if (mounted) {
-          setCustomers(Array.isArray(data) ? data : []);
-        }
+        if (mounted) setCustomers(Array.isArray(data) ? data : []);
       } catch (error: unknown) {
         if (!mounted) return;
-
         const err = error as {
-          response?: {
-            data?: {
-              message?: string;
-              error?: string;
-            };
-          };
+          response?: { data?: { message?: string; error?: string } };
           message?: string;
         };
-
         toast(
           "error",
           "Customer Load Error",
-          err.response?.data?.message ??
-            err.response?.data?.error ??
-            err.message ??
-            "Unable to load customers.",
+          err.response?.data?.message ?? err.response?.data?.error ?? err.message ?? "Unable to load customers.",
         );
       } finally {
-        if (mounted) {
-          setLoadingCustomers(false);
-        }
+        if (mounted) setLoadingCustomers(false);
       }
     };
-
     void loadCustomers();
-
-    return () => {
-      mounted = false;
-    };
+    return () => { mounted = false; };
   }, [toast]);
+
 
   /*
    * Build category list from actual products.
@@ -425,24 +336,6 @@ export default function POSPage() {
       return;
     }
 
-    if (warehouses.length > 1 && !warehouseId) {
-      toast(
-        "warning",
-        "Warehouse required",
-        "This business has multiple active warehouses. Please select a warehouse for this sale.",
-      );
-      return;
-    }
-
-    if (warehouses.length === 0) {
-      toast(
-        "error",
-        "No active warehouse",
-        "No active warehouse is available. Please activate or create a warehouse first.",
-      );
-      return;
-    }
-
     if (submitting) {
       return;
     }
@@ -459,18 +352,9 @@ export default function POSPage() {
       return;
     }
 
-    /*
-     * Find selected customer.
-     *
-     * Customer IDs can be numbers in the backend,
-     * therefore everything is compared as strings.
-     */
-    const customerObj =
-      selectedCustomerId === "walk-in"
-        ? undefined
-        : customers.find(
-            (customer) => String(customer.id) === selectedCustomerId,
-          );
+    const customerObj = selectedCustomerId === "walk-in"
+      ? undefined
+      : customers.find((customer) => String(customer.id) === selectedCustomerId);
 
     const paymentMethodMap: Record<"cash" | "bank" | "mobile", string> = {
       cash: "CASH",
@@ -487,7 +371,7 @@ export default function POSPage() {
 
     // ---------------- Chapa sandbox checkout ----------------
     if (paymentMethod === "chapa") {
-      // Chapa only for real customers with an email (Chapa requires it).
+      // Chapa requires a customer email; use the selected customer's email or a one-off email.
       if (!canCreatePayment) {
         toast(
           "error",
@@ -496,12 +380,9 @@ export default function POSPage() {
         );
         return;
       }
-      if (!customerObj) {
-        toast(
-          "warning",
-          "Customer required",
-          "Select a customer for Chapa payment.",
-        );
+      const customerEmail = customerObj?.email?.trim() || chapaEmail.trim();
+      if (!customerEmail) {
+        toast("warning", "Email required", "Select a customer with an email or enter a customer email for Chapa checkout.");
         return;
       }
       if (total <= 0 || !Number.isFinite(total)) {
@@ -516,9 +397,8 @@ export default function POSPage() {
       try {
         // 1. create the sale UNPAID + paymentMethod CHAPA (nothing collected yet)
         const created = await salesApi.create({
-          customerName: customerObj.name,
-          customerId: Number(customerObj.id),
-          warehouseId: warehouseId ?? undefined,
+          customerName: customerObj?.name ?? "Walk-in Customer",
+          customerId: customerObj ? Number(customerObj.id) : undefined,
           discount: discountAmount,
           tax: taxAmount,
           paymentMethod: "CHAPA",
@@ -535,8 +415,7 @@ export default function POSPage() {
           saleOrderId,
           amount,
           currency: "ETB",
-          customerEmail: customerObj.email ?? undefined,
-          phoneNumber: customerObj.phone ?? undefined,
+          customerEmail,
           idempotencyKey: `pos-${idempotencyKey.current}-${saleOrderId}`,
         });
         const checkoutUrl = init?.checkoutUrl;
@@ -577,7 +456,6 @@ export default function POSPage() {
     const payload = {
       customerName: customerObj?.name ?? "Walk-in Customer",
       customerId: customerObj ? Number(customerObj.id) : undefined,
-      warehouseId: warehouseId ?? undefined,
       discount: discountAmount,
       tax: taxAmount,
       paymentMethod:
@@ -595,7 +473,6 @@ export default function POSPage() {
       const reference =
         created?.orderNumber ?? created?.reference ?? "Sale recorded";
 
-      const selectedWarehouseObj = warehouses.find((w) => w.id === warehouseId);
       const receiptItems: ReceiptItem[] = (created?.items ?? []).map(
         (item, idx) => ({
           id: item.productId ?? item.id ?? idx,
@@ -612,12 +489,11 @@ export default function POSPage() {
 
       const orderData: ReceiptOrder = {
         reference,
-        customerName:
-          created?.customerName ?? customerObj?.name ?? "Walk-in Customer",
+        customerName: created?.customerName ?? customerObj?.name ?? "Walk-in Customer",
         cashierName:
           created?.cashier?.name ??
           (user ? user.fullName || user.username : undefined),
-        warehouseName: created?.warehouseName ?? selectedWarehouseObj?.name,
+        warehouseName: created?.warehouseName ?? undefined,
         date: created?.createdAt
           ? new Date(created.createdAt).toISOString()
           : new Date().toISOString(),
@@ -828,66 +704,24 @@ export default function POSPage() {
         <div className="flex h-[700px] flex-col rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800 lg:col-span-5 xl:col-span-4">
           {/* Cart header */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 p-4 dark:border-gray-700">
-            {/* Customer */}
             <div className="flex items-center gap-1.5">
               <User size={14} className="text-gray-400" />
-
               <select
+                aria-label="Select Customer"
                 value={selectedCustomerId}
                 onChange={(event) => setSelectedCustomerId(event.target.value)}
                 disabled={loadingCustomers}
-                className="max-w-[140px] rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-800 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                className="max-w-[160px] rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-800 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
               >
                 <option value="walk-in">Walk-in Customer</option>
-
                 {customers.map((customer) => (
-                  <option key={customer.id} value={String(customer.id)}>
-                    {customer.name}
-                  </option>
+                  <option key={customer.id} value={String(customer.id)}>{customer.name}</option>
                 ))}
               </select>
             </div>
-
-            {/* Warehouse selector */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 text-xs text-gray-500">
               <Building2 size={14} className="text-gray-400" />
-              {warehouses.length > 1 ? (
-                // Multiple warehouses: show dropdown. If the user has an
-                // assigned warehouse that was auto-matched, it will already be
-                // pre-selected; they can still override the choice.
-                <select
-                  aria-label="Select Warehouse"
-                  value={warehouseId ?? ""}
-                  onChange={(event) =>
-                    setWarehouseId(
-                      event.target.value ? Number(event.target.value) : null,
-                    )
-                  }
-                  className={`max-w-[160px] rounded-lg border px-2 py-1 text-xs focus:outline-none dark:bg-gray-700 dark:text-gray-200 ${
-                    !warehouseId
-                      ? "border-amber-400 bg-amber-50 font-medium text-amber-900 dark:border-amber-500/60 dark:bg-amber-950/30 dark:text-amber-200"
-                      : "border-green-300 bg-green-50 text-green-900 dark:border-green-600 dark:bg-green-950/30 dark:text-green-200"
-                  }`}
-                >
-                  <option value="">Select Warehouse *</option>
-                  {warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </select>
-              ) : warehouses.length === 1 ? (
-                <span
-                  className="rounded-lg bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700 dark:bg-gray-700 dark:text-gray-300"
-                  title="Active Warehouse"
-                >
-                  {warehouses[0].name}
-                </span>
-              ) : (
-                <span className="text-xs text-red-500">
-                  No active warehouse
-                </span>
-              )}
+              <span>Branch warehouse is selected automatically</span>
             </div>
           </div>
 
@@ -1099,10 +933,7 @@ export default function POSPage() {
             <Button
               onClick={handleCheckout}
               disabled={
-                cart.length === 0 ||
-                submitting ||
-                !canCreateSale ||
-                (warehouses.length > 1 && !warehouseId)
+                cart.length === 0 || submitting || !canCreateSale
               }
               className="w-full gap-2 py-2.5 text-sm font-bold shadow-md"
             >
@@ -1111,9 +942,7 @@ export default function POSPage() {
                 ? "Completing Sale..."
                 : !canCreateSale
                   ? "Permission Required (SALE_CREATE)"
-                  : warehouses.length > 1 && !warehouseId
-                    ? "Select Warehouse to Checkout"
-                    : `Complete Sale (${formatCurrency(total)})`}
+                  : `Complete Sale (${formatCurrency(total)})`}
             </Button>
           </div>
         </div>

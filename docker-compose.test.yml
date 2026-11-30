@@ -1,0 +1,18 @@
+# Dedicated disposable PostgreSQL 16 service for local integration/E2E tests.
+# Start and remove it with scripts/test-e2e.ps1; it is isolated from the normal
+# docker-compose.yml data volumes and publishes only on loopback.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: inventory_test_db
+      POSTGRES_USER: stockflow
+      POSTGRES_PASSWORD: CI-Only-Test-Password-9f3a91c4
+    ports:
+      - "127.0.0.1::5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stockflow -d inventory_test_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s

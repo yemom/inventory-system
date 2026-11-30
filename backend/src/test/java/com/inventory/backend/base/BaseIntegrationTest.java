@@ -3,7 +3,12 @@ package com.inventory.backend.base;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.inventory.backend.dto.AuthRequest;
 import com.inventory.backend.dto.AuthResponse;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
@@ -37,6 +42,34 @@ public abstract class BaseIntegrationTest {
 
     @Autowired
     protected ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    /**
+     * Some tests intentionally run outside the Spring test transaction
+     * (e.g. Chapa concurrency tests) and commit sales/payments. Remove those
+     * committed rows in their own transaction before every transactional test
+     * so global financial summaries are deterministic regardless of test order.
+     * Seed data (roles, users, warehouses, products) is preserved.
+     */
+    @BeforeEach
+    void clearCommittedFinancialRows() {
+        TransactionTemplate cleanup = new TransactionTemplate(transactionManager);
+        // BaseIntegrationTest is @Transactional, so its test transaction has
+        // already begun before this JUnit @BeforeEach hook runs. REQUIRED
+        // would join that transaction and roll the TRUNCATE back after the
+        // test, leaving rows committed by concurrency tests behind.
+        cleanup.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        cleanup.execute(status -> {
+            jdbcTemplate.execute("TRUNCATE TABLE chapa_refunds, chapa_webhook_events, chapa_transactions, "
+                    + "payments, sale_order_items, sale_orders, stock_movements CASCADE");
+            return null;
+        });
+    }
 
     protected String login(String identifier, String password) throws Exception {
         AuthRequest req = new AuthRequest(identifier, password);

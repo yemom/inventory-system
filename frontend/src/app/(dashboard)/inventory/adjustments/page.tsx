@@ -22,7 +22,8 @@ const schema = z.object({
   qty: z.coerce.number().int().refine(v => v !== 0, 'Quantity cannot be zero'),
   note: z.string().min(2, 'Note required'),
 });
-type FormData = z.infer<typeof schema>;
+type FormInput = z.input<typeof schema>;
+type FormData = z.output<typeof schema>;
 
 export default function AdjustmentsPage() {
   const { data: products = [], isLoading, error, refetch } = useInventory();
@@ -30,7 +31,7 @@ export default function AdjustmentsPage() {
   const { toast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) });
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormInput, unknown, FormData>({ resolver: zodResolver(schema) });
 
   const onSubmit = async (data: FormData) => {
     try {

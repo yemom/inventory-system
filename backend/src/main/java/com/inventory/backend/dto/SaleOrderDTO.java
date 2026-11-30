@@ -48,6 +48,9 @@ public class SaleOrderDTO {
     private Long warehouseId;
     private String warehouseName;
 
+    /** Branch resolved server-side from the authenticated cashier. */
+    private String branchName;
+
     /**
      * Cost of the goods on this sale, at the weighted-average cost they carried
      * when they left. Reported per line so the receipt shows the margin the sale

@@ -1,6 +1,7 @@
 package com.inventory.backend.service;
 
 import com.inventory.backend.dto.*;
+import com.inventory.backend.exception.BusinessRuleViolationException;
 import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -349,6 +350,47 @@ public class SaleOrderService {
         }
     }
 
+    /**
+     * The cashier's branch is free text on the User row. When it maps to an
+     * active warehouse, that mapping is authoritative. A single-site business
+     * can still sell when its branch label differs from its warehouse name.
+     * Callers without a branch may select an active warehouse explicitly; if
+     * they omit it, the documented single-site fallback applies.
+     */
+    private Warehouse resolveSellingWarehouse(User actor, Long requestedWarehouseId) {
+        String branch = actor == null ? null : trimToNull(actor.getBranch());
+        if (branch != null) {
+            Warehouse match = warehouseStockService.findActiveWarehouseByName(branch);
+            if (match != null) {
+                if (requestedWarehouseId != null && !match.getId().equals(requestedWarehouseId)) {
+                    throw new BusinessRuleViolationException("BRANCH_WAREHOUSE_MISMATCH",
+                            "The selected warehouse does not match your assigned branch.");
+                }
+                return match;
+            }
+            // Single-site deployments often use an operational branch label
+            // that does not equal the warehouse name. There is no ambiguity in
+            // that case, so preserve existing single-warehouse POS behavior.
+        }
+        Warehouse selected = warehouseStockService.resolveDefaultWarehouse(requestedWarehouseId);
+        if (!selected.isActive()) {
+            throw new IllegalArgumentException("Warehouse is inactive: id=" + selected.getId());
+        }
+        return selected;
+    }
+
+    private String resolveBranchName(User actor, Warehouse warehouse) {
+        if (actor != null && trimToNull(actor.getBranch()) != null) {
+            return actor.getBranch().trim();
+        }
+        return warehouse == null ? null : warehouse.getName();
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null || value.trim().isEmpty()) return null;
+        return value.trim();
+    }
+
     private User currentUser() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || authentication.getName() == null) {
@@ -410,10 +452,11 @@ public class SaleOrderService {
                     ? req.getCustomerName() : "Walk-in Customer");
         }
 
-        // Which warehouse the goods leave. Resolved before anything moves, so an
-        // ambiguous warehouse fails the sale rather than half-completing it.
-        Warehouse warehouse = warehouseStockService.resolveDefaultWarehouse(req.getWarehouseId());
+        // Which warehouse the goods leave is decided by the backend from the
+        // authenticated cashier's trusted branch context, never by the browser.
+        Warehouse warehouse = resolveSellingWarehouse(currentUserEntity, req.getWarehouseId());
         order.setWarehouse(warehouse);
+        order.setBranchName(resolveBranchName(currentUserEntity, warehouse));
 
         order.setCreatedBy(currentUserEntity);
         order.setDiscount(req.getDiscount() != null ? req.getDiscount() : BigDecimal.ZERO);
@@ -607,6 +650,7 @@ public class SaleOrderService {
             dto.setWarehouseId(o.getWarehouse().getId());
             dto.setWarehouseName(o.getWarehouse().getName());
         }
+        dto.setBranchName(o.getBranchName());
         if (o.getCreatedBy() != null) {
             dto.setCreatedBy(o.getCreatedBy().getUsername());
             // Cashier and branch travel together because branch is an attribute

@@ -142,24 +142,26 @@ public class RateLimiterService {
      * Get the capacity for a rate limit type.
      */
     public long getCapacity(RateLimitType type) {
-        return switch (type) {
-            case LOGIN -> loginCapacity;
-            case SIGNUP -> signupCapacity;
-            case API -> apiCapacity;
-            case REPORTS -> reportsCapacity;
-        };
+        if (type == null) {
+            throw new IllegalArgumentException("A rate-limit category is required.");
+        }
+        if (type == RateLimitType.LOGIN) return loginCapacity;
+        if (type == RateLimitType.SIGNUP) return signupCapacity;
+        if (type == RateLimitType.API) return apiCapacity;
+        return reportsCapacity;
     }
 
     /**
      * Get the window in seconds for a rate limit type.
      */
     private long getWindowSeconds(RateLimitType type) {
-        return switch (type) {
-            case LOGIN -> loginWindowSeconds;
-            case SIGNUP -> signupWindowSeconds;
-            case API -> apiWindowSeconds;
-            case REPORTS -> reportsWindowSeconds;
-        };
+        if (type == null) {
+            throw new IllegalArgumentException("A rate-limit category is required.");
+        }
+        if (type == RateLimitType.LOGIN) return loginWindowSeconds;
+        if (type == RateLimitType.SIGNUP) return signupWindowSeconds;
+        if (type == RateLimitType.API) return apiWindowSeconds;
+        return reportsWindowSeconds;
     }
 
     /**
