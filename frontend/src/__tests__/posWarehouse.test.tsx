@@ -1,13 +1,13 @@
 /**
- * POS Warehouse-Selection Tests
+ * POS server-side warehouse-resolution tests
  *
- * These tests pin the multi-warehouse rule enforced by the POS page:
+ * Warehouse selection follows the authenticated cashier's branch on the
+ * server. The browser must not choose or submit a warehouse ID:
  *
- *   1. If exactly ONE active warehouse exists → resolve automatically, no picker shown.
- *   2. If MORE THAN ONE active warehouse exists → show an explicit picker with
- *      aria-label "Select Warehouse". Checkout is blocked until the cashier picks one.
- *   3. Closed (inactive) warehouses are never offered for selection.
- *   4. The resolved warehouse ID reaches the backend API on every completed sale.
+ *   1. No warehouse list is fetched and no picker is rendered.
+ *   2. Checkout is available without browser-supplied warehouse data.
+ *   3. The create-sale request omits warehouseId for every warehouse layout.
+ *   4. The receipt displays the warehouse resolved and returned by the server.
  */
 import {
   render,
@@ -29,6 +29,9 @@ jest.mock('next/navigation', () => ({
 // ── API mocks ────────────────────────────────────────────────────────────────
 jest.mock('@/lib/api/salesApi');
 jest.mock('@/lib/api/warehousesApi');
+jest.mock('@/hooks/useChapa', () => ({
+  useChapaEnabled: () => ({ data: false }),
+}));
 jest.mock('@/lib/api/customersApi', () => ({
   customersApi: { list: jest.fn().mockResolvedValue([]) },
 }));
@@ -120,14 +123,6 @@ async function completeCheckout() {
  * Selects a warehouse from the picker (multi-warehouse scenario),
  * then fills the cash field and clicks "Complete Sale".
  */
-async function selectWarehouseAndCompleteCheckout(warehouseId: number) {
-  // Wait for the warehouse selector to appear
-  const selector = await screen.findByLabelText('Select Warehouse');
-  fireEvent.change(selector, { target: { value: String(warehouseId) } });
-
-  await completeCheckout();
-}
-
 // ── Default mock response for a successful sale ──────────────────────────────
 const MOCK_SALE_RESPONSE = {
   id: 99,
@@ -136,18 +131,20 @@ const MOCK_SALE_RESPONSE = {
   totalAmount: 100,
   finalAmount: 115,
   status: 'PAID',
+  warehouseId: 7,
+  warehouseName: 'Server-selected Warehouse',
   items: [],
-} as never;
+};
 
 // ═══════════════════════════════════════════════════════════════════════════
-describe('POS — warehouse resolution', () => {
+describe('POS — server-side warehouse resolution', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockedCreate.mockResolvedValue(MOCK_SALE_RESPONSE);
   });
 
-  // ── Multi-warehouse: picker must be shown ──────────────────────────────
-  it('shows a warehouse picker when multiple active warehouses exist', async () => {
+  // ── No client-side warehouse choice ───────────────────────────────────
+  it('does not fetch warehouse choices or show a picker for multiple sites', async () => {
     mockedWarehouses.mockResolvedValue([
       { id: 1, name: 'Main Warehouse', active: true },
       { id: 2, name: 'Branch Warehouse', active: true },
@@ -155,75 +152,71 @@ describe('POS — warehouse resolution', () => {
 
     renderPos();
 
-    await waitFor(() => expect(mockedWarehouses).toHaveBeenCalled());
-
-    // The picker must be visible so the cashier can make a choice.
-    expect(await screen.findByLabelText('Select Warehouse')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Select Warehouse')).not.toBeInTheDocument();
+    expect(mockedWarehouses).not.toHaveBeenCalled();
   });
 
-  // ── Multi-warehouse: checkout blocked until selection ─────────────────
-  it('disables checkout when multiple warehouses exist and none is selected', async () => {
+  // ── Checkout is not blocked on browser warehouse state ────────────────
+  it('allows checkout without a client warehouse selection', async () => {
     mockedWarehouses.mockResolvedValue([
       { id: 1, name: 'Main Warehouse', active: true },
       { id: 2, name: 'Branch Warehouse', active: true },
     ]);
 
     renderPos();
-    await waitFor(() => expect(mockedWarehouses).toHaveBeenCalled());
     await addToCart();
 
-    // Cart has an item. Button should still be disabled because no warehouse chosen.
     await waitFor(() => {
-      const btn = screen.queryByRole('button', { name: /select warehouse to checkout/i });
-      expect(btn).toBeInTheDocument();
-      expect(btn).toBeDisabled();
+      expect(screen.getByRole('button', { name: /complete sale/i })).toBeEnabled();
     });
   });
 
-  // ── Multi-warehouse: selecting a warehouse enables checkout and sends it ─
-  it('enables checkout and sends the selected warehouseId when a warehouse is chosen', async () => {
+  // ── Client cannot choose a warehouse ─────────────────────────────────
+  it('omits warehouseId from the sale request', async () => {
     mockedWarehouses.mockResolvedValue([
       { id: 1, name: 'Main Warehouse', active: true },
       { id: 2, name: 'Branch Warehouse', active: true },
     ]);
 
     renderPos();
-    await waitFor(() => expect(mockedWarehouses).toHaveBeenCalled());
     await addToCart();
-    await selectWarehouseAndCompleteCheckout(2);
+    await completeCheckout();
 
     await waitFor(() => expect(mockedCreate).toHaveBeenCalled());
-    const payload = mockedCreate.mock.calls[0][0] as { warehouseId?: number };
-    expect(payload.warehouseId).toBe(2);
+    const payload = mockedCreate.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty('warehouseId');
   });
 
-  // ── Single warehouse: auto-resolved, no picker shown ─────────────────
-  it('auto-resolves a single warehouse without showing a picker', async () => {
+  // ── Single warehouse layout follows the same server-side contract ─────
+  it('does not show a picker for a single warehouse either', async () => {
     mockedWarehouses.mockResolvedValue([{ id: 7, name: 'Only Warehouse', active: true }]);
 
     renderPos();
-    await waitFor(() => expect(mockedWarehouses).toHaveBeenCalled());
 
-    // No picker for single-warehouse deployments.
     expect(screen.queryByLabelText('Select Warehouse')).not.toBeInTheDocument();
+    expect(mockedWarehouses).not.toHaveBeenCalled();
   });
 
-  // ── Single warehouse: sale goes through and sends the correct id ──────
-  it('sends the auto-resolved warehouseId for a single-warehouse setup', async () => {
+  // ── Display server's resolved warehouse in the receipt ─────────────────
+  it('shows the backend-resolved warehouse in the completed-sale receipt', async () => {
     mockedWarehouses.mockResolvedValue([{ id: 7, name: 'Only Warehouse', active: true }]);
+    mockedCreate.mockResolvedValue({
+      ...MOCK_SALE_RESPONSE,
+      warehouseId: 7,
+      warehouseName: 'Only Warehouse',
+    } as Awaited<ReturnType<typeof salesApi.create>>);
 
     renderPos();
-    await waitFor(() => expect(mockedWarehouses).toHaveBeenCalled());
     await addToCart();
     await completeCheckout();
 
     await waitFor(() => expect(mockedCreate).toHaveBeenCalled());
-    const payload = mockedCreate.mock.calls[0][0] as { warehouseId?: number };
-    expect(payload.warehouseId).toBe(7);
+    expect(await screen.findByRole('heading', { name: 'Transaction Receipt' })).toBeInTheDocument();
+    expect(screen.getByText('Only Warehouse')).toBeInTheDocument();
   });
 
-  // ── Closed warehouses must never appear in the picker ─────────────────
-  it('never offers a closed (inactive) warehouse as a selection option', async () => {
+  // ── Inactive warehouse data is never exposed as a choice ───────────────
+  it('does not expose active or inactive warehouse lists to the browser', async () => {
     mockedWarehouses.mockResolvedValue([
       { id: 1, name: 'Main Warehouse', active: true },
       { id: 3, name: 'Closed Annex', active: false },
@@ -231,32 +224,25 @@ describe('POS — warehouse resolution', () => {
     ]);
 
     renderPos();
-    await waitFor(() => expect(mockedWarehouses).toHaveBeenCalled());
 
-    const selector = await screen.findByLabelText('Select Warehouse');
-    // Only the two active warehouses should appear as options.
-    expect(selector).not.toHaveTextContent('Closed Annex');
-    expect(selector).toHaveTextContent('Main Warehouse');
-    expect(selector).toHaveTextContent('Branch Warehouse');
+    expect(screen.queryByLabelText('Select Warehouse')).not.toBeInTheDocument();
+    expect(screen.queryByText('Closed Annex')).not.toBeInTheDocument();
+    expect(mockedWarehouses).not.toHaveBeenCalled();
   });
 
-  // ── Closed warehouse is never sent in the API payload ────────────────
-  it('never sends a closed warehouse id to the API', async () => {
+  // ── No warehouse ID, active or closed, can be sent by this UI ─────────
+  it('never sends any warehouse ID to the API', async () => {
     mockedWarehouses.mockResolvedValue([
       { id: 1, name: 'Main Warehouse', active: true },
       { id: 3, name: 'Closed Annex', active: false },
     ]);
 
-    // Only 1 active warehouse → auto-resolved to id 1.
     renderPos();
-    await waitFor(() => expect(mockedWarehouses).toHaveBeenCalled());
     await addToCart();
     await completeCheckout();
 
     await waitFor(() => expect(mockedCreate).toHaveBeenCalled());
-    const payload = mockedCreate.mock.calls[0][0] as { warehouseId?: number };
-    // Must be the active warehouse (1), never the closed one (3).
-    expect(payload.warehouseId).toBe(1);
-    expect(payload.warehouseId).not.toBe(3);
+    const payload = mockedCreate.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty('warehouseId');
   });
 });

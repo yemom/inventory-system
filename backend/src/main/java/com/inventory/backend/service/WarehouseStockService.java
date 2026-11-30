@@ -270,6 +270,13 @@ public class WarehouseStockService {
      * or more warehouses the choice is genuinely ambiguous and the caller is told
      * so rather than having the goods quietly come from an arbitrary one.
      */
+    /** The active warehouse named after the cashier's branch, or null. */
+    @Transactional(readOnly = true)
+    public Warehouse findActiveWarehouseByName(String name) {
+        if (name == null || name.isBlank()) return null;
+        return warehouseRepository.findByNameIgnoreCaseAndActiveTrue(name.trim()).orElse(null);
+    }
+
     @Transactional(readOnly = true)
     public Warehouse resolveDefaultWarehouse(Long requestedWarehouseId) {
         if (requestedWarehouseId != null) {

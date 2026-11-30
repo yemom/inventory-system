@@ -97,7 +97,9 @@ class ChapaFlywayMigrationTest {
             Flyway flyway = flyway(ds);
             var result = flyway.migrate();
             assertTrue(result.success);
-            assertTrue(result.migrationsExecuted >= 9);
+            assertTrue(result.migrationsExecuted >= 9,
+                    () -> "expected the complete migration chain, but Flyway executed "
+                            + result.migrationsExecuted + " migration(s)");
 
             ValidateResult validation = flyway.validateWithResult();
             assertTrue(validation.validationSuccessful, () -> "flyway validate failed: " + validation.errorDetails);

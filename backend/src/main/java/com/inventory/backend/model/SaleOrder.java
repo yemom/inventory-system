@@ -54,6 +54,13 @@ public class SaleOrder {
     private Warehouse warehouse;
 
     /**
+     * Selling branch resolved by the backend from the authenticated cashier at
+     * creation time. Null on historical rows created before this column.
+     */
+    @Column(name = "branch_name", length = 120)
+    private String branchName;
+
+    /**
      * Cash actually received against this sale, summed from completed payments.
      *
      * <p>This is what distinguishes "sold on credit" from "sold and paid": an
