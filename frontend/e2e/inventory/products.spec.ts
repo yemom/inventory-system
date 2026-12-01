@@ -75,8 +75,10 @@ test('creates inventory, sells through POS, verifies persistence and stock, and 
     expect(sale.orderNumber).toMatch(/^SO-/);
     expect(sale.cashier.name).toBeTruthy();
     expect(sale.warehouseId).toBeTruthy();
+    expect(sale.branchName).toBeTruthy();
+    expect(sale.organizationId).toBeTruthy();
     await expect(
-      page.getByRole('heading', { name: 'Transaction Receipt' }),
+      page.getByRole('heading', { name: 'Saved Sales Order' }),
     ).toBeVisible();
 
     const afterSaleResponse = await request.get(
