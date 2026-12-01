@@ -1,7 +1,7 @@
 # StockFlow production API, POS and accounting remediation — engineering report
 
 Branch: `fix/stockflow-production-pos-and-api-remediation`
-Commit: `4d73a4a5865010fa175d58ac1a251e1b16b37bee`
+Commit history (HEAD): `d529ab392b1511a59083188c73de70b1197ca1c9`; initial remediation commit `4d73a4a5865010fa175d58ac1a251e1b16b37bee`
 
 ## 1. Root cause of production backend unavailability
 The deployed frontend was not guaranteed to use the Render API. In production
@@ -114,7 +114,7 @@ frontend redeployed because `NEXT_PUBLIC_*` is inlined at build time.
 
 ## 19–20. Delivery and blockers
 - Branch: `fix/stockflow-production-pos-and-api-remediation`
-- Commit: `4d73a4a5865010fa175d58ac1a251e1b16b37bee`
+- Commit history (HEAD): `d529ab392b1511a59083188c73de70b1197ca1c9`; initial remediation commit `4d73a4a5865010fa175d58ac1a251e1b16b37bee`
 - Push: blocked — SSH remote denied (`Permission denied (publickey)`).
 - Blocked until credentials/deployment access are available: production Render
   health + Supabase pooler verification, Vercel env/redeploy, real production
