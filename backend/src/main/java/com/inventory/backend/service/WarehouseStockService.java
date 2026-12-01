@@ -263,6 +263,21 @@ public class WarehouseStockService {
         return warehouseStockRepository.findByWarehouseId(warehouseId);
     }
 
+    /** Per-product quantities held in one warehouse (validated against current tenant and branch). */
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, Integer> stockMapForWarehouse(Long warehouseId) {
+        warehouseRepository.findById(warehouseId)
+                .orElseThrow(() -> new IllegalArgumentException("Warehouse not found: id=" + warehouseId));
+        requireWarehouseInCurrentBranch(warehouseId);
+        java.util.Map<Long, Integer> map = new java.util.HashMap<>();
+        for (WarehouseStock ws : warehouseStockRepository.findByWarehouseId(warehouseId)) {
+            if (ws.getProduct() != null && ws.getProduct().getId() != null) {
+                map.put(ws.getProduct().getId(), Math.max(0, ws.getQuantity()));
+            }
+        }
+        return map;
+    }
+
     @Transactional(readOnly = true)
     public List<WarehouseStock> allStock() {
         return warehouseStockRepository.findAllWithStockInBranch(BranchContext.getCurrentBranchId());
@@ -287,7 +302,7 @@ public class WarehouseStockService {
                 .orElse(null);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = {BusinessRuleViolationException.class, IllegalStateException.class})
     public Warehouse resolveDefaultWarehouse(Long requestedWarehouseId) {
         if (requestedWarehouseId != null) {
             requireWarehouseInCurrentBranch(requestedWarehouseId);

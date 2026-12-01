@@ -4,6 +4,7 @@ import com.inventory.backend.base.BaseIntegrationTest;
 import com.inventory.backend.dto.CreateProductRequest;
 import com.inventory.backend.dto.CreateStockMovementRequest;
 import com.inventory.backend.model.Category;
+import com.inventory.backend.model.Branch;
 import com.inventory.backend.model.Permission;
 import com.inventory.backend.model.Product;
 import com.inventory.backend.model.Role;
@@ -16,12 +17,14 @@ import com.inventory.backend.repository.ProductRepository;
 import com.inventory.backend.repository.RoleRepository;
 import com.inventory.backend.repository.StockMovementRepository;
 import com.inventory.backend.repository.UserRepository;
+import com.inventory.backend.repository.BranchRepository;
 import com.inventory.backend.security.RolePermissionCatalog;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
@@ -73,11 +76,16 @@ class StockAdjustmentApprovalIntegrationTest extends BaseIntegrationTest {
     private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     @Autowired
     private ProductService productService;
+    @Autowired
+    private BranchRepository branchRepository;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private Long categoryId;
     private Long productId;
     private String inventoryStaffToken;
     private String supervisorToken;
+    private Long warehouseId;
 
     @BeforeEach
     void seed() throws Exception {
@@ -92,6 +100,9 @@ class StockAdjustmentApprovalIntegrationTest extends BaseIntegrationTest {
         ensureStaff("SUPERVISOR");
         inventoryStaffToken = tokenFor("INVENTORY_STAFF");
         supervisorToken = tokenFor("SUPERVISOR");
+        warehouseId = jdbcTemplate.queryForObject(
+                "SELECT id FROM warehouses WHERE branch_id = 'default-main' AND active = TRUE ORDER BY id ASC LIMIT 1",
+                Long.class);
 
         CreateProductRequest request = new CreateProductRequest();
         request.setSku("APPR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
@@ -111,10 +122,8 @@ class StockAdjustmentApprovalIntegrationTest extends BaseIntegrationTest {
 
     private void ensureStaff(String roleName) {
         String email = roleName.toLowerCase() + ".approval@stockflow.local";
-        if (userRepository.existsByEmail(email)) {
-            return;
-        }
-        userRepository.save(User.builder()
+        Branch defaultBranch = branchRepository.findById("default-main").orElseThrow();
+        User user = userRepository.findByEmail(email).orElseGet(() -> User.builder()
                 .username(roleName.toLowerCase() + "_approval")
                 .firstName(roleName)
                 .lastName("Approver")
@@ -124,6 +133,8 @@ class StockAdjustmentApprovalIntegrationTest extends BaseIntegrationTest {
                 .status(UserStatus.ACTIVE)
                 .isDeleted(false)
                 .build());
+        user.setBranchEntity(defaultBranch);
+        userRepository.save(user);
     }
 
     private Role roleFor(String roleName) {
@@ -162,6 +173,7 @@ class StockAdjustmentApprovalIntegrationTest extends BaseIntegrationTest {
         request.setProductId(productId);
         request.setType(type);
         request.setQuantity(quantity);
+        request.setWarehouseId(warehouseId);
         request.setNotes("Cycle count");
         return request;
     }
@@ -206,6 +218,33 @@ class StockAdjustmentApprovalIntegrationTest extends BaseIntegrationTest {
     }
 
     // ── the state machine ───────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("a pending adjustment cannot target a warehouse in another branch")
+    void pendingAdjustmentCannotTargetAnotherBranchWarehouse() throws Exception {
+        String foreignWarehouseId = "approval-other-" + UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO branches (id, tenant_id, organization_tenant_id, code, name, active, selling_enabled) "
+                        + "VALUES (?, 'default', 'default', ?, 'Approval test branch', TRUE, TRUE)",
+                foreignWarehouseId, "APPR-" + UUID.randomUUID().toString().substring(0, 6));
+        Long foreignWarehouseIdValue = jdbcTemplate.queryForObject(
+                "INSERT INTO warehouses (tenant_id, name, active, selling_enabled, is_deleted, branch_id) "
+                        + "VALUES ('default', ?, TRUE, TRUE, FALSE, ?) RETURNING id",
+                Long.class, "Foreign approval warehouse " + UUID.randomUUID(), foreignWarehouseId);
+
+        CreateStockMovementRequest request = movement(StockMovement.TYPE_ADJUSTMENT, -2);
+        request.setWarehouseId(foreignWarehouseIdValue);
+        long existingMovements = stockMovementRepository.count();
+
+        MvcResult result = mockMvc.perform(post("/api/v1/inventory/movements")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + inventoryStaffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(new ObjectMapper().writeValueAsString(request)))
+                .andReturn();
+
+        assertStatus(result, 403);
+        assertEquals(existingMovements, stockMovementRepository.count(),
+                "a refused cross-branch request must not create a pending ledger row");
+    }
 
     @Test
     @DisplayName("an adjustment is recorded but stock does NOT move until it is approved")

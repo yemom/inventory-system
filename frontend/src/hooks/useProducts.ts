@@ -8,10 +8,11 @@ import {
 
 import { productsApi } from '@/lib/api/productsApi';
 
-export function useProducts() {
+export function useProducts(warehouseId?: number, enabled = true) {
   return useQuery({
-    queryKey: ['products'],
-    queryFn: () => productsApi.list(),
+    queryKey: ['products', warehouseId ?? 'all'],
+    queryFn: () => productsApi.list(warehouseId ? { warehouseId } : undefined),
+    enabled,
   });
 }
 

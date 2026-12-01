@@ -8,6 +8,10 @@ import com.inventory.backend.repository.CategoryRepository;
 import com.inventory.backend.repository.ProductRepository;
 import com.inventory.backend.repository.SaleOrderRepository;
 import com.inventory.backend.repository.WarehouseRepository;
+import com.inventory.backend.repository.BranchRepository;
+import com.inventory.backend.repository.UserRepository;
+import com.inventory.backend.model.User;
+import com.inventory.backend.model.Branch;
 import com.inventory.backend.service.ProductService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +53,8 @@ class SalesSummaryIntegrationTest extends BaseIntegrationTest {
     @Autowired private ProductRepository productRepository;
     @Autowired private SaleOrderRepository saleOrderRepository;
     @Autowired private WarehouseRepository warehouseRepository;
+    @Autowired private UserRepository userRepository;
+    @Autowired private BranchRepository branchRepository;
     @Autowired private CategoryRepository categoryRepository;
     @Autowired private ProductService productService;
     @Autowired private ObjectMapper json;
@@ -209,6 +215,12 @@ class SalesSummaryIntegrationTest extends BaseIntegrationTest {
                                 "firstName", "Summary",
                                 "lastName", roleName))))
                 .andExpect(status().isCreated());
+        User cashier = userRepository.findByEmail(email).orElseThrow();
+        cashier.setBranchEntity(branchRepository.findById("default-main").orElseThrow());
+        userRepository.save(cashier);
+        Branch branch = branchRepository.findById("default-main").orElseThrow();
+        branch.setDefaultSellingWarehouse(warehouseRepository.findById(warehouseId).orElseThrow());
+        branchRepository.save(branch);
         return login(email.split("@")[0], "TestsOnly-9c2f41aa-" + roleName);
     }
 }

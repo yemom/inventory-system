@@ -25,8 +25,10 @@ public class ProductController {
     @PreAuthorize("hasAnyAuthority('PRODUCT_READ', 'INVENTORY_READ')")
     public ResponseEntity<ApiResponse<Page<ProductDTO>>> listProducts(
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) Long warehouseId,
             @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(ApiResponse.ok("Products retrieved successfully", productService.listProducts(search, pageable)));
+        return ResponseEntity.ok(ApiResponse.ok("Products retrieved successfully",
+                productService.listProducts(search, warehouseId, pageable)));
     }
 
     @GetMapping("/{id}")

@@ -58,7 +58,7 @@ test('creates inventory, sells through POS, verifies persistence and stock, and 
     );
 
     await page.goto('/sales/pos');
-    await page.getByPlaceholder('Search by product name or SKU...').fill(sku);
+    await page.getByPlaceholder(/Search by product name/).fill(sku);
     await page.getByRole('button', { name, exact: true }).click();
     await expect(page.getByText('Cart is empty')).toHaveCount(0);
     await page.getByPlaceholder('Cash given (ETB)').fill('50');

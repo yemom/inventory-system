@@ -34,10 +34,22 @@ public class ProductService {
     private final WarehouseStockService warehouseStockService;
 
     public Page<ProductDTO> listProducts(String search, Pageable pageable) {
-        if (search != null && !search.trim().isEmpty()) {
-            return productRepository.search(search, pageable).map(this::toDTO);
+        return listProducts(search, null, pageable);
+    }
+
+    public Page<ProductDTO> listProducts(String search, Long warehouseId, Pageable pageable) {
+        Page<Product> page = (search != null && !search.trim().isEmpty())
+                ? productRepository.search(search, pageable)
+                : productRepository.findAll(pageable);
+        if (warehouseId == null) {
+            return page.map(this::toDTO);
         }
-        return productRepository.findAll(pageable).map(this::toDTO);
+        java.util.Map<Long, Integer> warehouseQty = warehouseStockService.stockMapForWarehouse(warehouseId);
+        return page.map(p -> {
+            ProductDTO dto = toDTO(p);
+            dto.setQuantity(warehouseQty.getOrDefault(p.getId(), 0));
+            return dto;
+        });
     }
 
     public ProductDTO getProduct(Long id) {

@@ -1,13 +1,13 @@
 package com.inventory.backend.integration;
 
 import com.inventory.backend.base.BaseIntegrationTest;
-import com.inventory.backend.model.Warehouse;
 import com.inventory.backend.dto.CreateProductRequest;
 import com.inventory.backend.dto.CreateSaleOrderItem;
 import com.inventory.backend.dto.CreateSaleOrderRequest;
 import com.inventory.backend.model.Warehouse;
 import com.inventory.backend.repository.ProductRepository;
 import com.inventory.backend.repository.WarehouseRepository;
+import com.inventory.backend.repository.BranchRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -45,6 +45,7 @@ class SaleWarehouseSelectionIntegrationTest extends BaseIntegrationTest {
 
     @Autowired private ProductRepository productRepository;
     @Autowired private WarehouseRepository warehouseRepository;
+    @Autowired private BranchRepository branchRepository;
     @Autowired private com.inventory.backend.repository.CategoryRepository categoryRepository;
     @Autowired private com.inventory.backend.service.ProductService productService;
     @Autowired private ObjectMapper json;
@@ -65,6 +66,7 @@ class SaleWarehouseSelectionIntegrationTest extends BaseIntegrationTest {
             Warehouse branch = new Warehouse();
             branch.setName("Branch Warehouse " + UUID.randomUUID()
                     .toString().substring(0, 6));
+            branch.setBranch(branchRepository.findById("default-main").orElseThrow());
             branch.setActive(true);
             warehouseRepository.save(branch);
         }

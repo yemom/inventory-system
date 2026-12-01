@@ -38,6 +38,8 @@ interface AuthContextProps {
   hasPermission: (permission: string) => boolean;
 }
 
+export const LOGOUT_EVENT = "stockflow:logout";
+
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
@@ -150,6 +152,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser(null);
     localStorage.removeItem("auth_token");
     localStorage.removeItem("auth_user");
+    window.dispatchEvent(new CustomEvent(LOGOUT_EVENT));
     router.push("/login");
   };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -55,6 +56,7 @@ interface ReceiptItem {
 }
 
 interface ReceiptOrder {
+  id?: string | number;
   reference: string;
   organizationName?: string;
   branchName?: string;
@@ -82,11 +84,12 @@ const PAYMENT_METHOD_API: Record<PaymentMethod, string> = {
 };
 
 export default function POSPage() {
-  const { data: products = [], isLoading: loadingProducts } = useProducts();
+  const router = useRouter();
   const { toast } = useToast();
   const { user, hasPermission } = useAuth();
   const canCreateSale = hasPermission("SALE_CREATE");
   const canCreatePayment = hasPermission("PAYMENT_CREATE");
+  const canOverrideDiscount = hasPermission("PRICE_CHANGE_APPROVE");
   const { data: chapaEnabled = false } = useChapaEnabled();
   const queryClient = useQueryClient();
 
@@ -95,6 +98,12 @@ export default function POSPage() {
   const [context, setContext] = useState<PosContext | null>(null);
   const [contextLoading, setContextLoading] = useState(true);
   const [contextError, setContextError] = useState<string | null>(null);
+
+  const resolvedWarehouseId = context?.warehouse?.id ? Number(context.warehouse.id) : undefined;
+  const { data: products = [], isLoading: loadingProducts } = useProducts(
+    resolvedWarehouseId,
+    resolvedWarehouseId !== undefined && Number.isFinite(resolvedWarehouseId),
+  );
 
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -219,7 +228,10 @@ export default function POSPage() {
   };
 
   // Tax rate is supplied by the backend POS context, never guessed here.
-  const taxRate = context?.taxRate ?? 0.15;
+  const taxRate = context?.taxEnabled === false ? 0 : Number(context?.taxRate ?? 0.15);
+  const maxDiscountPercent = canOverrideDiscount
+    ? 100
+    : Number(context?.config?.maxDiscountPercent ?? 15);
   const subtotal = useMemo(
     () =>
       cart.reduce(
@@ -354,6 +366,7 @@ export default function POSPage() {
       // Everything on this receipt comes from the persisted server response,
       // including the branch and warehouse the backend resolved at creation.
       setReceiptOrder({
+        id: created?.id,
         reference,
         organizationName: created?.organizationName ?? undefined,
         branchName: created?.branchName ?? created?.branch?.name ?? undefined,
@@ -490,7 +503,7 @@ export default function POSPage() {
                 type="text"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by product name or SKU..."
+                placeholder="Search by product name, SKU, or barcode..."
                 className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-10 pr-4 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
               />
             </div>
@@ -660,20 +673,27 @@ export default function POSPage() {
             <div className="flex items-center justify-between text-xs">
               <span className="text-gray-600 dark:text-gray-400">Discount (%)</span>
               <div className="flex items-center gap-1">
-                {[0, 5, 10, 15].map((discount) => (
-                  <button
-                    key={discount}
-                    type="button"
-                    onClick={() => setDiscountPercent(discount)}
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                      discountPercent === discount
-                        ? "bg-blue-600 text-white"
-                        : "bg-gray-200 text-gray-600 dark:bg-gray-700"
-                    }`}
-                  >
-                    {discount}%
-                  </button>
-                ))}
+                {[0, 5, 10, 15].map((discount) => {
+                  const exceedsLimit = discount > maxDiscountPercent;
+                  return (
+                    <button
+                      key={discount}
+                      type="button"
+                      disabled={exceedsLimit}
+                      title={exceedsLimit ? `Exceeds authorized discount limit (${maxDiscountPercent}%)` : undefined}
+                      onClick={() => setDiscountPercent(discount)}
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        exceedsLimit
+                          ? "cursor-not-allowed bg-gray-100 text-gray-400 dark:bg-gray-800"
+                          : discountPercent === discount
+                            ? "bg-blue-600 text-white"
+                            : "bg-gray-200 text-gray-600 dark:bg-gray-700"
+                      }`}
+                    >
+                      {discount}%
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -843,6 +863,19 @@ export default function POSPage() {
               Thank you for your business!
             </div>
             <div className="flex gap-2 pt-2 font-sans">
+              {receiptOrder.id != null && (
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => {
+                    const orderId = receiptOrder.id;
+                    setReceiptOrder(null);
+                    router.push(`/sales/${orderId}`);
+                  }}
+                >
+                  View Order
+                </Button>
+              )}
               <Button variant="outline" className="flex-1" onClick={() => window.print()}>
                 Print Receipt
               </Button>

@@ -88,3 +88,29 @@ export function useDeleteExpense() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (id: string) => expensesApi.delete(id), onSuccess: () => qc.invalidateQueries({ queryKey: ['expenses'] }) });
 }
+export function useApproveExpense() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string | number; note?: string }) =>
+      expensesApi.approve(id, note),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['expenses'] });
+      qc.invalidateQueries({ queryKey: ['finance'] });
+      qc.invalidateQueries({ queryKey: ['report'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+export function useRejectExpense() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string | number; note?: string }) =>
+      expensesApi.reject(id, note),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['expenses'] });
+      qc.invalidateQueries({ queryKey: ['finance'] });
+      qc.invalidateQueries({ queryKey: ['report'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}

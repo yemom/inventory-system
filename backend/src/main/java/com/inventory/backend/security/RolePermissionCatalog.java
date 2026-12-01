@@ -168,7 +168,7 @@ public final class RolePermissionCatalog {
             "CUSTOMER_CREATE", "CUSTOMER_READ", "CUSTOMER_UPDATE", "CUSTOMER_MANAGE",
 
             "PAYMENT_CREATE", "PAYMENT_READ",
-            "EXPENSE_CREATE", "EXPENSE_READ",
+            "EXPENSE_CREATE", "EXPENSE_READ", "EXPENSE_UPDATE", "EXPENSE_APPROVE",
 
             // Every report, including inventory valuation and profit.
             "REPORT_VIEW", "REPORT_EXPORT",

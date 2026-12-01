@@ -1,5 +1,6 @@
 package com.inventory.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -67,6 +68,7 @@ public class User {
 
     private LocalDate dateJoined;
 
+    @JsonIgnore
     @Column(nullable = false)
     private String passwordHash;
 

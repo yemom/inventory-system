@@ -108,10 +108,11 @@ public class ForecastingService {
 
         TimeSeries.BacktestResult backtest = TimeSeries.backtest(series, 7, 7);
 
+        int effectiveHorizon = horizon > 0 ? Math.min(horizon, 90) : properties.getDefaultDailyHorizon();
+        double[] point = TimeSeries.forecastWith(fit.algorithm(), series, effectiveHorizon);
         double sigma = TimeSeries.standardDeviation(series);
         double z = TimeSeries.zScoreFor(properties.getConfidence());
-        double[][] bounds = TimeSeries.predictionBounds(fit.forecast(), sigma, z);
-        double[] point = fit.forecast();
+        double[][] bounds = TimeSeries.predictionBounds(point, sigma, z);
 
         List<ForecastPoint> points = new ArrayList<>();
         for (int i = 0; i < point.length; i++) {
@@ -199,7 +200,8 @@ public class ForecastingService {
                     properties.getMinimumDemandObservations(), fit.explanation());
         }
 
-        double[] point = fit.forecast();
+        int effectiveHorizon = horizon > 0 ? Math.min(horizon, 90) : 14;
+        double[] point = TimeSeries.forecastWith(fit.algorithm(), series, effectiveHorizon);
         double sigma = TimeSeries.standardDeviation(series);
         double z = TimeSeries.zScoreFor(properties.getConfidence());
         double[][] bounds = TimeSeries.predictionBounds(point, sigma, z);

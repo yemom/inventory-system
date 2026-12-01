@@ -57,12 +57,12 @@ class DatabaseSchemaIntegrityTest extends BaseIntegrationTest {
         );
 
         List<String> actualTables = jdbcTemplate.queryForList(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
+                "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema()",
                 String.class);
 
         for (String expected : expectedTables) {
             assertThat(actualTables)
-                    .as("Table '%s' must exist in public schema", expected)
+                    .as("Table '%s' must exist in current schema", expected)
                     .contains(expected);
         }
     }
@@ -73,7 +73,7 @@ class DatabaseSchemaIntegrityTest extends BaseIntegrationTest {
         List<String> foreignKeys = jdbcTemplate.queryForList("""
                 SELECT constraint_name 
                 FROM information_schema.table_constraints 
-                WHERE constraint_type = 'FOREIGN KEY' AND table_schema = 'public'
+                WHERE constraint_type = 'FOREIGN KEY' AND table_schema = current_schema()
                 """, String.class);
 
         assertThat(foreignKeys).isNotEmpty();
@@ -85,7 +85,7 @@ class DatabaseSchemaIntegrityTest extends BaseIntegrationTest {
         Integer scale = jdbcTemplate.queryForObject("""
                 SELECT numeric_scale 
                 FROM information_schema.columns 
-                WHERE table_name = 'products' AND column_name = 'selling_price'
+                WHERE table_schema = current_schema() AND table_name = 'products' AND column_name = 'selling_price'
                 """, Integer.class);
 
         assertThat(scale).isEqualTo(2);

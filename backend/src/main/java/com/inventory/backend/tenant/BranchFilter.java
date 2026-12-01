@@ -48,6 +48,12 @@ public class BranchFilter extends OncePerRequestFilter {
                     resultSet -> resultSet.next() ? resultSet.getString(1) : null,
                     selectedBranchId, details.getTenantId());
             if (validBranchId == null) {
+                boolean posContextOwnBranch = (requestedBranchId == null || requestedBranchId.isBlank())
+                        && "/api/v1/sales/pos-context".equals(request.getRequestURI());
+                if (posContextOwnBranch) {
+                    chain.doFilter(request, response);
+                    return;
+                }
                 forbidden(response, "Branch is unavailable in this organization.");
                 return;
             }

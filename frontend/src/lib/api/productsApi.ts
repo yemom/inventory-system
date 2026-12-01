@@ -80,8 +80,8 @@ export interface CreateProductRequest {
 
 export const productsApi = {
 
-  async list(): Promise<Product[]> {
-    return fetchAllPages<Product>('/products');
+  async list(params?: { warehouseId?: number; search?: string }): Promise<Product[]> {
+    return fetchAllPages<Product>('/products', params ?? {});
   },
 
   async get(

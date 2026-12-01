@@ -604,6 +604,7 @@ public class SaleOrderService {
             if (itemDiscount.compareTo(lineGross) > 0) {
                 throw new IllegalArgumentException("Line discount cannot exceed the line total for product: " + p.getName());
             }
+            enforceDiscountLimit(itemDiscount, lineGross, context, "Line discount for '" + p.getName() + "'");
             BigDecimal lineTotal = com.inventory.backend.finance.FinancialCalculations
                     .lineNet(i.getUnitPrice(), i.getQuantity(), itemDiscount);
 
@@ -629,6 +630,7 @@ public class SaleOrderService {
         if (order.getDiscount().compareTo(subtotal) > 0) {
             throw new IllegalArgumentException("The order discount cannot exceed the subtotal.");
         }
+        enforceDiscountLimit(order.getDiscount(), subtotal, context, "Order discount");
         if (order.getTax().signum() < 0) {
             throw new IllegalArgumentException("Tax cannot be negative.");
         }
@@ -700,6 +702,18 @@ public class SaleOrderService {
         }
 
         return toDTO(saved);
+    }
+
+    /** Rejects discounts above the configured limit unless the user holds price-change approval. */
+    private void enforceDiscountLimit(BigDecimal discount, BigDecimal base, POSContextService.POSContext context, String label) {
+        if (discount == null || discount.signum() <= 0 || base == null || base.signum() <= 0) return;
+        BigDecimal maxPercent = posContextService.maxDiscountPercent();
+        BigDecimal usedPercent = discount.multiply(BigDecimal.valueOf(100)).divide(base, 2, java.math.RoundingMode.HALF_UP);
+        boolean privileged = context.permissions().contains(POSContextService.PRICE_CHANGE_APPROVE);
+        if (usedPercent.compareTo(maxPercent) > 0 && !privileged) {
+            throw new BusinessRuleViolationException("DISCOUNT_NOT_AUTHORIZED",
+                    label + " of " + usedPercent + "% exceeds the authorized limit of " + maxPercent + "%.");
+        }
     }
 
     /** Validates and normalizes payment method; POS supports CASH, BANK, CHAPA. */

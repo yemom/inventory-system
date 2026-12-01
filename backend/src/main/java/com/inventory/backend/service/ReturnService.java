@@ -55,7 +55,7 @@ public class ReturnService {
     @Transactional
     public ReturnOrderDTO createSalesReturn(Long saleOrderId, List<LineRequest> lines,
                                          String reason, String notes) {
-        SaleOrder sale = saleOrderRepository.findById(saleOrderId)
+        SaleOrder sale = saleOrderRepository.findByIdWithDetails(saleOrderId)
                 .orElseThrow(() -> new IllegalArgumentException("Sale not found: id=" + saleOrderId));
         if ("CANCELLED".equals(sale.getStatus())) {
             throw new IllegalArgumentException("A cancelled sale cannot have goods returned against it.");

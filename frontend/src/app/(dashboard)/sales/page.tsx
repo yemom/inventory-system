@@ -1,7 +1,7 @@
 'use client';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Eye, Trash2 } from 'lucide-react';
+import { Plus, Eye, ExternalLink } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import Badge from '@/components/ui/Badge';
@@ -129,6 +129,15 @@ export default function SalesPage() {
             >
               <Eye size={15} />
             </button>
+            <button
+              type="button"
+              title="Open order page"
+              aria-label={`Open order ${row.reference}`}
+              onClick={() => router.push(`/sales/${row.id}`)}
+              className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 hover:text-blue-600"
+            >
+              <ExternalLink size={15} />
+            </button>
             </div>
         )}
       />
@@ -146,7 +155,11 @@ export default function SalesPage() {
               </div>
               <div>
                 <p className="text-gray-500">Branch</p>
-                <p className="font-medium">{viewOrder.branch?.name ?? viewOrder.warehouseName ?? '-'}</p>
+                <p className="font-medium">{viewOrder.branchName ?? viewOrder.branch?.name ?? '—'}</p>
+              </div>
+              <div>
+                <p className="text-gray-500">Warehouse</p>
+                <p className="font-medium">{viewOrder.warehouseName ?? '—'}</p>
               </div>
               <div><p className="text-gray-500">Status</p><Badge variant={statusVariant[viewOrder.status ?? ''] ?? 'default'}>{viewOrder.status}</Badge></div>
               <div><p className="text-gray-500">Payment</p><Badge variant={payVariant[viewOrder.paymentStatus || ''] ?? 'default'}>{viewOrder.paymentStatus}</Badge></div>

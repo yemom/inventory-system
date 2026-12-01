@@ -168,6 +168,51 @@ class PosContextIntegrationTest extends BaseIntegrationTest {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    @DisplayName("GET /products?warehouseId=... returns warehouse-specific stock instead of aggregate stock")
+    void productListScopedToWarehouseStock() throws Exception {
+        CategoryAndProduct product = createProduct();
+        Warehouse secondary = warehouseRepository.saveAndFlush(Warehouse.builder()
+                .name("Secondary Empty Warehouse")
+                .location("Branch B")
+                .branch(defaultBranch)
+                .active(true)
+                .sellingEnabled(true)
+                .isDeleted(false)
+                .build());
+
+        Long defaultWhId = defaultBranch.getDefaultSellingWarehouse().getId();
+
+        var defaultWhBody = json.readTree(mockMvc.perform(get("/api/v1/products")
+                        .param("warehouseId", String.valueOf(defaultWhId))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+
+        var secondaryWhBody = json.readTree(mockMvc.perform(get("/api/v1/products")
+                        .param("warehouseId", String.valueOf(secondary.getId()))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+
+        int qtyInDefault = extractProductQuantity(defaultWhBody, product.productId());
+        int qtyInSecondary = extractProductQuantity(secondaryWhBody, product.productId());
+
+        assertEquals(50, qtyInDefault);
+        assertEquals(0, qtyInSecondary);
+    }
+
+    private int extractProductQuantity(com.fasterxml.jackson.databind.JsonNode root, Long productId) {
+        var content = root.path("data").path("content");
+        for (var node : content) {
+            if (node.path("id").asLong() == productId) {
+                return node.path("quantity").asInt();
+            }
+        }
+        fail("Expected product " + productId + " in response: " + root);
+        return -1;
+    }
+
     private CategoryAndProduct createProduct() throws Exception {
         com.inventory.backend.dto.CreateProductRequest p = new com.inventory.backend.dto.CreateProductRequest();
         p.setSku("POSC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());

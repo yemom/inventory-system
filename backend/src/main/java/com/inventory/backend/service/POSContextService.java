@@ -14,6 +14,7 @@ import com.inventory.backend.repository.UserRepository;
 import com.inventory.backend.repository.WarehouseRepository;
 import com.inventory.backend.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
@@ -61,6 +62,14 @@ public class POSContextService {
     private final WarehouseRepository warehouseRepository;
     private final TaxRuleRepository taxRuleRepository;
     private final UserRepository userRepository;
+
+    /** Maximum order/line discount a cashier may apply without price-change approval. */
+    @Value("${app.pos.max-discount-percent:15}")
+    private BigDecimal maxDiscountPercent;
+
+    public BigDecimal maxDiscountPercent() {
+        return maxDiscountPercent != null ? maxDiscountPercent : new BigDecimal("15");
+    }
 
     /** Resolved POS context for the current authenticated cashier. */
     public record POSContext(
@@ -214,7 +223,7 @@ public class POSContextService {
         if (authentication.getPrincipal() instanceof CustomUserDetails details) {
             User user = details.getUser();
             if (user != null && user.getId() != null) {
-                return user;
+                return userRepository.findById(user.getId()).orElse(user);
             }
         }
         throw new AuthenticationCredentialsNotFoundException("Authenticated user could not be resolved.");
@@ -245,7 +254,7 @@ public class POSContextService {
                 ctx.taxEnabled(),
                 new ArrayList<>(ctx.paymentMethods()),
                 WALK_IN_CUSTOMER_NAME,
-                new POSContextDTO.PosConfig(true, true, null)
+                new POSContextDTO.PosConfig(true, true, maxDiscountPercent())
         );
     }
 

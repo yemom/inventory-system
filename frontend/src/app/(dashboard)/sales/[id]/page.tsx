@@ -156,7 +156,8 @@ export default function SaleOrderDetailPage() {
                   {order.cashier?.name ?? '—'}
                 </p>
                 <p className="text-xs text-gray-400">
-                  {order.branch?.name ?? order.warehouseName ?? 'Main Branch'}
+                  {order.branchName ?? order.branch?.name ?? '—'}
+                  {order.warehouseName ? ` · ${order.warehouseName}` : ''}
                 </p>
               </div>
             </CardContent>

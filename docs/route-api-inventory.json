@@ -1,0 +1,246 @@
+[
+  {
+    "route": "",
+    "calls": "const router = useRouter(); | useEffect(() => {"
+  },
+  {
+    "route": "/(auth)/login",
+    "calls": "const { login } = useAuth(); | const [showPassword, setShowPassword] = useState(false); | const [serverError, setServerError] = useState(''); | Staff Management. Add the link back together with the API."
+  },
+  {
+    "route": "/(auth)/signup",
+    "calls": "const router = useRouter(); | const [showPassword, setShowPassword] = useState(false); | const [showConfirm, setShowConfirm] = useState(false); | const [success, setSuccess] = useState(false); | const [serverError, setServerError] = useState(''); | // actually contacted when the request never reached the API."
+  },
+  {
+    "route": "/(dashboard)/accountant",
+    "calls": "const { hasPermission } = useAuth(); | const [selectedPeriod, setSelectedPeriod] = useState(currentMonthStr); | const [loading, setLoading] = useState(false); | const [aiLoading, setAiLoading] = useState(false); | const [aiQuestion, setAiQuestion] = useState(''); | const [aiAsking, setAiAsking] = useState(false); | const fetchData = useCallback(async (period: string) => { | accountingApi.profitLoss(start, end), | accountingApi.balanceSheet(end), | accountingApi.trialBalance(end), | canViewTax ? taxApi.summary(period) : Promise.resolve(null), | canViewPayroll ? payrollApi.dashboard() : Promise.resolve(null), | const fetchAiInsights = useCallback(async () => { | const insight = await accountingApi.aiInsights(); | const res = await complianceApi.ask(aiQuestion); | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/accountant/balance-sheet",
+    "calls": "const { hasPermission } = useAuth(); | const [asOf, setAsOf] = useState(new Date().toISOString().slice(0, 10)); | const [loading, setLoading] = useState(false); | const fetchBalanceSheet = useCallback(async () => { | const data = await accountingApi.balanceSheet(asOf); | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/accountant/chart-of-accounts",
+    "calls": "const { hasPermission } = useAuth(); | const [loading, setLoading] = useState(false); | const [search, setSearch] = useState(''); | const [categoryFilter, setCategoryFilter] = useState('ALL'); | const [createModalOpen, setCreateModalOpen] = useState(false); | const [newCode, setNewCode] = useState(''); | const [newName, setNewName] = useState(''); | const [newSubCategory, setNewSubCategory] = useState(''); | const [newDescription, setNewDescription] = useState(''); | const [saving, setSaving] = useState(false); | const fetchAccounts = useCallback(async () => { | const data = await accountingApi.accounts(); | useEffect(() => { | await accountingApi.createAccount({"
+  },
+  {
+    "route": "/(dashboard)/accountant/journal",
+    "calls": "const { hasPermission } = useAuth(); | const [loading, setLoading] = useState(false); | const [statusFilter, setStatusFilter] = useState('ALL'); | const [createOpen, setCreateOpen] = useState(false); | const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10)); | const [description, setDescription] = useState(''); | const [reference, setReference] = useState(''); | const [submitting, setSubmitting] = useState(false); | const [reversalReason, setReversalReason] = useState(''); | const [reversing, setReversing] = useState(false); | const fetchEntries = useCallback(async () => { | accountingApi.journalEntries(statusFilter !== 'ALL' ? { status: statusFilter } : undefined), | accountingApi.accounts(), | useEffect(() => { | const count = await accountingApi.sync(); | await accountingApi.postJournalEntry(id); | await accountingApi.reverseJournalEntry(reverseModalId, reversalReason.trim()); | await accountingApi.createJournalEntry({"
+  },
+  {
+    "route": "/(dashboard)/accountant/ledger",
+    "calls": "const { hasPermission } = useAuth(); | const [loading, setLoading] = useState(false); | const [from, setFrom] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10)); | const [to, setTo] = useState(new Date().toISOString().slice(0, 10)); | useEffect(() => { | accountingApi.accounts().then(data => { | const fetchLedger = useCallback(async () => { | const data = await accountingApi.ledger(selectedAccountId, from, to); | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/accountant/payroll",
+    "calls": "const { hasPermission } = useAuth(); | const [loading, setLoading] = useState(false); | const fetchData = useCallback(async () => { | payrollApi.dashboard(), | payrollApi.periods(), | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/accountant/profit-loss",
+    "calls": "const { hasPermission } = useAuth(); | const [loading, setLoading] = useState(false); | const [from, setFrom] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10)); | const [to, setTo] = useState(new Date().toISOString().slice(0, 10)); | const fetchReport = useCallback(async () => { | const data = await accountingApi.profitLoss(from, to); | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/accountant/reconciliation",
+    "calls": "const { hasPermission } = useAuth(); | const [asOfDate, setAsOfDate] = useState(today); | const [loading, setLoading] = useState(false); | const [categoryFilter, setCategoryFilter] = useState('ALL'); | const [statusFilter, setStatusFilter] = useState('ALL'); | const [searchQuery, setSearchQuery] = useState(''); | const fetchReconciliation = useCallback(async (date: string) => { | const data = await accountingApi.reconciliation(date); | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/accountant/tax-compliance",
+    "calls": "const { hasPermission } = useAuth(); | const [selectedPeriod, setSelectedPeriod] = useState(currentMonthStr); | const [loading, setLoading] = useState(false); | const fetchData = useCallback(async (period: string) => { | taxApi.summary(period), | complianceApi.summary(period), | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/accountant/trial-balance",
+    "calls": "const { hasPermission } = useAuth(); | const [asOf, setAsOf] = useState(new Date().toISOString().slice(0, 10)); | const [loading, setLoading] = useState(false); | const fetchTrialBalance = useCallback(async () => { | const data = await accountingApi.trialBalance(asOf); | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/assistant",
+    "calls": "const { hasPermission, user } = useAuth(); | const { toast } = useToast(); | const [loading, setLoading] = useState(false); | const [listOpen, setListOpen] = useState(false); | const range = useMemo(() => periodRange(period), [period]); | const suggestions = useMemo( | const capabilities = useQuery({ | queryFn: () => chatbotApi.capabilities(), | const conversations = useQuery({ | queryFn: () => chatbotApi.conversations(), | const send = useCallback( | const reply = await chatbotApi.ask( | const retry = useCallback(() => { | const openConversation = useCallback( | const history = await chatbotApi.history(id); | const newConversation = useCallback(() => { | const removeConversation = useCallback( | await chatbotApi.deleteConversation(id);"
+  },
+  {
+    "route": "/(dashboard)/audit-logs",
+    "calls": "const { data: logs = [], isLoading, error, refetch } = useAuditLogs();"
+  },
+  {
+    "route": "/(dashboard)/categories",
+    "calls": "const { toast } = useToast(); | const [loading, setLoading] = useState(true); | const [saving, setSaving] = useState(false); | const [modalOpen, setModalOpen] = useState(false); | const [deleting, setDeleting] = useState(false); | const [name, setName] = useState(\"\"); | const [description, setDescription] = useState(\"\"); | const [parentId, setParentId] = useState(\"\"); | const fetchCategories = useCallback(async () => { | const data = await categoriesApi.list(); | useEffect(() => { | await categoriesApi.update(editing.id, payload); | const createdCategory = await categoriesApi.create(payload); | await categoriesApi.delete(deleteTarget.id);"
+  },
+  {
+    "route": "/(dashboard)/compliance",
+    "calls": "queryFn: () => complianceApi.summary(selectedPeriod || undefined), | mutationFn: (period?: string) => complianceApi.aiAnalyze(period), | mutationFn: ({ q, p }: { q: string; p?: string }) => complianceApi.ask(q, p),"
+  },
+  {
+    "route": "/(dashboard)/customers",
+    "calls": "const { hasPermission } = useAuth(); | const { toast } = useToast(); | const [loading, setLoading] = useState(true); | const [isModalOpen, setIsModalOpen] = useState(false); | const [creating, setCreating] = useState(false); | const [formData, setFormData] = useState({ | const data = await customersApi.list(); | useEffect(() => { | await customersApi.create(formData);"
+  },
+  {
+    "route": "/(dashboard)/dashboard",
+    "calls": "const { hasPermission, user } = useAuth(); | const [horizon, setHorizon] = useState(14); | const { data: products = [], isLoading: loadingProducts } = useProducts(); | const financial = useDashboardFinancial(range, maySeeMoney); | const ai = useAiDashboard(range, horizon, maySeeAi); | const stock = useMemo(() => { | const [open, setOpen] = useState(false); | function WarehouseMovement({ | const [warehousePanelFailed, setWarehousePanelFailed] = React.useState(false); | const [warehousePanelReload, setWarehousePanelReload] = React.useState(0); | const warehouseWindowDays = React.useMemo(() => { | React.useEffect(() => { | setWarehousePanelFailed(false); | .then(({ aiApi }) => aiApi.warehouses(warehouseWindowDays)) | setWarehousePanelFailed(true); | onClick={() => setWarehousePanelReload(n => n + 1)}"
+  },
+  {
+    "route": "/(dashboard)/finance",
+    "calls": "const financeQuery = useQuery({ | queryFn: () => financeApi.getIntelligence(selectedPeriod || undefined), | const tbQuery = useQuery({ | queryFn: () => accountingApi.trialBalance(), | const reconQuery = useQuery({ | queryFn: () => accountingApi.reconciliation(), | const [amount, setAmount] = useState(''); | const [treatment, setTreatment] = useState('STANDARD'); | const [inclusive, setInclusive] = useState(false); | const calculate = useMutation({ mutationFn: taxApi.calculateReceipt });"
+  },
+  {
+    "route": "/(dashboard)/finance/expenses",
+    "calls": "const { data: expenses = [], isLoading, error, refetch } = useExpenses(); | const create = useCreateExpense(); | const remove = useDeleteExpense(); | const { toast } = useToast(); | const { user } = useAuth(); | const [modalOpen, setModalOpen] = useState(false); | const { register, handleSubmit, reset } = useForm();"
+  },
+  {
+    "route": "/(dashboard)/finance/payables",
+    "calls": "const { toast } = useToast(); | const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10)); | const { data, isLoading, error, refetch } = useQuery({ | queryFn: () => reportsApi.get('payables', { asOf }), | const createPayment = useCreateSupplierPayment(); | const [open, setOpen] = useState(false); | const [selectedOrderId, setSelectedOrderId] = useState(''); | const [amount, setAmount] = useState(''); | const [method, setMethod] = useState('BANK'); | const [reference, setReference] = useState(''); | const { data: purchases = [] } = usePurchases(); | const openOrders = useMemo(() => { | const outstandingOnOrder = useMemo(() => {"
+  },
+  {
+    "route": "/(dashboard)/finance/payments",
+    "calls": "* This used to be `useMemo(() => [], [])` — a hardcoded empty array. The | const { data, isLoading, error, refetch } = usePayments(); | const { received, paid, pending } = useMemo(() => { | const columns: Column<Payment>[] = useMemo("
+  },
+  {
+    "route": "/(dashboard)/finance/profit-loss",
+    "calls": "const { data, isLoading, error, refetch } = useQuery({ | reportsApi.get('profit-loss-detail', {"
+  },
+  {
+    "route": "/(dashboard)/finance/receivables",
+    "calls": "const { toast } = useToast(); | const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10)); | const { data, isLoading, error, refetch } = useQuery({ | queryFn: () => reportsApi.get('receivables', { asOf }), | const { data: sales = [] } = useSales(); | const createPayment = useCreatePayment(); | const [open, setOpen] = useState(false); | const [amount, setAmount] = useState(''); | const [method, setMethod] = useState('BANK'); | const [reference, setReference] = useState(''); | const openOrders = useMemo(() => { | const outstandingOnOrder = useMemo(() => {"
+  },
+  {
+    "route": "/(dashboard)/inventory",
+    "calls": "const { data: products = [], isLoading, error, refetch } = useInventory();"
+  },
+  {
+    "route": "/(dashboard)/inventory/adjustments",
+    "calls": "const { data: products = [], isLoading, error, refetch } = useInventory(); | const { data: warehouses = [] } = useWarehouses(); | const adjust = useStockAdjust(); | const { toast } = useToast(); | const [modalOpen, setModalOpen] = useState(false); | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/inventory/approvals",
+    "calls": "const { toast } = useToast(); | const [loading, setLoading] = useState(true); | const load = useCallback(async () => { | useEffect(() => { | await apiClient.post(`/inventory/movements/${movement.id}/${decision}`, { note: '' });"
+  },
+  {
+    "route": "/(dashboard)/inventory/movements",
+    "calls": "const { data: movements = [], isLoading, error, refetch } = useStockMovements();"
+  },
+  {
+    "route": "/(dashboard)/inventory/transfers",
+    "calls": "const { data: transfers = [], isLoading, error, refetch } = useTransfers(); | const { data: products = [] } = useInventory(); | } = useWarehouses(); | const { toast } = useToast(); | const queryClient = useQueryClient(); | const [modalOpen, setModalOpen] = useState(false); | const [submitting, setSubmitting] = useState(false); | const legs = await inventoryApi.transfer({"
+  },
+  {
+    "route": "/(dashboard)/payments/chapa/return",
+    "calls": "const searchParams = useSearchParams(); | const verifiedOnce = useRef(false); | const verify = useCallback(async () => { | const result = await paymentsApi.chapaVerify(txRef); | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/payroll",
+    "calls": "const qc = useQueryClient(); | const { toast } = useToast(); | const { hasPermission } = useAuth(); | const [expanded, setExpanded] = useState(false); | const detail = useQuery({ | queryFn: () => payrollApi.period(period.id), | const finalize = useMutation({ | mutationFn: () => payrollApi.finalize(period.id), | const pay = useMutation({ | mutationFn: () => payrollApi.payPeriod(period.id), | const qc = useQueryClient(); | const { toast } = useToast(); | const { hasPermission } = useAuth(); | const dashboard = useQuery({ | queryFn: payrollApi.dashboard, | const periods = useQuery({ | queryFn: payrollApi.periods, | const create = useMutation({ | return payrollApi.create(now.getFullYear(), now.getMonth() + 1);"
+  },
+  {
+    "route": "/(dashboard)/payroll/profiles",
+    "calls": "const qc = useQueryClient(); | const { toast } = useToast(); | const { hasPermission } = useAuth(); | const [showModal, setShowModal] = useState(false); | const profiles = useQuery({ | queryFn: payrollApi.profiles, | const staff = useQuery({ | queryFn: () => usersApi.list(0, 200, ''), | const save = useMutation({ | payrollApi.saveProfile({"
+  },
+  {
+    "route": "/(dashboard)/products",
+    "calls": "const { data: products = [], isLoading, error, refetch } = useProducts(); | const createProduct = useCreateProduct(); | const updateProduct = useUpdateProduct(); | const deleteProduct = useDeleteProduct(); | const { toast } = useToast(); | const [modalOpen, setModalOpen] = useState(false); | const [categoriesFailed, setCategoriesFailed] = useState(false); | const [saving, setSaving] = useState(false); | useEffect(() => { | categoriesApi.list() | useEffect(() => { | setOpeningWarehouseId(active.length === 1 ? active[0].id : null); | const [name, setName] = useState(''); | const [sku, setSku] = useState(''); | const [barcode, setBarcode] = useState(''); | const [categoryId, setCategoryId] = useState(''); | const [purchasePrice, setPurchasePrice] = useState('0'); | const [sellingPrice, setSellingPrice] = useState('0'); | const [reorderLevel, setReorderLevel] = useState('10'); | const [initialQuantity, setInitialQuantity] = useState('0'); | const [active, setActive] = useState('true'); | setOpeningWarehouseId(e.target.value ? Number(e.target.value) : null)"
+  },
+  {
+    "route": "/(dashboard)/purchases",
+    "calls": "const router = useRouter(); | const { data: purchases = [], isLoading, error, refetch } = usePurchases(); | const deletePurchase = useDeletePurchase(); | const { toast } = useToast();"
+  },
+  {
+    "route": "/(dashboard)/purchases/new",
+    "calls": "const router = useRouter(); | const { toast } = useToast(); | const { data: suppliers = [], isLoading: suppliersLoading, error: suppliersError } = useSuppliers(); | const { data: products = [], isLoading: productsLoading, error: productsError } = useProducts(); | useWarehouses(); | const [supplierId, setSupplierId] = useState(\"\"); | const [warehouseId, setWarehouseId] = useState(\"\"); | const [orderDate, setOrderDate] = useState( | const [notes, setNotes] = useState(\"\"); | const [submitting, setSubmitting] = useState(false); | useEffect(() => { | useEffect(() => { | setWarehouseId(String(warehouses[0].id)); | useEffect(() => { | const totalAmount = useMemo( | const totalUnits = useMemo( | const created = await purchasesApi.create(payload); | onChange={(event) => setWarehouseId(event.target.value)}"
+  },
+  {
+    "route": "/(dashboard)/purchases/returns",
+    "calls": "const { toast } = useToast(); | const { hasPermission } = useAuth(); | const qc = useQueryClient(); | const [status, setStatus] = useState('ALL'); | const [open, setOpen] = useState(false); | const [orderId, setOrderId] = useState(''); | const [reason, setReason] = useState('DAMAGED'); | const [notes, setNotes] = useState(''); | const { data: returns = [], isLoading, error, refetch } = useQuery({ | returnsApi.list({ | const { data: purchases = [] } = usePurchases(); | const returnableOrders = useMemo( | const selectedOrder = useMemo( | const raise = useMutation({ | returnsApi.purchaseReturns( | const decide = useMutation({ | ? returnsApi.approve(input.id) | : returnsApi.reject(input.id),"
+  },
+  {
+    "route": "/(dashboard)/reports/ai",
+    "calls": "const { hasPermission } = useAuth(); | const [horizon, setHorizon] = useState(14); | const ai = useAiDashboard(range, horizon, maySeeAi); | const models = useModelHistory(undefined, maySeeModels);"
+  },
+  {
+    "route": "/(dashboard)/reports/ai/models",
+    "calls": "const { hasPermission } = useAuth(); | const { data, isLoading, error, refetch } = useQuery({ | queryFn: () => aiApi.models(),"
+  },
+  {
+    "route": "/(dashboard)/reports/ai/queries",
+    "calls": "const { hasPermission } = useAuth(); | const [page, setPage] = useState(0); | const { data, isLoading, error, refetch } = useQuery({ | queryFn: () => aiApi.queryLog(page, PAGE_SIZE),"
+  },
+  {
+    "route": "/(dashboard)/reports/financial",
+    "calls": ""
+  },
+  {
+    "route": "/(dashboard)/reports/inventory",
+    "calls": "const { data: valuation } = useQuery({ | queryFn: () => reportsApi.get('inventory-valuation', {}), | const { data: stock } = useQuery({ | queryFn: () => reportsApi.get('inventory', {}),"
+  },
+  {
+    "route": "/(dashboard)/reports/inventory-value",
+    "calls": "const { data: warehouses = [] } = useWarehouses(); | const [warehouseId, setWarehouseId] = React.useState(''); | onChange={(event) => setWarehouseId(event.target.value)}"
+  },
+  {
+    "route": "/(dashboard)/reports/payroll",
+    "calls": "const { hasPermission } = useAuth(); | const [selectedYear, setSelectedYear] = useState(currentYear); | const [loading, setLoading] = useState(false); | const fetchPeriods = useCallback(async () => { | const all = await payrollApi.periods(); | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/reports/purchases",
+    "calls": ""
+  },
+  {
+    "route": "/(dashboard)/reports/sales",
+    "calls": ""
+  },
+  {
+    "route": "/(dashboard)/reports/tax",
+    "calls": "const { hasPermission } = useAuth(); | const [selectedYear, setSelectedYear] = useState(currentYear); | const [loading, setLoading] = useState(false); | const fetchAllMonths = useCallback(async (year: number) => { | taxApi.summary(`${year}-${String(i + 1).padStart(2, '0')}`), | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/sales",
+    "calls": "const router = useRouter(); | const { data: sales = [], isLoading, error, refetch } = useSales(); | const { toast } = useToast(); | const rows = React.useMemo("
+  },
+  {
+    "route": "/(dashboard)/sales/approvals",
+    "calls": "const { toast } = useToast(); | const [loading, setLoading] = useState(true); | const load = useCallback(async () => { | useEffect(() => { | await apiClient.post(approvalEndpoint(row.id, kind, verdict), { note: '' });"
+  },
+  {
+    "route": "/(dashboard)/sales/new",
+    "calls": "const router = useRouter(); | const { toast } = useToast(); | const { data: products = [], isLoading: productsLoading } = useProducts(); | const { data: customers = [], isLoading: customersLoading } = useCustomers(); | useWarehouses(); | const queryClient = useQueryClient(); | useEffect(() => { | useEffect(() => { | setWarehouseId(String(warehouses[0].id)); | useEffect(() => { | const subtotal = useMemo(() => { | const totalUnits = useMemo(() => { | const created = await salesApi.create(payload); | onChange={(event) => setWarehouseId(event.target.value)}"
+  },
+  {
+    "route": "/(dashboard)/sales/pos",
+    "calls": "const { data: products = [], isLoading: loadingProducts } = useProducts(); | const { toast } = useToast(); | const { user, hasPermission } = useAuth(); | const { data: chapaEnabled = false } = useChapaEnabled(); | const queryClient = useQueryClient(); | const [contextLoading, setContextLoading] = useState(true); | const [search, setSearch] = useState(\"\"); | const [chapaEmail, setChapaEmail] = useState(\"\"); | const [submitting, setSubmitting] = useState(false); | const chapaInFlight = useRef(false); | const loadContext = React.useCallback(async () => { | const posContext = await salesApi.posContext(); | useEffect(() => { | const categories = useMemo(() => { | const filteredProducts = useMemo(() => { | const subtotal = useMemo( | const created = await salesApi.create({ | const init = await paymentsApi.chapaInitialize({ | const created = await salesApi.create({"
+  },
+  {
+    "route": "/(dashboard)/sales/returns",
+    "calls": "const { toast } = useToast(); | const { hasPermission } = useAuth(); | const qc = useQueryClient(); | const [status, setStatus] = useState('ALL'); | const [open, setOpen] = useState(false); | const [saleId, setSaleId] = useState(''); | const [reason, setReason] = useState('DAMAGED'); | const [notes, setNotes] = useState(''); | const { data: returns = [], isLoading, error, refetch } = useQuery({ | returnsApi.list( | const { data: sales = [] } = useSales(); | const returnableSales = useMemo( | const selectedSale = useMemo( | const selectedLines: ReturnLine[] = useMemo(() => { | const raise = useMutation({ | returnsApi.salesReturns( | const decide = useMutation({ | ? returnsApi.approve(input.id) | : returnsApi.reject(input.id),"
+  },
+  {
+    "route": "/(dashboard)/sales/[id]",
+    "calls": ""
+  },
+  {
+    "route": "/(dashboard)/settings",
+    "calls": "const { toast } = useToast(); | const [loaded, setLoaded] = useState(false); | useEffect(() => {"
+  },
+  {
+    "route": "/(dashboard)/staff",
+    "calls": "const { hasPermission, user } = useAuth(); | const { toast } = useToast(); | const [loading, setLoading] = useState(true); | const [page, setPage] = useState(0); | const [totalPages, setTotalPages] = useState(1); | const [filters, setFilters] = useState({ search: '', role: '', department: '', branch: '', warehouse: '', status: '', sort: 'firstName,asc' }); | const [form, setForm] = useState(emptyForm); | const [modalOpen, setModalOpen] = useState(false); | const [temporaryPassword, setTemporaryPassword] = useState(''); | const [submitting, setSubmitting] = useState(false); | const [editingPermissions, setEditingPermissions] = useState(false); | const [permSearch, setPermSearch] = useState(''); | const [permToAdd, setPermToAdd] = useState(''); | const [permSaving, setPermSaving] = useState(false); | const departments = useMemo(() => [...new Set(staff.map(item => item.department).filter(Boolean))] as string[], [staff]); | const branches = useMemo(() => [...new Set(staff.map(item => item.branch).filter(Boolean))] as string[], [staff]); | const warehouses = useMemo(() => [...new Set(staff.map(item => item.warehouse).filter(Boolean))] as string[], [staff]); | usersApi.listStaff({ ...filters, page, size: 10 }), | usersApi.staffStats(), | useEffect(() => { | await usersApi.update(editing.id, updatePayload); | await usersApi.create(payload); | await usersApi.activate(member.id); | await usersApi.deactivate(member.id); | await usersApi.remove(member.id); | await usersApi.resetPassword(resetting.id, temporaryPassword); | useEffect(() => { | usersApi.listPermissions() | const res = await usersApi.addPermission(viewing.id, permToAdd); | const res = await usersApi.removePermission(viewing.id, permission); | const res = await usersApi.updatePermissions(viewing.id, draftPermissions); | const res = await usersApi.resetPermissions(viewing.id);"
+  },
+  {
+    "route": "/(dashboard)/suppliers",
+    "calls": "const { hasPermission } = useAuth(); | const { toast } = useToast(); | const [loading, setLoading] = useState(true); | const [isModalOpen, setIsModalOpen] = useState(false); | const [creating, setCreating] = useState(false); | const [formData, setFormData] = useState({ | const data = await suppliersApi.list(); | useEffect(() => { | await suppliersApi.create(formData);"
+  },
+  {
+    "route": "/(dashboard)/tax",
+    "calls": "const { toast } = useToast(); | const [form, setForm] = useState({ | const [calculating, setCalculating] = useState(false); | const [uploading, setUploading] = useState(false); | const result = await taxApi.calculateReceipt({ | await taxApi.uploadReceipt(fd); | const qc = useQueryClient(); | const { toast } = useToast(); | const { hasPermission } = useAuth(); | const [period, setPeriod] = useState(''); | const [showTransactions, setShowTransactions] = useState(false); | const summary = useQuery({ | queryFn: () => taxApi.summary(period || undefined), | const transactions = useQuery({ | queryFn: () => taxApi.transactions(period || undefined), | const receipts = useQuery({ | queryFn: () => taxApi.receipts(), | const deleteReceipt = useMutation({ | mutationFn: (id: number) => taxApi.deleteReceipt(id), | const handleDeleteReceipt = useCallback((id: number) => {"
+  },
+  {
+    "route": "/(dashboard)/tax/rules",
+    "calls": "const qc = useQueryClient(); | const { toast } = useToast(); | const { hasPermission } = useAuth(); | const [showForm, setShowForm] = useState(false); | const rules = useQuery({ | queryFn: taxApi.rules, | const verify = useMutation({ | mutationFn: taxApi.verifyRule, | const save = useMutation({ | mutationFn: taxApi.saveRule,"
+  },
+  {
+    "route": "/(dashboard)/users",
+    "calls": ""
+  },
+  {
+    "route": "/(dashboard)/warehouses",
+    "calls": "export default function WarehousesPage() { | const { toast } = useToast(); | const [loading, setLoading] = useState(true); | const [modalOpen, setModalOpen] = useState(false); | const [name, setName] = useState(\"\"); | const [location, setLocation] = useState(\"\"); | const [managerName, setManagerName] = useState(\"\"); | const [contactPhone, setContactPhone] = useState(\"\"); | const [saving, setSaving] = useState(false); | const fetchWarehouses = useCallback(async () => { | const data = await warehousesApi.list(); | setWarehouseList(data); | useEffect(() => { | await warehousesApi.update(editing.id, payload); | await warehousesApi.create(payload);"
+  },
+  {
+    "route": "/(public)/support",
+    "calls": "const { toast } = useToast(); | const [email, setEmail] = useState(''); | const [orderNumber, setOrderNumber] = useState(''); | const [signingIn, setSigningIn] = useState(false); | const [loading, setLoading] = useState(false); | const [listOpen, setListOpen] = useState(false); | React.useEffect(() => { | const signIn = useCallback( | const opened = await customerChatbotApi.openSession( | const signOut = useCallback(() => { | void customerChatbotApi.closeSession(session.token); | const send = useCallback( | const reply = await customerChatbotApi.ask( | const retry = useCallback(() => { | const openConversation = useCallback( | const history = await customerChatbotApi.history(session.token, id); | const newConversation = useCallback(() => { | const removeConversation = useCallback( | await customerChatbotApi.deleteConversation(session.token, id);"
+  }
+]

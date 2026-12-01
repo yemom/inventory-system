@@ -189,7 +189,6 @@ public class DataInitializer implements CommandLineRunner {
             }
 
             userRepository.save(u);
-            log.info("  Refreshed Super Admin password for '{}' ({}).", superAdminUsername, u.getEmail());
         } else if (!userRepository.existsByEmail(superAdminEmail)) {
             User u = User.builder()
                     .firstName(superAdminFirstName)

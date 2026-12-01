@@ -7,6 +7,7 @@ import com.inventory.backend.repository.ProductRepository;
 import com.inventory.backend.repository.StockMovementRepository;
 import com.inventory.backend.repository.UserRepository;
 import com.inventory.backend.repository.WarehouseRepository;
+import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -136,8 +137,7 @@ public class StockMovementService {
 
         Warehouse warehouse = null;
         if (request.getWarehouseId() != null) {
-            warehouse = warehouseRepository.findById(request.getWarehouseId())
-                    .orElseThrow(() -> new IllegalArgumentException("Warehouse not found"));
+            warehouse = warehouseInCurrentBranch(request.getWarehouseId(), "Warehouse not found");
         } else {
             warehouse = warehouseStockService.resolveDefaultWarehouse(null);
         }
@@ -205,10 +205,9 @@ public class StockMovementService {
 
         Product product = productRepository.findByIdWithLock(request.getProductId())
                 .orElseThrow(() -> new IllegalArgumentException("Product not found"));
-        Warehouse source = warehouseRepository.findById(request.getWarehouseId())
-                .orElseThrow(() -> new IllegalArgumentException("Source warehouse not found"));
-        Warehouse destination = warehouseRepository.findById(request.getDestinationWarehouseId())
-                .orElseThrow(() -> new IllegalArgumentException("Destination warehouse not found"));
+        Warehouse source = warehouseInCurrentBranch(request.getWarehouseId(), "Source warehouse not found");
+        Warehouse destination = warehouseInCurrentBranch(
+                request.getDestinationWarehouseId(), "Destination warehouse not found");
 
         if (request.getQuantity() == null || request.getQuantity() == 0) {
             throw new IllegalArgumentException("Quantity must be a non-zero whole number.");
@@ -220,6 +219,17 @@ public class StockMovementService {
         List<StockMovement> legs = ledger.transfer(product, source, destination, quantity,
                 request.getReference(), reasonOf(request), request.getNotes(), approve, actor);
         return legs.stream().map(this::toDTO).toList();
+    }
+
+    private Warehouse warehouseInCurrentBranch(Long warehouseId, String missingMessage) {
+        var warehouse = warehouseRepository.findById(warehouseId)
+                .orElseThrow(() -> new IllegalArgumentException(missingMessage));
+        String branchId = BranchContext.getCurrentBranchId();
+        if (branchId != null && (warehouse.getBranch() == null
+                || !branchId.equals(warehouse.getBranch().getId()))) {
+            throw new AccessDeniedException("Warehouse is not available in the selected branch.");
+        }
+        return warehouse;
     }
 
     /**

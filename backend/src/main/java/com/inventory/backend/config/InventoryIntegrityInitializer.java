@@ -38,6 +38,24 @@ public class InventoryIntegrityInitializer {
                     END $$
                     """);
             log.info("Verified products quantity integrity constraint");
+
+            jdbcTemplate.execute("""
+                    DO $$
+                    BEGIN
+                        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'products' AND column_name = 'version') THEN
+                            UPDATE products SET version = 0 WHERE version IS NULL;
+                            ALTER TABLE products ALTER COLUMN version SET DEFAULT 0;
+                        END IF;
+                        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'purchase_orders' AND column_name = 'version') THEN
+                            UPDATE purchase_orders SET version = 0 WHERE version IS NULL;
+                            ALTER TABLE purchase_orders ALTER COLUMN version SET DEFAULT 0;
+                        END IF;
+                        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'sale_orders' AND column_name = 'version') THEN
+                            UPDATE sale_orders SET version = 0 WHERE version IS NULL;
+                            ALTER TABLE sale_orders ALTER COLUMN version SET DEFAULT 0;
+                        END IF;
+                    END $$
+                    """);
         } catch (Exception exception) {
             log.warn("Could not apply products quantity integrity constraint: {}", exception.getMessage());
         }

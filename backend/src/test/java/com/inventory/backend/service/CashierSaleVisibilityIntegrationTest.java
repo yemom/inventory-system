@@ -5,11 +5,13 @@ import com.inventory.backend.base.BaseIntegrationTest;
 import com.inventory.backend.dto.CreateProductRequest;
 import com.inventory.backend.dto.CreateSaleOrderItem;
 import com.inventory.backend.dto.CreateSaleOrderRequest;
+import com.inventory.backend.model.Branch;
 import com.inventory.backend.model.Category;
 import com.inventory.backend.model.Permission;
 import com.inventory.backend.model.Role;
 import com.inventory.backend.model.SaleOrder;
 import com.inventory.backend.model.User;
+import com.inventory.backend.model.Warehouse;
 import com.inventory.backend.model.UserStatus;
 import com.inventory.backend.repository.CategoryRepository;
 import com.inventory.backend.repository.PermissionRepository;
@@ -17,6 +19,8 @@ import com.inventory.backend.repository.ProductRepository;
 import com.inventory.backend.repository.RoleRepository;
 import com.inventory.backend.repository.SaleOrderRepository;
 import com.inventory.backend.repository.UserRepository;
+import com.inventory.backend.repository.BranchRepository;
+import com.inventory.backend.repository.WarehouseRepository;
 import com.inventory.backend.security.RolePermissionCatalog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -70,6 +74,10 @@ class CashierSaleVisibilityIntegrationTest extends BaseIntegrationTest {
     @Autowired
     private UserRepository userRepository;
     @Autowired
+    private BranchRepository branchRepository;
+    @Autowired
+    private WarehouseRepository warehouseRepository;
+    @Autowired
     private RoleRepository roleRepository;
     @Autowired
     private PermissionRepository permissionRepository;
@@ -98,6 +106,7 @@ class CashierSaleVisibilityIntegrationTest extends BaseIntegrationTest {
         ensureCashier("till.one", "cashier.one@visibility.local");
         ensureCashier("till.two", "cashier.two@visibility.local");
         ensureStaff("SUPERVISOR", "supervisor.visibility@stockflow.local", "supervisor_visibility");
+        configureDefaultWarehouse();
 
         firstCashierToken = tokenFor("CASHIER", "cashier.one@visibility.local");
         secondCashierToken = tokenFor("CASHIER", "cashier.two@visibility.local");
@@ -120,10 +129,7 @@ class CashierSaleVisibilityIntegrationTest extends BaseIntegrationTest {
     // ── fixtures ────────────────────────────────────────────────────────────
 
     private void ensureCashier(String username, String email) {
-        if (userRepository.existsByEmail(email)) {
-            return;
-        }
-        userRepository.save(User.builder()
+        User user = userRepository.findByEmail(email).orElseGet(() -> User.builder()
                 .username(username)
                 .firstName("Till")
                 .lastName("Operator")
@@ -133,13 +139,21 @@ class CashierSaleVisibilityIntegrationTest extends BaseIntegrationTest {
                 .status(UserStatus.ACTIVE)
                 .isDeleted(false)
                 .build());
+        user.setBranchEntity(branchRepository.findById("default-main").orElseThrow());
+        userRepository.save(user);
     }
 
+    private void configureDefaultWarehouse() {
+        Branch branch = branchRepository.findById("default-main").orElseThrow();
+        Warehouse warehouse = warehouseRepository.findByBranch_IdAndActiveTrueOrderByIdAsc(branch.getId())
+                .stream().findFirst().orElseThrow();
+        branch.setDefaultSellingWarehouse(warehouse);
+        branchRepository.save(branch);
+    }
+
+
     private void ensureStaff(String roleName, String email, String username) {
-        if (userRepository.existsByEmail(email)) {
-            return;
-        }
-        userRepository.save(User.builder()
+        User user = userRepository.findByEmail(email).orElseGet(() -> User.builder()
                 .username(username)
                 .firstName(roleName)
                 .lastName("Tester")
@@ -149,6 +163,8 @@ class CashierSaleVisibilityIntegrationTest extends BaseIntegrationTest {
                 .status(UserStatus.ACTIVE)
                 .isDeleted(false)
                 .build());
+        user.setBranchEntity(branchRepository.findById("default-main").orElseThrow());
+        userRepository.save(user);
     }
 
     private Role roleFor(String roleName) {

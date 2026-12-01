@@ -32,5 +32,13 @@ export const expensesApi = {
   delete: async (id: string | number): Promise<any> => {
     const res = await apiClient.delete(`/expenses/${id}`);
     return res.data;
-  }
+  },
+  approve: async (id: string | number, note?: string): Promise<Expense> => {
+    const res = await apiClient.post(`/expenses/${id}/approve`, note ? { note } : {});
+    return res.data?.data ?? res.data;
+  },
+  reject: async (id: string | number, note?: string): Promise<Expense> => {
+    const res = await apiClient.post(`/expenses/${id}/reject`, note ? { note } : {});
+    return res.data?.data ?? res.data;
+  },
 };

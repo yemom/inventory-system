@@ -97,7 +97,7 @@ export interface CreateStockMovementRequest {
   productId: number;
   warehouseId?: number;
   destinationWarehouseId?: number;
-  type: CreateStockMovementType | 'TRANSFER';
+  type: CreateStockMovementType | 'TRANSFER' | 'RECEIPT' | 'RECEIVE' | 'ISSUE';
   quantity: number;
   reference?: string;
   reason?: string;

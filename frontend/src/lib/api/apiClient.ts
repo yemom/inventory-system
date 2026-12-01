@@ -97,7 +97,7 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 /** Resolve the single public/browser API base URL. */
 function resolvePublicApiBaseUrl(): string {
-  const configured = envUrl(process.env[PRODUCTION_API_VARIABLE]);
+  const configured = envUrl(process.env.NEXT_PUBLIC_API_BASE_URL);
   if (configured) return validateAbsoluteUrl(configured);
   if (IS_PRODUCTION) {
     // Production build time (SSR): do not bake in a fake local URL. The browser

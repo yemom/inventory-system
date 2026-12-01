@@ -32,6 +32,11 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
     @Query("SELECT s FROM SaleOrder s WHERE s.id = :id")
     Optional<SaleOrder> findByIdForUpdate(@Param("id") Long id);
 
+    @Query("SELECT DISTINCT s FROM SaleOrder s LEFT JOIN FETCH s.items i "
+            + "LEFT JOIN FETCH i.product LEFT JOIN FETCH s.customer LEFT JOIN FETCH s.warehouse "
+            + "WHERE s.id = :id")
+    Optional<SaleOrder> findByIdWithDetails(@Param("id") Long id);
+
     /**
      * Sales with their lines, products, customer, cashier and warehouse.
      *

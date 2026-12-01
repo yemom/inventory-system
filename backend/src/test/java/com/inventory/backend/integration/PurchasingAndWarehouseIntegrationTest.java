@@ -64,6 +64,7 @@ class PurchasingAndWarehouseIntegrationTest extends BaseIntegrationTest {
         Warehouse branch = new Warehouse();
         branch.setName("Branch " + UUID.randomUUID().toString().substring(0, 6));
         branch.setLocation("Out of town");
+        branch.setBranch(main.getBranch());
         branch.setActive(true);
         branchWarehouseId = warehouseRepository.save(branch).getId();
 

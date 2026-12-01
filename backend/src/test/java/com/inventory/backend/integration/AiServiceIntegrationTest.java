@@ -282,6 +282,32 @@ class AiServiceIntegrationTest extends BaseIntegrationTest {
                         + demand.averageDailyUnits());
     }
 
+    @Test
+    @DisplayName("revenue and demand forecasts honor the caller-specified horizon")
+    void forecastsHonorRequestedHorizon() {
+        history.recordTrading(product.getId(), warehouseId, 160, 5, SEED);
+
+        ForecastingService.RevenueForecast revenue7 = forecastingService.forecastRevenue(
+                LocalDate.now().minusDays(160), LocalDate.now(), 7);
+        ForecastingService.RevenueForecast revenue30 = forecastingService.forecastRevenue(
+                LocalDate.now().minusDays(160), LocalDate.now(), 30);
+
+        assertTrue(revenue7.available(), revenue7.explanation());
+        assertEquals(7, revenue7.forecast().size());
+        assertTrue(revenue30.available(), revenue30.explanation());
+        assertEquals(30, revenue30.forecast().size());
+
+        ForecastingService.DemandForecast demand7 =
+                forecastingService.forecastProductDemand(product.getId(), 7);
+        ForecastingService.DemandForecast demand30 =
+                forecastingService.forecastProductDemand(product.getId(), 30);
+
+        assertTrue(demand7.available(), demand7.explanation());
+        assertEquals(7, demand7.forecast().size());
+        assertTrue(demand30.available(), demand30.explanation());
+        assertEquals(30, demand30.forecast().size());
+    }
+
     // ── Inventory optimisation ────────────────────────────────────────────────
 
     @Test

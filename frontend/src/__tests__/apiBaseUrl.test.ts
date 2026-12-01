@@ -10,7 +10,9 @@
 describe('API base URL resolution', () => {
   const originalLocation = window.location;
   const originalNodeEnv = process.env.NODE_ENV;
-  const setNodeEnv = (value: string) => Object.defineProperty(process.env, 'NODE_ENV', { value, configurable: true, writable: true });
+  const setNodeEnv = (value: string) => {
+    (process.env as Record<string, string | undefined>).NODE_ENV = value;
+  };
   const originalApiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
   const originalInternal = process.env.API_INTERNAL_BASE_URL;
 

@@ -6,6 +6,8 @@ import com.inventory.backend.dto.CreateProductRequest;
 import com.inventory.backend.dto.CreateSaleOrderItem;
 import com.inventory.backend.dto.CreateSaleOrderRequest;
 import com.inventory.backend.model.Category;
+import com.inventory.backend.model.Branch;
+import com.inventory.backend.model.Warehouse;
 import com.inventory.backend.model.Permission;
 import com.inventory.backend.model.Product;
 import com.inventory.backend.model.Role;
@@ -19,6 +21,8 @@ import com.inventory.backend.repository.ProductRepository;
 import com.inventory.backend.repository.RoleRepository;
 import com.inventory.backend.repository.SaleOrderRepository;
 import com.inventory.backend.repository.UserRepository;
+import com.inventory.backend.repository.BranchRepository;
+import com.inventory.backend.repository.WarehouseRepository;
 import com.inventory.backend.security.RolePermissionCatalog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -72,6 +76,10 @@ class SaleApprovalWorkflowIntegrationTest extends BaseIntegrationTest {
     @Autowired
     private UserRepository userRepository;
     @Autowired
+    private BranchRepository branchRepository;
+    @Autowired
+    private WarehouseRepository warehouseRepository;
+    @Autowired
     private RoleRepository roleRepository;
     @Autowired
     private PermissionRepository permissionRepository;
@@ -95,6 +103,7 @@ class SaleApprovalWorkflowIntegrationTest extends BaseIntegrationTest {
 
         ensureStaff("CASHIER");
         ensureStaff("SUPERVISOR");
+        configureDefaultWarehouse();
         cashierToken = tokenFor("CASHIER");
         supervisorToken = tokenFor("SUPERVISOR");
 
@@ -113,10 +122,7 @@ class SaleApprovalWorkflowIntegrationTest extends BaseIntegrationTest {
 
     private void ensureStaff(String roleName) {
         String email = roleName.toLowerCase() + ".saleapproval@stockflow.local";
-        if (userRepository.existsByEmail(email)) {
-            return;
-        }
-        userRepository.save(User.builder()
+        User user = userRepository.findByEmail(email).orElseGet(() -> User.builder()
                 .username(roleName.toLowerCase() + "_saleapproval")
                 .firstName(roleName)
                 .lastName("Approver")
@@ -126,6 +132,16 @@ class SaleApprovalWorkflowIntegrationTest extends BaseIntegrationTest {
                 .status(UserStatus.ACTIVE)
                 .isDeleted(false)
                 .build());
+        user.setBranchEntity(branchRepository.findById("default-main").orElseThrow());
+        userRepository.save(user);
+    }
+
+    private void configureDefaultWarehouse() {
+        Branch branch = branchRepository.findById("default-main").orElseThrow();
+        Warehouse warehouse = warehouseRepository.findByBranch_IdAndActiveTrueOrderByIdAsc(branch.getId())
+                .stream().findFirst().orElseThrow();
+        branch.setDefaultSellingWarehouse(warehouse);
+        branchRepository.save(branch);
     }
 
     private Role roleFor(String roleName) {
@@ -261,7 +277,7 @@ class SaleApprovalWorkflowIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("a refund works like a void: request, then approve, then restock")
     void supervisorCanApproveARefund() throws Exception {
-        Long saleId = sellTen("CARD");
+        Long saleId = sellTen("BANK");
 
         assertStatus(call("/" + saleId + "/refund-request", cashierToken,
                 "{\"reason\":\"Card machine declined twice\"}"), 200);
@@ -278,7 +294,7 @@ class SaleApprovalWorkflowIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("a rejected refund leaves the sale and the stock intact")
     void rejectedRefundChangesNothing() throws Exception {
-        Long saleId = sellTen("CARD");
+        Long saleId = sellTen("BANK");
 
         assertStatus(call("/" + saleId + "/refund-request", cashierToken, "{\"reason\":\"Changed mind\"}"), 200);
         assertStatus(call("/" + saleId + "/refund-reject", supervisorToken, "{\"note\":\"Outside window\"}"), 200);
