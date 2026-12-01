@@ -31,7 +31,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ChatSupportTicket {
+public class ChatSupportTicket extends TenantScopedEntity {
 
     /** Lifecycle. */
     public enum Status {

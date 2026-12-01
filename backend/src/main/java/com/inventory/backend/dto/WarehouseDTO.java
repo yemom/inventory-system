@@ -10,6 +10,8 @@ public class WarehouseDTO {
     private String location;
     private String managerName;
     private String contactPhone;
+    private String branchId;
+    private String branchName;
     private boolean active;
     private LocalDateTime createdAt;
 }

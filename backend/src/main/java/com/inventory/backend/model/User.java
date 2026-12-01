@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.annotations.TenantId;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -11,7 +12,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @Entity
-@Table(name = "users")
+@Table(name = "users", uniqueConstraints = @UniqueConstraint(name = "uk_users_tenant_employee_id", columnNames = {"tenant_id", "employee_id"}))
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class User {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -40,7 +41,7 @@ public class User {
 
     private String profilePhotoUrl;
 
-    @Column(unique = true)
+    @Column(name = "employee_id")
     private String employeeId;
 
     private String jobTitle;
@@ -49,12 +50,19 @@ public class User {
 
     private String branch;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branchEntity;
+
     private String warehouse;
 
     /**
      * Tenant/organization ID for multi-tenancy.
      * Null means "default" tenant (single-tenant mode).
      */
+    @TenantId
+    @Column(name = "tenant_id", nullable = false, updatable = false, length = 100,
+            columnDefinition = "varchar(100) default 'default'")
     private String tenantId;
 
     private LocalDate dateJoined;

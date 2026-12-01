@@ -22,15 +22,15 @@ import java.util.List;
  * leave a trail in the ledger.
  */
 @Entity
-@Table(name = "return_orders")
+@Table(name = "return_orders", uniqueConstraints = @UniqueConstraint(name = "uk_return_orders_tenant_number", columnNames = {"tenant_id", "return_number"}))
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class ReturnOrder {
+public class ReturnOrder extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String returnNumber;
 
     /** SALES_RETURN (from a customer) or PURCHASE_RETURN (to a supplier). */

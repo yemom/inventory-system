@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "audit_logs")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class AuditLog {
+public class AuditLog extends TenantScopedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 

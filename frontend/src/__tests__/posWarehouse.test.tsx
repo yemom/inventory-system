@@ -140,6 +140,15 @@ const MOCK_SALE_RESPONSE = {
 describe('POS — server-side warehouse resolution', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (salesApi.posContext as jest.Mock).mockResolvedValue({
+      organization: { id: 'default', name: 'Default Organization' },
+      branch: { id: 'default-main', name: 'Main Branch' },
+      warehouse: { id: '7', name: 'Server-selected Warehouse' },
+      cashier: { id: 1, name: 'Test Cashier', username: 'cashier1' },
+      currency: 'ETB', taxRate: 0.15, taxEnabled: true,
+      paymentMethods: ['CASH', 'BANK', 'CHAPA'],
+      walkInCustomerName: 'Walk-in Customer',
+    });
     mockedCreate.mockResolvedValue(MOCK_SALE_RESPONSE);
   });
 
@@ -153,6 +162,7 @@ describe('POS — server-side warehouse resolution', () => {
     renderPos();
 
     expect(screen.queryByLabelText('Select Warehouse')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Select Customer')).not.toBeInTheDocument();
     expect(mockedWarehouses).not.toHaveBeenCalled();
   });
 
@@ -194,11 +204,12 @@ describe('POS — server-side warehouse resolution', () => {
     renderPos();
 
     expect(screen.queryByLabelText('Select Warehouse')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Select Customer')).not.toBeInTheDocument();
     expect(mockedWarehouses).not.toHaveBeenCalled();
   });
 
   // ── Display server's resolved warehouse in the receipt ─────────────────
-  it('shows the backend-resolved warehouse in the completed-sale receipt', async () => {
+  it('shows the backend-resolved warehouse in the saved sales order', async () => {
     mockedWarehouses.mockResolvedValue([{ id: 7, name: 'Only Warehouse', active: true }]);
     mockedCreate.mockResolvedValue({
       ...MOCK_SALE_RESPONSE,
@@ -211,7 +222,7 @@ describe('POS — server-side warehouse resolution', () => {
     await completeCheckout();
 
     await waitFor(() => expect(mockedCreate).toHaveBeenCalled());
-    expect(await screen.findByRole('heading', { name: 'Transaction Receipt' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Saved Sales Order' })).toBeInTheDocument();
     expect(screen.getByText('Only Warehouse')).toBeInTheDocument();
   });
 

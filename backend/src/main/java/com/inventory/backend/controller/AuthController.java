@@ -51,9 +51,8 @@ public class AuthController {
         final UserDetails userDetails = userDetailsService.loadUserByUsername(identifier);
         final String token = jwtUtil.generateToken(userDetails);
 
-        userService.updateLastLogin(identifier);
-
         User user = ((CustomUserDetails) userDetails).getUser();
+        userService.updateLastLogin(user);
         List<String> permissions = user.getEffectivePermissions().stream()
                 .map(Permission::getName).sorted().collect(Collectors.toList());
 
@@ -98,9 +97,8 @@ public class AuthController {
             );
             final UserDetails userDetails = userDetailsService.loadUserByUsername(request.getEmail());
             final String token = jwtUtil.generateToken(userDetails);
-            userService.updateLastLogin(request.getEmail());
-
             User user = ((CustomUserDetails) userDetails).getUser();
+            userService.updateLastLogin(user);
             List<String> permissions = user.getEffectivePermissions().stream()
                     .map(Permission::getName).sorted().collect(Collectors.toList());
 

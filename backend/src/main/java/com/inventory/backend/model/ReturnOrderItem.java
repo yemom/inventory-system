@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 @Entity
 @Table(name = "return_order_items")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class ReturnOrderItem {
+public class ReturnOrderItem extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

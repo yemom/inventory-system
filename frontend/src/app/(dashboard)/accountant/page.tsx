@@ -179,12 +179,15 @@ export default function AccountantDashboardPage() {
     fetchAiInsights();
   }, [selectedPeriod, fetchData, fetchAiInsights]);
 
+  const periodAnchor = new Date();
+  periodAnchor.setDate(1);
   const periodOptions = Array.from({ length: 12 }, (_, i) => {
-    const d = new Date();
-    d.setDate(1);
+    // Use one render-time anchor so crossing a month boundary during this
+    // loop cannot produce the same option twice.
+    const d = new Date(periodAnchor);
     d.setMonth(d.getMonth() - i);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  }).filter((period, index, all) => all.indexOf(period) === index);
+  });
 
   return (
     <div className="space-y-8 p-6">

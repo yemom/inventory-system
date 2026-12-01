@@ -11,11 +11,12 @@ import {
   Minus,
   CreditCard,
   Banknote,
-  Smartphone,
   RefreshCw,
   CheckCircle,
   User,
   Building2,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 
 import PageHeader from "@/components/ui/PageHeader";
@@ -29,8 +30,7 @@ import { formatCurrency } from "@/lib/utils";
 import { useProducts } from "@/hooks/useProducts";
 import { useAuth } from "@/lib/auth/AuthProvider";
 
-import { customersApi, type Customer } from "@/lib/api/customersApi";
-import { salesApi } from "@/lib/api/salesApi";
+import { salesApi, type PosContext } from "@/lib/api/salesApi";
 import { paymentsApi } from "@/lib/api/paymentsApi";
 import { useChapaEnabled } from "@/hooks/useChapa";
 import { isSafeChapaCheckoutUrl } from "@/lib/payments/chapaCheckoutUrl";
@@ -42,7 +42,6 @@ import { useToast } from "@/components/ui/ToastProvider";
 interface CartItem {
   product: Product;
   quantity: number;
-  discount: number;
 }
 
 interface ReceiptItem {
@@ -57,227 +56,158 @@ interface ReceiptItem {
 
 interface ReceiptOrder {
   reference: string;
-  customerName: string;
-  cashierName?: string;
+  organizationName?: string;
+  branchName?: string;
   warehouseName?: string;
+  cashierName?: string;
+  customerName: string;
   date: string;
   items: ReceiptItem[];
   subtotal: number;
   discountAmount: number;
   taxAmount: number;
   total: number;
-  paymentMethod: "cash" | "bank" | "mobile" | "chapa";
+  paymentMethod: "cash" | "bank" | "chapa";
+  paymentStatus?: string;
   tendered: number;
   change: number;
 }
 
+type PaymentMethod = "cash" | "bank" | "chapa";
+
+const PAYMENT_METHOD_API: Record<PaymentMethod, string> = {
+  cash: "CASH",
+  bank: "BANK",
+  chapa: "CHAPA",
+};
+
 export default function POSPage() {
   const { data: products = [], isLoading: loadingProducts } = useProducts();
-
   const { toast } = useToast();
-
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loadingCustomers, setLoadingCustomers] = useState(false);
-
-  const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("All");
-
-  const [cart, setCart] = useState<CartItem[]>([]);
-
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("walk-in");
-  // Optional email needed only for Chapa hosted checkout; no customer directory selection.
-  const [chapaEmail, setChapaEmail] = useState<string>("");
-
-  const [discountPercent, setDiscountPercent] = useState<number>(0);
-
-  const [taxEnabled, setTaxEnabled] = useState<boolean>(true);
-
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank" | "mobile" | "chapa">("cash");
-
-  // Chapa sandbox: prevent duplicate submission while a checkout is starting.
-  const chapaInFlight = useRef(false);
-
-  const [tenderedAmount, setTenderedAmount] = useState<string>("");
-
   const { user, hasPermission } = useAuth();
   const canCreateSale = hasPermission("SALE_CREATE");
   const canCreatePayment = hasPermission("PAYMENT_CREATE");
   const { data: chapaEnabled = false } = useChapaEnabled();
-
-  // The selling warehouse/branch is resolved by the backend from the authenticated cashier.
-  const [receiptOrder, setReceiptOrder] = useState<ReceiptOrder | null>(null);
-
-  const [submitting, setSubmitting] = useState(false);
-
   const queryClient = useQueryClient();
 
-  /*
-   * One idempotency key per cart — regenerated every time the cart is reset,
-   * so an accidental double-click on "Complete Sale" cannot create two
-   * sales, and a retry after a network failure reuses the same sale.
-   */
+  // Backend-owned context. The browser renders these values; it never
+  // chooses an organization, branch, warehouse or cashier for a sale.
+  const [context, setContext] = useState<PosContext | null>(null);
+  const [contextLoading, setContextLoading] = useState(true);
+  const [contextError, setContextError] = useState<string | null>(null);
+
+  const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [chapaEmail, setChapaEmail] = useState("");
+  const [discountPercent, setDiscountPercent] = useState<number>(0);
+  const [taxEnabled, setTaxEnabled] = useState<boolean>(true);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [tenderedAmount, setTenderedAmount] = useState<string>("");
+  const [receiptOrder, setReceiptOrder] = useState<ReceiptOrder | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const chapaInFlight = useRef(false);
+
   const idempotencyKey = useRef<string>(
     typeof crypto !== "undefined" && "randomUUID" in crypto
       ? crypto.randomUUID()
       : `sale-${Date.now()}-${Math.random().toString(36).slice(2)}`,
   );
 
+  const loadContext = React.useCallback(async () => {
+    setContextLoading(true);
+    try {
+      const posContext = await salesApi.posContext();
+      setContext(posContext);
+      setContextError(null);
+      if (posContext.taxEnabled === false) setTaxEnabled(false);
+    } catch (error: unknown) {
+      const e = error as {
+        response?: { data?: { message?: string; code?: string } };
+        message?: string;
+      };
+      const message =
+        e.response?.data?.message ??
+        e.message ??
+        "Your POS context could not be resolved. Contact an administrator.";
+      setContext(null);
+      setContextError(String(message));
+    } finally {
+      setContextLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    let mounted = true;
-    const loadCustomers = async () => {
-      setLoadingCustomers(true);
-      try {
-        const data = await customersApi.list();
-        if (mounted) setCustomers(Array.isArray(data) ? data : []);
-      } catch (error: unknown) {
-        if (!mounted) return;
-        const err = error as {
-          response?: { data?: { message?: string; error?: string } };
-          message?: string;
-        };
-        toast(
-          "error",
-          "Customer Load Error",
-          err.response?.data?.message ?? err.response?.data?.error ?? err.message ?? "Unable to load customers.",
-        );
-      } finally {
-        if (mounted) setLoadingCustomers(false);
-      }
-    };
-    void loadCustomers();
-    return () => { mounted = false; };
-  }, [toast]);
+    void loadContext();
+  }, [loadContext]);
 
-
-  /*
-   * Build category list from actual products.
-   */
   const categories = useMemo(() => {
-    const categoryNames = products
-      .map((product) => product.categoryName)
-      .filter((category): category is string => Boolean(category));
-
-    return ["All", ...Array.from(new Set(categoryNames))];
+    const names = products
+      .map((p) => p.categoryName)
+      .filter((c): c is string => Boolean(c));
+    return ["All", ...Array.from(new Set(names))];
   }, [products]);
 
-  /*
-   * Filter active products by search and category.
-   */
   const filteredProducts = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-
+    const q = search.trim().toLowerCase();
     return products.filter((product) => {
-      const productName = product.name?.toLowerCase() ?? "";
-
+      const name = product.name?.toLowerCase() ?? "";
       const sku = product.sku?.toLowerCase() ?? "";
-
-      const matchesSearch =
-        !normalizedSearch ||
-        productName.includes(normalizedSearch) ||
-        sku.includes(normalizedSearch);
-
+      const matchesSearch = !q || name.includes(q) || sku.includes(q);
       const matchesCategory =
         selectedCategory === "All" || product.categoryName === selectedCategory;
-
       return matchesSearch && matchesCategory && product.active === true;
     });
   }, [products, search, selectedCategory]);
 
-  /*
-   * Add product to cart.
-   */
   const addToCart = (product: Product) => {
     if (product.quantity <= 0) {
       toast("error", "Out of stock", `${product.name} has 0 units available.`);
-
       return;
     }
-
-    setCart((previousCart) => {
-      const existingItem = previousCart.find(
-        (item) => item.product.id === product.id,
-      );
-
-      if (existingItem) {
-        if (existingItem.quantity >= product.quantity) {
+    setCart((prev) => {
+      const existing = prev.find((i) => i.product.id === product.id);
+      if (existing) {
+        if (existing.quantity >= product.quantity) {
           toast(
             "warning",
             "Stock limit reached",
             `Only ${product.quantity} units available in stock.`,
           );
-
-          return previousCart;
+          return prev;
         }
-
-        return previousCart.map((item) =>
-          item.product.id === product.id
-            ? {
-                ...item,
-                quantity: item.quantity + 1,
-              }
-            : item,
+        return prev.map((i) =>
+          i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i,
         );
       }
-
-      return [
-        ...previousCart,
-        {
-          product,
-          quantity: 1,
-          discount: 0,
-        },
-      ];
+      return [...prev, { product, quantity: 1 }];
     });
   };
 
-  /*
-   * Update cart quantity.
-   */
   const updateQuantity = (productId: number, delta: number) => {
-    setCart((previousCart) =>
-      previousCart
+    setCart((prev) =>
+      prev
         .map((item) => {
-          if (item.product.id !== productId) {
-            return item;
-          }
-
-          const newQuantity = item.quantity + delta;
-
-          if (newQuantity <= 0) {
-            return null;
-          }
-
-          if (newQuantity > item.product.quantity) {
+          if (item.product.id !== productId) return item;
+          const next = item.quantity + delta;
+          if (next <= 0) return null;
+          if (next > item.product.quantity) {
             toast(
               "warning",
               "Stock limit",
               `Only ${item.product.quantity} available.`,
             );
-
             return item;
           }
-
-          return {
-            ...item,
-            quantity: newQuantity,
-          };
+          return { ...item, quantity: next };
         })
         .filter((item): item is CartItem => item !== null),
     );
   };
 
-  /*
-   * Remove item from cart.
-   */
-  const removeFromCart = (productId: number) => {
-    setCart((previousCart) =>
-      previousCart.filter((item) => item.product.id !== productId),
-    );
-  };
+  const removeFromCart = (productId: number) =>
+    setCart((prev) => prev.filter((i) => i.product.id !== productId));
 
-  /*
-   * Clear cart.
-   */
   const clearCart = () => {
     setCart([]);
     setDiscountPercent(0);
@@ -288,9 +218,8 @@ export default function POSPage() {
         : `sale-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   };
 
-  /*
-   * Financial calculations.
-   */
+  // Tax rate is supplied by the backend POS context, never guessed here.
+  const taxRate = context?.taxRate ?? 0.15;
   const subtotal = useMemo(
     () =>
       cart.reduce(
@@ -300,105 +229,69 @@ export default function POSPage() {
       ),
     [cart],
   );
-
   const discountAmount = (subtotal * discountPercent) / 100;
-
   const taxableAmount = Math.max(0, subtotal - discountAmount);
-
-  /*
-   * Ethiopia VAT used by the existing POS design.
-   */
-  const taxAmount = taxEnabled ? taxableAmount * 0.15 : 0;
-
+  const taxAmount = taxEnabled && context?.taxEnabled !== false
+    ? taxableAmount * Number(taxRate)
+    : 0;
   const total = taxableAmount + taxAmount;
-
   const tendered = Number.parseFloat(tenderedAmount) || 0;
-
   const change = tendered > total ? tendered - total : 0;
 
-  /*
-   * Complete checkout — persists the sale to the backend via the real
-   * /sales API (sale record + items + stock reduction + payment),
-   * then shows the receipt from the server response.
-   */
-  const handleCheckout = async () => {
-    if (!canCreateSale) {
-      toast(
-        "error",
-        "Permission Denied",
-        "Your account does not have permission to record sales.",
-      );
-      return;
-    }
-
-    if (cart.length === 0) {
-      toast("error", "Cart is empty", "Add products to cart before checkout.");
-      return;
-    }
-
-    if (submitting) {
-      return;
-    }
-
-    /*
-     * Cash payments must have enough money.
-     */
-    if (paymentMethod === "cash" && tendered < total) {
-      toast(
-        "warning",
-        "Insufficient payment",
-        "Tendered amount is less than the total.",
-      );
-      return;
-    }
-
-    const customerObj = selectedCustomerId === "walk-in"
-      ? undefined
-      : customers.find((customer) => String(customer.id) === selectedCustomerId);
-
-    const paymentMethodMap: Record<"cash" | "bank" | "mobile", string> = {
-      cash: "CASH",
-      bank: "BANK",
-      mobile: "MOBILE_MONEY",
-    };
-
-    const saleItems = cart.map((item) => ({
+  const buildSaleItems = () =>
+    cart.map((item) => ({
       productId: item.product.id,
       quantity: item.quantity,
       unitPrice: Number(item.product.sellingPrice || 0),
       discount: 0,
     }));
 
-    // ---------------- Chapa sandbox checkout ----------------
+  const handleCheckout = async () => {
+    if (!canCreateSale || !context || contextError) {
+      toast(
+        "error",
+        "POS unavailable",
+        contextError ??
+          "Your selling branch and warehouse must be resolved before you can sell.",
+      );
+      return;
+    }
+    if (cart.length === 0) {
+      toast("error", "Cart is empty", "Add products to cart before checkout.");
+      return;
+    }
+    if (submitting) return;
+    if (paymentMethod === "cash" && tendered < total) {
+      toast("warning", "Insufficient payment", "Tendered amount is less than the total.");
+      return;
+    }
+
+    const saleItems = buildSaleItems();
+
+    // Chapa: the sale is created UNPAID. Only server-side verification can settle it.
     if (paymentMethod === "chapa") {
-      // Chapa requires a customer email; use the selected customer's email or a one-off email.
       if (!canCreatePayment) {
         toast(
           "error",
           "Permission Denied",
-          "Your account does not have permission to take payments (PAYMENT_CREATE).",
+          "You need PAYMENT_CREATE to start a Chapa checkout.",
         );
         return;
       }
-      const customerEmail = customerObj?.email?.trim() || chapaEmail.trim();
+      const customerEmail = chapaEmail.trim();
       if (!customerEmail) {
-        toast("warning", "Email required", "Select a customer with an email or enter a customer email for Chapa checkout.");
+        toast("warning", "Email required", "Enter a customer email for Chapa checkout.");
         return;
       }
       if (total <= 0 || !Number.isFinite(total)) {
         toast("error", "Invalid amount", "Amount must be a positive number.");
         return;
       }
-      if (chapaInFlight.current || submitting) {
-        return; // prevent duplicate submission
-      }
+      if (chapaInFlight.current || submitting) return;
       chapaInFlight.current = true;
       setSubmitting(true);
       try {
-        // 1. create the sale UNPAID + paymentMethod CHAPA (nothing collected yet)
         const created = await salesApi.create({
-          customerName: customerObj?.name ?? "Walk-in Customer",
-          customerId: customerObj ? Number(customerObj.id) : undefined,
           discount: discountAmount,
           tax: taxAmount,
           paymentMethod: "CHAPA",
@@ -408,43 +301,25 @@ export default function POSPage() {
         });
         const saleOrderId = created?.id;
         if (!saleOrderId) throw new Error("Sale could not be created");
-
         const amount = Number(created?.finalAmount ?? created?.total ?? total);
-        // 2. initialize Chapa hosted checkout (server validates everything)
         const init = await paymentsApi.chapaInitialize({
           saleOrderId,
           amount,
-          currency: "ETB",
+          currency: context?.currency ?? "ETB",
           customerEmail,
           idempotencyKey: `pos-${idempotencyKey.current}-${saleOrderId}`,
         });
         const checkoutUrl = init?.checkoutUrl;
-        // 3. redirect to Chapa's real hosted checkout; no fake checkout page
-        if (
-          typeof checkoutUrl !== "string" ||
-          !isSafeChapaCheckoutUrl(checkoutUrl)
-        ) {
+        if (typeof checkoutUrl !== "string" || !isSafeChapaCheckoutUrl(checkoutUrl)) {
           throw new Error("Chapa did not return a valid checkout URL");
         }
-        toast(
-          "success",
-          "Redirecting to Chapa",
-          "Complete payment on Chapa's secure checkout.",
-        );
+        toast("success", "Redirecting to Chapa", "Complete payment on Chapa's secure checkout.");
         await queryClient.invalidateQueries({ queryKey: ["sales"] });
-        await queryClient.invalidateQueries({ queryKey: ["payments"] });
         window.location.assign(checkoutUrl);
-        return; // browser navigates away; nothing is marked paid here
+        return;
       } catch (error: unknown) {
-        const responseError = error as {
-          response?: { data?: { message?: string } };
-          message?: string;
-        };
-        const message =
-          responseError?.response?.data?.message ??
-          responseError?.message ??
-          "Unable to start Chapa payment. Please try again.";
-        toast("error", "Chapa payment failed", String(message));
+        const e = error as { response?: { data?: { message?: string } }; message?: string };
+        toast("error", "Chapa payment failed", String(e.response?.data?.message ?? e.message ?? "Unable to start checkout."));
       } finally {
         chapaInFlight.current = false;
         setSubmitting(false);
@@ -452,48 +327,39 @@ export default function POSPage() {
       return;
     }
 
-    // ---------------- existing manual payment methods ----------------
-    const payload = {
-      customerName: customerObj?.name ?? "Walk-in Customer",
-      customerId: customerObj ? Number(customerObj.id) : undefined,
-      discount: discountAmount,
-      tax: taxAmount,
-      paymentMethod:
-        paymentMethodMap[paymentMethod as "cash" | "bank" | "mobile"],
-      paymentStatus: "PAID",
-      idempotencyKey: idempotencyKey.current,
-      items: saleItems,
-    };
-
+    // Cash and bank: the sale is paid at the till.
     try {
       setSubmitting(true);
+      const created = await salesApi.create({
+        discount: discountAmount,
+        tax: taxAmount,
+        paymentMethod: PAYMENT_METHOD_API[paymentMethod],
+        paymentStatus: "PAID",
+        amountReceived: paymentMethod === "cash" ? tendered : total,
+        idempotencyKey: idempotencyKey.current,
+        items: saleItems,
+      });
 
-      const created = await salesApi.create(payload);
+      const reference = created?.orderNumber ?? created?.reference ?? "Sale recorded";
+      const receiptItems: ReceiptItem[] = (created?.items ?? []).map((item, idx) => ({
+        id: item.productId ?? item.id ?? idx,
+        name: item.productName ?? "Product",
+        sku: item.productSku ?? undefined,
+        quantity: item.quantity ?? 1,
+        unitPrice: Number(item.unitPrice ?? 0),
+        discount: Number(item.discount ?? 0),
+        total: Number(item.total ?? Number(item.unitPrice ?? 0) * (item.quantity ?? 1)),
+      }));
 
-      const reference =
-        created?.orderNumber ?? created?.reference ?? "Sale recorded";
-
-      const receiptItems: ReceiptItem[] = (created?.items ?? []).map(
-        (item, idx) => ({
-          id: item.productId ?? item.id ?? idx,
-          name: item.productName ?? "Product",
-          sku: item.productSku ?? undefined,
-          quantity: item.quantity ?? 1,
-          unitPrice: Number(item.unitPrice ?? 0),
-          discount: Number(item.discount ?? 0),
-          total: Number(
-            item.total ?? Number(item.unitPrice ?? 0) * (item.quantity ?? 1),
-          ),
-        }),
-      );
-
-      const orderData: ReceiptOrder = {
+      // Everything on this receipt comes from the persisted server response,
+      // including the branch and warehouse the backend resolved at creation.
+      setReceiptOrder({
         reference,
-        customerName: created?.customerName ?? customerObj?.name ?? "Walk-in Customer",
-        cashierName:
-          created?.cashier?.name ??
-          (user ? user.fullName || user.username : undefined),
+        organizationName: created?.organizationName ?? undefined,
+        branchName: created?.branchName ?? created?.branch?.name ?? undefined,
         warehouseName: created?.warehouseName ?? undefined,
+        cashierName: created?.cashier?.name ?? (user ? user.fullName || user.username : undefined),
+        customerName: created?.customerName ?? context?.walkInCustomerName ?? "Walk-in Customer",
         date: created?.createdAt
           ? new Date(created.createdAt).toISOString()
           : new Date().toISOString(),
@@ -503,40 +369,32 @@ export default function POSPage() {
         taxAmount: Number(created?.tax ?? taxAmount),
         total: Number(created?.finalAmount ?? created?.total ?? total),
         paymentMethod,
-        tendered:
-          paymentMethod === "cash"
-            ? tendered
-            : Number(created?.finalAmount ?? total),
+        paymentStatus: created?.paymentStatus ?? "PAID",
+        tendered: paymentMethod === "cash" ? tendered : Number(created?.finalAmount ?? total),
         change: paymentMethod === "cash" ? change : 0,
-      };
-
-      setReceiptOrder(orderData);
+      });
 
       toast("success", "Sale completed", `Transaction ${reference} saved.`);
-
       clearCart();
-
-      await queryClient.invalidateQueries({ queryKey: ["sales"] });
-      await queryClient.invalidateQueries({ queryKey: ["products"] });
-      await queryClient.invalidateQueries({ queryKey: ["inventory"] });
-      await queryClient.invalidateQueries({ queryKey: ["stock-movements"] });
-      await queryClient.invalidateQueries({ queryKey: ["payments"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      await queryClient.invalidateQueries({ queryKey: ["reports"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["sales"] }),
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["inventory"] }),
+        queryClient.invalidateQueries({ queryKey: ["stock-movements"] }),
+        queryClient.invalidateQueries({ queryKey: ["payments"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["reports"] }),
+      ]);
     } catch (error: unknown) {
-      const responseError = (
-        error as {
-          response?: { data?: { message?: string; error?: string } };
-          message?: string;
-        }
-      )?.response?.data;
-
+      const e = error as {
+        response?: { data?: { message?: string; error?: string; code?: string } };
+        message?: string;
+      };
       const message =
-        responseError?.message ??
-        responseError?.error ??
-        (error as { message?: string })?.message ??
+        e.response?.data?.message ??
+        e.response?.data?.error ??
+        e.message ??
         "Unable to complete sale. Please try again.";
-
       toast("error", "Sale failed", String(message));
     } finally {
       setSubmitting(false);
@@ -547,36 +405,87 @@ export default function POSPage() {
     <div className="space-y-4">
       <PageHeader
         title="POS"
-        subtitle="Rapid barcode checkout and instant transaction recording"
+        subtitle="Rapid barcode checkout with server-resolved branch and warehouse"
         actions={
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadContext()}
+              disabled={contextLoading}
+            >
+              <RefreshCw size={14} className={contextLoading ? "animate-spin" : ""} />
+              Refresh context
+            </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={clearCart}
               disabled={cart.length === 0}
             >
-              <RefreshCw size={14} />
               Clear Cart
             </Button>
           </div>
         }
       />
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* =========================================================
-            LEFT SIDE - PRODUCT CATALOG
-        ========================================================== */}
+      {/* Backend-resolved selling context. No customer or warehouse selector lives here. */}
+      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        {contextLoading ? (
+          <div className="flex items-center gap-2 text-sm text-gray-500">
+            <Loader2 size={16} className="animate-spin" />
+            Resolving your selling branch and warehouse...
+          </div>
+        ) : contextError || !context ? (
+          <div className="flex items-start gap-2 text-sm text-red-600 dark:text-red-400">
+            <AlertCircle size={16} className="mt-0.5 shrink-0" />
+            <div>
+              <span className="font-semibold">POS context unavailable.</span>{" "}
+              {contextError ?? "No selling context was returned."} An authorized
+              administrator must assign your branch and configure its default
+              selling warehouse before sales can be recorded.
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+            <div className="flex items-center gap-2">
+              <Building2 size={16} className="text-blue-500" />
+              <span className="text-gray-500">Selling Branch:</span>
+              <span className="font-semibold text-gray-900 dark:text-gray-100">
+                {context.branch?.name ?? "—"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Building2 size={16} className="text-emerald-500" />
+              <span className="text-gray-500">Selling Warehouse:</span>
+              <span className="font-semibold text-gray-900 dark:text-gray-100">
+                {context.warehouse?.name ?? "—"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <User size={16} className="text-purple-500" />
+              <span className="text-gray-500">Cashier:</span>
+              <span className="font-semibold text-gray-900 dark:text-gray-100">
+                {context.cashier?.name ?? context.cashier?.username ?? "—"}
+              </span>
+            </div>
+            <div className="col-span-full flex items-center gap-2 text-xs text-gray-400">
+              Organization: {context.organization?.name ?? "—"} · Currency: {context.currency ?? "ETB"}
+              · Customer: {context.walkInCustomerName ?? "Walk-in Customer"} (assigned by server)
+            </div>
+          </div>
+        )}
+      </div>
 
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        {/* Product catalog */}
         <div className="space-y-4 lg:col-span-7 xl:col-span-8">
-          {/* Search and categories */}
           <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:flex-row">
             <div className="relative flex-1">
               <Search
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                 size={18}
               />
-
               <input
                 type="text"
                 value={search}
@@ -585,7 +494,6 @@ export default function POSPage() {
                 className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-10 pr-4 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
               />
             </div>
-
             <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
               {categories.map((category) => (
                 <button
@@ -604,14 +512,10 @@ export default function POSPage() {
             </div>
           </div>
 
-          {/* Product grid */}
           <div className="grid max-h-[620px] grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-4">
             {loadingProducts ? (
               Array.from({ length: 8 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="h-36 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800"
-                />
+                <div key={index} className="h-36 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />
               ))
             ) : filteredProducts.length === 0 ? (
               <div className="col-span-full py-16 text-center text-gray-400">
@@ -619,21 +523,12 @@ export default function POSPage() {
               </div>
             ) : (
               filteredProducts.map((product) => {
-                const inCart = cart.find(
-                  (item) => item.product.id === product.id,
-                );
-
+                const inCart = cart.find((i) => i.product.id === product.id);
                 const isOutOfStock = product.quantity <= 0;
-
                 return (
                   <div
                     key={product.id}
                     onClick={() => !isOutOfStock && addToCart(product)}
-                    // The whole till grid is this one handler on a <div>, which
-                    // made the primary point-of-sale interaction unreachable by
-                    // keyboard and invisible to assistive technology. As a button
-                    // it is focusable, activatable with Enter/Space, and
-                    // announced with its name and whether it is sellable.
                     role="button"
                     tabIndex={isOutOfStock ? -1 : 0}
                     aria-disabled={isOutOfStock}
@@ -656,7 +551,6 @@ export default function POSPage() {
                         <span className="font-mono text-[10px] uppercase tracking-wider text-gray-400">
                           {product.sku}
                         </span>
-
                         <Badge
                           variant={
                             isOutOfStock
@@ -669,21 +563,17 @@ export default function POSPage() {
                           {product.quantity} {product.unit}
                         </Badge>
                       </div>
-
                       <h4 className="line-clamp-2 text-sm font-semibold leading-tight text-gray-900 dark:text-gray-100">
                         {product.name}
                       </h4>
-
                       <p className="mt-0.5 text-xs text-gray-400">
                         {product.categoryName || "Uncategorized"}
                       </p>
                     </div>
-
                     <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-2 dark:border-gray-700/50">
                       <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
                         {formatCurrency(product.sellingPrice || 0)}
                       </span>
-
                       {inCart && (
                         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
                           {inCart.quantity}
@@ -697,67 +587,35 @@ export default function POSPage() {
           </div>
         </div>
 
-        {/* =========================================================
-            RIGHT SIDE - CART
-        ========================================================== */}
-
+        {/* Cart */}
         <div className="flex h-[700px] flex-col rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800 lg:col-span-5 xl:col-span-4">
-          {/* Cart header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 p-4 dark:border-gray-700">
+          <div className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-gray-700">
             <div className="flex items-center gap-1.5">
               <User size={14} className="text-gray-400" />
-              <select
-                aria-label="Select Customer"
-                value={selectedCustomerId}
-                onChange={(event) => setSelectedCustomerId(event.target.value)}
-                disabled={loadingCustomers}
-                className="max-w-[160px] rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-800 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
-              >
-                <option value="walk-in">Walk-in Customer</option>
-                {customers.map((customer) => (
-                  <option key={customer.id} value={String(customer.id)}>{customer.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-center gap-1.5 text-xs text-gray-500">
-              <Building2 size={14} className="text-gray-400" />
-              <span>Branch warehouse is selected automatically</span>
+              <span className="text-xs text-gray-500">
+                Walk-in sale — customer assigned by server
+              </span>
             </div>
           </div>
 
-          {/* Cart items */}
           <div className="flex-1 space-y-2.5 divide-y divide-gray-100 overflow-y-auto p-4 dark:divide-gray-700/50">
             {cart.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center py-16 text-center text-gray-400">
-                <ShoppingCart
-                  size={40}
-                  className="mb-2 stroke-1 text-gray-300"
-                />
-
+                <ShoppingCart size={40} className="mb-2 stroke-1 text-gray-300" />
                 <p className="text-sm font-medium">Cart is empty</p>
-
-                <p className="text-xs text-gray-500">
-                  Select items from the catalog
-                </p>
+                <p className="text-xs text-gray-500">Select items from the catalog</p>
               </div>
             ) : (
               cart.map((item) => (
-                <div
-                  key={item.product.id}
-                  className="flex items-center justify-between gap-2 pt-2.5 first:pt-0"
-                >
+                <div key={item.product.id} className="flex items-center justify-between gap-2 pt-2.5 first:pt-0">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-semibold text-gray-900 dark:text-gray-100">
                       {item.product.name}
                     </p>
-
                     <p className="text-[11px] text-gray-500">
-                      {formatCurrency(item.product.sellingPrice)} ×{" "}
-                      {item.quantity}
+                      {formatCurrency(item.product.sellingPrice)} — {item.quantity}
                     </p>
                   </div>
-
-                  {/* Quantity controls */}
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -766,11 +624,9 @@ export default function POSPage() {
                     >
                       <Minus size={12} />
                     </button>
-
                     <span className="w-7 text-center font-mono text-xs font-bold text-gray-800 dark:text-gray-200">
                       {item.quantity}
                     </span>
-
                     <button
                       type="button"
                       onClick={() => updateQuantity(item.product.id, 1)}
@@ -779,11 +635,9 @@ export default function POSPage() {
                       <Plus size={12} />
                     </button>
                   </div>
-
                   <span className="w-16 text-right text-xs font-semibold text-gray-900 dark:text-gray-100">
                     {formatCurrency(item.product.sellingPrice * item.quantity)}
                   </span>
-
                   <button
                     type="button"
                     onClick={() => removeFromCart(item.product.id)}
@@ -797,22 +651,14 @@ export default function POSPage() {
             )}
           </div>
 
-          {/* Bill details */}
           <div className="space-y-2.5 border-t border-gray-200 bg-gray-50/50 p-4 dark:border-gray-700 dark:bg-gray-800/50">
             <div className="flex justify-between text-xs text-gray-600 dark:text-gray-400">
               <span>Subtotal</span>
-
-              <span className="font-medium text-gray-900 dark:text-gray-100">
-                {formatCurrency(subtotal)}
-              </span>
+              <span className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(subtotal)}</span>
             </div>
 
-            {/* Discount */}
             <div className="flex items-center justify-between text-xs">
-              <span className="text-gray-600 dark:text-gray-400">
-                Discount (%)
-              </span>
-
+              <span className="text-gray-600 dark:text-gray-400">Discount (%)</span>
               <div className="flex items-center gap-1">
                 {[0, 5, 10, 15].map((discount) => (
                   <button
@@ -831,58 +677,29 @@ export default function POSPage() {
               </div>
             </div>
 
-            {/* VAT */}
             <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-400">
               <label className="flex cursor-pointer items-center gap-1.5">
                 <input
                   type="checkbox"
-                  checked={taxEnabled}
+                  checked={taxEnabled && context?.taxEnabled !== false}
                   onChange={(event) => setTaxEnabled(event.target.checked)}
                   className="h-3.5 w-3.5 rounded text-blue-600 focus:ring-blue-500"
                 />
-
-                <span>Include VAT (15%)</span>
+                <span>Include VAT ({Math.round(Number(taxRate) * 100)}%)</span>
               </label>
-
               <span className="font-medium">{formatCurrency(taxAmount)}</span>
             </div>
 
-            {/* Total */}
             <div className="flex items-baseline justify-between border-t border-gray-200 pt-2 dark:border-gray-700">
-              <span className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                Payable Total
-              </span>
-
+              <span className="text-sm font-bold text-gray-900 dark:text-gray-100">Payable Total</span>
               <span className="text-xl font-extrabold text-blue-600 dark:text-blue-400">
                 {formatCurrency(total)}
               </span>
             </div>
 
-            {/* Payment methods */}
-            <div className="grid grid-cols-2 gap-1.5 pt-1 sm:grid-cols-4">
-              {[
-                {
-                  id: "cash" as const,
-                  label: "Cash",
-                  icon: Banknote,
-                },
-                {
-                  id: "bank" as const,
-                  label: "Bank",
-                  icon: CreditCard,
-                },
-                {
-                  id: "mobile" as const,
-                  label: "Mobile",
-                  icon: Smartphone,
-                },
-                // Chapa sandbox: shown only when enabled + PAYMENT_CREATE.
-                ...(chapaEnabled && canCreatePayment
-                  ? [{ id: "chapa" as const, label: "Chapa", icon: CreditCard }]
-                  : []),
-              ].map((method) => {
+            <div className="grid grid-cols-3 gap-1.5 pt-1">
+              {([{ id: "cash", label: "Cash", icon: Banknote }, { id: "bank", label: "Bank", icon: CreditCard }, ...(chapaEnabled && canCreatePayment ? [{ id: "chapa", label: "Chapa", icon: CreditCard }] : [])] as Array<{ id: PaymentMethod; label: string; icon: typeof Banknote }>).map((method) => {
                 const Icon = method.icon;
-
                 return (
                   <button
                     key={method.id}
@@ -895,14 +712,12 @@ export default function POSPage() {
                     }`}
                   >
                     <Icon size={14} />
-
                     {method.label}
                   </button>
                 );
               })}
             </div>
 
-            {/* Cash */}
             {paymentMethod === "cash" && (
               <div className="flex items-center gap-2 pt-1">
                 <Input
@@ -914,26 +729,29 @@ export default function POSPage() {
                   onChange={(event) => setTenderedAmount(event.target.value)}
                   className="h-8 text-xs"
                 />
-
                 {tendered >= total && total > 0 && (
                   <div className="whitespace-nowrap text-right">
-                    <span className="block text-[10px] text-gray-400">
-                      Change:
-                    </span>
-
-                    <span className="text-xs font-bold text-emerald-600">
-                      {formatCurrency(change)}
-                    </span>
+                    <span className="block text-[10px] text-gray-400">Change:</span>
+                    <span className="text-xs font-bold text-emerald-600">{formatCurrency(change)}</span>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Checkout */}
+            {paymentMethod === "chapa" && (
+              <Input
+                type="email"
+                placeholder="Customer email for Chapa"
+                value={chapaEmail}
+                onChange={(event) => setChapaEmail(event.target.value)}
+                className="h-8 text-xs"
+              />
+            )}
+
             <Button
               onClick={handleCheckout}
               disabled={
-                cart.length === 0 || submitting || !canCreateSale
+                cart.length === 0 || submitting || !canCreateSale || !context || Boolean(contextError)
               }
               className="w-full gap-2 py-2.5 text-sm font-bold shadow-md"
             >
@@ -942,145 +760,92 @@ export default function POSPage() {
                 ? "Completing Sale..."
                 : !canCreateSale
                   ? "Permission Required (SALE_CREATE)"
-                  : `Complete Sale (${formatCurrency(total)})`}
+                  : contextError
+                    ? "POS Context Unavailable"
+                    : `Complete Sale (${formatCurrency(total)})`}
             </Button>
           </div>
         </div>
       </div>
 
-      {/* =========================================================
-          RECEIPT MODAL
-      ========================================================== */}
-
       <Modal
         open={Boolean(receiptOrder)}
         onClose={() => setReceiptOrder(null)}
-        title="Transaction Receipt"
+        title="Saved Sales Order"
         size="md"
       >
         {receiptOrder && (
           <div className="space-y-4 font-mono text-xs">
-            {/* Receipt header */}
             <div className="space-y-1 border-b pb-3 text-center">
-              <h2 className="font-sans text-base font-bold">
-                StockFlow Trading PLC
-              </h2>
-
-              <p className="text-gray-500">
-                TIN: 0012345678 | Addis Ababa, Ethiopia
-              </p>
-
+              <h2 className="font-sans text-base font-bold">StockFlow Trading PLC</h2>
+              <p className="text-gray-500">{receiptOrder.organizationName ?? "Organization"}</p>
               <p className="text-gray-500">Ref: {receiptOrder.reference}</p>
-
-              <p className="text-gray-400">
-                {new Date(receiptOrder.date).toLocaleString()}
-              </p>
+              <p className="text-gray-400">{new Date(receiptOrder.date).toLocaleString()}</p>
             </div>
-
-            {/* Customer, Cashier, Warehouse, Payment */}
             <div className="space-y-1">
               <div className="flex justify-between">
-                <span className="text-gray-500">Customer:</span>
-
-                <span className="font-sans font-bold">
-                  {receiptOrder.customerName}
-                </span>
+                <span className="text-gray-500">Selling Branch:</span>
+                <span className="font-sans font-bold">{receiptOrder.branchName ?? "—"}</span>
               </div>
-
-              {receiptOrder.cashierName && (
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Cashier:</span>
-                  <span className="font-sans font-bold">
-                    {receiptOrder.cashierName}
-                  </span>
-                </div>
-              )}
-
-              {receiptOrder.warehouseName && (
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Warehouse:</span>
-                  <span className="font-sans font-bold">
-                    {receiptOrder.warehouseName}
-                  </span>
-                </div>
-              )}
-
+              <div className="flex justify-between">
+                <span className="text-gray-500">Selling Warehouse:</span>
+                <span className="font-sans font-bold">{receiptOrder.warehouseName ?? "—"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Cashier:</span>
+                <span className="font-sans font-bold">{receiptOrder.cashierName ?? "—"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Customer:</span>
+                <span className="font-sans font-bold">{receiptOrder.customerName}</span>
+              </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Payment:</span>
-
                 <span className="font-bold uppercase">
-                  {receiptOrder.paymentMethod}
+                  {receiptOrder.paymentMethod} ({receiptOrder.paymentStatus ?? "PAID"})
                 </span>
               </div>
             </div>
-
-            {/* Items from persisted payload */}
             <div className="space-y-1.5 border-y py-2">
               {receiptOrder.items.map((item, idx) => (
                 <div key={idx} className="flex justify-between gap-3">
                   <span className="max-w-[200px] truncate">
-                    {item.name} × {item.quantity}
+                    {item.name} — {item.quantity}
                   </span>
-
                   <span>{formatCurrency(item.total)}</span>
                 </div>
               ))}
             </div>
-
-            {/* Totals */}
             <div className="space-y-1 pt-1">
               <div className="flex justify-between text-gray-600">
-                <span>Subtotal:</span>
-
-                <span>{formatCurrency(receiptOrder.subtotal)}</span>
+                <span>Subtotal:</span><span>{formatCurrency(receiptOrder.subtotal)}</span>
               </div>
-
               {receiptOrder.discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600">
-                  <span>Discount:</span>
-
-                  <span>-{formatCurrency(receiptOrder.discountAmount)}</span>
+                  <span>Discount:</span><span>-{formatCurrency(receiptOrder.discountAmount)}</span>
                 </div>
               )}
-
               {receiptOrder.taxAmount > 0 && (
                 <div className="flex justify-between text-gray-600">
-                  <span>VAT (15%):</span>
-
-                  <span>{formatCurrency(receiptOrder.taxAmount)}</span>
+                  <span>VAT:</span><span>{formatCurrency(receiptOrder.taxAmount)}</span>
                 </div>
               )}
-
               <div className="flex justify-between border-t pt-1 font-sans text-sm font-bold">
-                <span>TOTAL PAID:</span>
-
-                <span>{formatCurrency(receiptOrder.total)}</span>
+                <span>TOTAL:</span><span>{formatCurrency(receiptOrder.total)}</span>
               </div>
-
-              {receiptOrder.change > 0 && (
+              {paymentMethod === "cash" && receiptOrder.change > 0 && (
                 <div className="flex justify-between pt-1 text-emerald-600">
-                  <span>Change Given:</span>
-
-                  <span>{formatCurrency(receiptOrder.change)}</span>
+                  <span>Change Given:</span><span>{formatCurrency(receiptOrder.change)}</span>
                 </div>
               )}
             </div>
-
-            {/* Footer */}
             <div className="border-t pt-4 text-center font-sans text-[11px] text-gray-400">
               Thank you for your business!
             </div>
-
-            {/* Actions */}
             <div className="flex gap-2 pt-2 font-sans">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => window.print()}
-              >
+              <Button variant="outline" className="flex-1" onClick={() => window.print()}>
                 Print Receipt
               </Button>
-
               <Button className="flex-1" onClick={() => setReceiptOrder(null)}>
                 New Transaction
               </Button>
@@ -1091,6 +856,3 @@ export default function POSPage() {
     </div>
   );
 }
-
-
-

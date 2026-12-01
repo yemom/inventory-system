@@ -43,6 +43,8 @@ import { useSalesSummary, useOperationalForecast } from '@/hooks/useAiDashboard'
 import { useProducts } from '@/hooks/useProducts';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import apiClient, { fetchAllPages } from '@/lib/api/apiClient';
+import { extractErrorMessage } from '@/lib/api/response';
+import { approvalEndpoint } from '@/lib/salesApprovals';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 import { useToast } from '@/components/ui/ToastProvider';
 
@@ -113,34 +115,39 @@ export default function SupervisorDashboard() {
     return points;
   }, [summary?.hourlySales, forecast?.peakHours]);
 
-  const handleApprove = async (id: number, type: 'void' | 'refund') => {
+  const [workingKey, setWorkingKey] = useState<string | null>(null);
+
+  /**
+   * The controller paths are `/void-approve`, `/void-reject`, `/refund-approve`
+   * and `/refund-reject`. The old `/approve-void` spelling had no mapping, so
+   * every review from this dashboard returned 404 and reported "Action failed".
+   */
+  const review = async (id: number, type: 'void' | 'refund', verdict: 'approve' | 'reject') => {
+    const key = `${id}:${type}`;
+    if (workingKey === key) return;
+    setWorkingKey(key);
     try {
-      if (type === 'void') {
-        await apiClient.post(`/sales/${id}/approve-void`, { note: 'Approved via Supervisor Dashboard' });
-      } else {
-        await apiClient.post(`/sales/${id}/approve-refund`, { note: 'Approved via Supervisor Dashboard' });
-      }
-      toast('success', `${type === 'void' ? 'Void' : 'Refund'} approved`);
-      approvalsQuery.refetch();
-      salesSummaryQuery.refetch();
-    } catch {
-      toast('error', 'Action failed');
+      await apiClient.post(approvalEndpoint(id, type, verdict), {
+        note: `${verdict === 'approve' ? 'Approved' : 'Rejected'} via Supervisor Dashboard`,
+      });
+      toast(
+        verdict === 'approve' ? 'success' : 'info',
+        `${type === 'void' ? 'Void' : 'Refund'} ${verdict === 'approve' ? 'approved' : 'rejected'}`,
+        verdict === 'approve' && type === 'void'
+          ? 'Stock has been returned to inventory.'
+          : undefined,
+      );
+      void approvalsQuery.refetch();
+      void salesSummaryQuery.refetch();
+    } catch (err) {
+      toast('error', 'Review failed', extractErrorMessage(err, 'Please try again.'));
+    } finally {
+      setWorkingKey(null);
     }
   };
 
-  const handleReject = async (id: number, type: 'void' | 'refund') => {
-    try {
-      if (type === 'void') {
-        await apiClient.post(`/sales/${id}/reject-void`, { note: 'Rejected via Supervisor Dashboard' });
-      } else {
-        await apiClient.post(`/sales/${id}/reject-refund`, { note: 'Rejected via Supervisor Dashboard' });
-      }
-      toast('info', `${type === 'void' ? 'Void' : 'Refund'} rejected`);
-      approvalsQuery.refetch();
-    } catch {
-      toast('error', 'Action failed');
-    }
-  };
+  const handleApprove = (id: number, type: 'void' | 'refund') => review(id, type, 'approve');
+  const handleReject = (id: number, type: 'void' | 'refund') => review(id, type, 'reject');
 
   return (
     <div className="space-y-6">
@@ -272,6 +279,7 @@ export default function SupervisorDashboard() {
                     const isVoid = req.voidStatus === 'PENDING';
                     const reason = (isVoid ? req.voidReason : req.refundReason) || '—';
                     const amount = req.finalAmount ?? req.total ?? 0;
+                    const busy = workingKey === `${req.id}:${isVoid ? 'void' : 'refund'}`;
                     return (
                       <tr
                         key={req.id}
@@ -302,6 +310,7 @@ export default function SupervisorDashboard() {
                           <Button
                             size="sm"
                             variant="primary"
+                            disabled={busy}
                             onClick={() => handleApprove(req.id, isVoid ? 'void' : 'refund')}
                             className="bg-emerald-600 hover:bg-emerald-700 text-xs px-2.5 py-1"
                           >
@@ -310,6 +319,7 @@ export default function SupervisorDashboard() {
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={busy}
                             onClick={() => handleReject(req.id, isVoid ? 'void' : 'refund')}
                             className="text-xs text-red-600 border-red-200 hover:bg-red-50 px-2.5 py-1"
                           >

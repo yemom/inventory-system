@@ -22,6 +22,7 @@ import { formatDate } from "@/lib/utils";
 import { Plus } from "lucide-react";
 
 import { inventoryApi } from "@/lib/api/inventoryApi";
+import { extractErrorMessage } from "@/lib/api/response";
 
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -156,53 +157,50 @@ export default function TransfersPage() {
     setSubmitting(true);
 
     try {
-      /*
-       * IMPORTANT:
-       *
-       * The current backend CreateStockMovementRequest
-       * supports:
-       *
-       * productId
-       * warehouseId
-       * type
-       * quantity
-       * reference
-       * notes
-       *
-       * It does NOT support fromLocation/toLocation.
-       *
-       * Therefore this records a TRANSFER movement
-       * against the destination warehouse.
-       *
-       * A complete source -> destination stock transfer
-       * requires a backend transfer transaction endpoint.
-       */
+      const sourceWarehouse = warehouses.find(
+        (warehouse) => String(warehouse.id) === String(form.from),
+      );
 
-      await inventoryApi.recordMovement({
+      if (!sourceWarehouse) {
+        toast(
+          "error",
+          "Warehouse not found",
+          "Please select a valid source warehouse.",
+        );
+        return;
+      }
+
+      const reference = `TR-${Date.now()}`;
+
+      /*
+       * POST /movements would create a single +quantity row at the destination
+       * and never debit the source — it invents stock. The backend already
+       * exposes /movements/transfer, which writes both ledger legs (and both
+       * warehouse balances) atomically in one transaction.
+       */
+      const legs = await inventoryApi.transfer({
         productId: Number(form.productId),
-        warehouseId: Number(destinationWarehouse.id),
+        warehouseId: Number(sourceWarehouse.id),
+        destinationWarehouseId: Number(destinationWarehouse.id),
         type: "TRANSFER",
         quantity,
-        reference: `TR-${Date.now()}`,
-        notes: `Transfer from warehouse ${form.from} to ${form.to}`,
+        reference,
+        reason: `Stock transfer from ${sourceWarehouse.name} to ${destinationWarehouse.name}`,
+        notes: `Transfer requested from the transfers page.`,
       });
 
-      await queryClient.invalidateQueries({
-        queryKey: ["transfers"],
-      });
-
-      await queryClient.invalidateQueries({
-        queryKey: ["inventory"],
-      });
-
-      await queryClient.invalidateQueries({
-        queryKey: ["products"],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["transfers"] }),
+        queryClient.invalidateQueries({ queryKey: ["stock-movements"] }),
+        queryClient.invalidateQueries({ queryKey: ["inventory"] }),
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["low-stock"] }),
+      ]);
 
       toast(
         "success",
-        "Transfer recorded",
-        `${quantity} unit(s) of ${product.name} were recorded as a transfer.`,
+        "Transfer completed",
+        `${quantity} unit(s) of ${product.name} moved from ${sourceWarehouse.name} to ${destinationWarehouse.name} (${legs.length} ledger entries).`,
       );
 
       setModalOpen(false);
@@ -213,14 +211,13 @@ export default function TransfersPage() {
         productId: "",
         qty: "",
       });
-    } catch (error: any) {
+    } catch (error) {
+      // A 409 here is a real business conflict (branch/warehouse rules, or a
+      // duplicate reference) — show the backend's message, never a success.
       toast(
         "error",
         "Transfer failed",
-        error?.response?.data?.message ??
-          error?.response?.data?.error ??
-          error?.message ??
-          "Unable to record the transfer.",
+        extractErrorMessage(error, "Unable to complete the transfer."),
       );
     } finally {
       setSubmitting(false);

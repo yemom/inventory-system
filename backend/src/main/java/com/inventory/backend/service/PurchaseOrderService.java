@@ -3,6 +3,7 @@ package com.inventory.backend.service;
 import com.inventory.backend.dto.*;
 import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
+import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -27,7 +28,6 @@ public class PurchaseOrderService {
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
     private final SupplierRepository supplierRepository;
-    private final WarehouseRepository warehouseRepository;
     private final AuditLogService auditLogService;
     private final StockMovementRepository stockMovementRepository;
     private final StockLedgerService ledger;
@@ -41,9 +41,10 @@ public class PurchaseOrderService {
 
     @Transactional(readOnly = true)
     public Page<PurchaseOrderDTO> listPurchases(Pageable pageable) {
-        List<PurchaseOrder> orders = purchaseOrderRepository.findAllWithDetails(pageable);
+        String branchId = BranchContext.getCurrentBranchId();
+        List<PurchaseOrder> orders = purchaseOrderRepository.findAllWithDetailsInBranch(branchId, pageable);
         List<PurchaseOrderDTO> dtos = orders.stream().map(this::toDTO).collect(Collectors.toList());
-        long total = purchaseOrderRepository.count();
+        long total = purchaseOrderRepository.countInBranch(branchId);
         return new PageImpl<>(dtos, pageable, total);
     }
 
@@ -82,13 +83,11 @@ public class PurchaseOrderService {
         order.setCreatedBy(actor);
         order.setTransactionDate(LocalDateTime.now());
 
-        Warehouse warehouse = null;
-        if (req.getWarehouseId() != null) {
-            warehouse = warehouseRepository.findById(req.getWarehouseId())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Warehouse not found: id=" + req.getWarehouseId()));
-            order.setWarehouse(warehouse);
-        }
+        // Resolve from the authenticated branch. An explicit warehouse is only
+        // accepted when it belongs to that branch; omitted values use its
+        // configured default warehouse.
+        Warehouse warehouse = warehouseStockService.resolveDefaultWarehouse(req.getWarehouseId());
+        order.setWarehouse(warehouse);
 
         order.setStatus(hasAuthority("PURCHASE_APPROVE")
                 ? PurchaseOrder.STATUS_ORDERED : PurchaseOrder.STATUS_DRAFT);
@@ -174,7 +173,7 @@ public class PurchaseOrderService {
      */
     @Transactional
     public PurchaseOrderDTO receivePurchase(Long id) {
-        PurchaseOrder order = purchaseOrderRepository.findById(id)
+        PurchaseOrder order = findPurchaseInSelectedBranch(id)
                 .orElseThrow(() -> new IllegalArgumentException("Purchase not found: id=" + id));
 
         if (PurchaseOrder.STATUS_CANCELLED.equals(order.getStatus())) {
@@ -251,7 +250,7 @@ public class PurchaseOrderService {
      */
     @Transactional
     public PurchaseOrderDTO receivePartial(Long id, Map<Long, Integer> quantitiesByLineId) {
-        PurchaseOrder order = purchaseOrderRepository.findById(id)
+        PurchaseOrder order = findPurchaseInSelectedBranch(id)
                 .orElseThrow(() -> new IllegalArgumentException("Purchase not found: id=" + id));
         if (PurchaseOrder.STATUS_RECEIVED.equals(order.getStatus())) {
             throw new IllegalArgumentException("This purchase has already been received in full.");
@@ -303,7 +302,7 @@ public class PurchaseOrderService {
      */
     @Transactional
     public PurchaseOrderDTO cancel(Long id, String reason) {
-        PurchaseOrder order = purchaseOrderRepository.findById(id)
+        PurchaseOrder order = findPurchaseInSelectedBranch(id)
                 .orElseThrow(() -> new IllegalArgumentException("Purchase not found: id=" + id));
         if (PurchaseOrder.STATUS_RECEIVED.equals(order.getStatus())
                 || PurchaseOrder.STATUS_PARTIALLY_RECEIVED.equals(order.getStatus())) {
@@ -322,7 +321,14 @@ public class PurchaseOrderService {
     /** Orders with goods still outstanding, oldest first. */
     @Transactional(readOnly = true)
     public Page<PurchaseOrderDTO> listOutstanding(Pageable pageable) {
-        return purchaseOrderRepository.findNotFullyReceived(pageable).map(this::toDTO);
+        return purchaseOrderRepository.findNotFullyReceivedInBranch(
+                BranchContext.getCurrentBranchId(), pageable).map(this::toDTO);
+    }
+
+    private java.util.Optional<PurchaseOrder> findPurchaseInSelectedBranch(Long id) {
+        String branchId = BranchContext.getCurrentBranchId();
+        return branchId == null ? purchaseOrderRepository.findById(id)
+                : purchaseOrderRepository.findByIdAndWarehouse_Branch_Id(id, branchId);
     }
 
     /**

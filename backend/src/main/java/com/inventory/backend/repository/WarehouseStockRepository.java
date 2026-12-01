@@ -51,6 +51,8 @@ public interface WarehouseStockRepository extends JpaRepository<WarehouseStock, 
 
     List<WarehouseStock> findByProductId(Long productId);
 
+    List<WarehouseStock> findByProductIdAndWarehouse_Branch_Id(Long productId, String branchId);
+
     List<WarehouseStock> findByWarehouseId(Long warehouseId);
 
     /**
@@ -61,6 +63,10 @@ public interface WarehouseStockRepository extends JpaRepository<WarehouseStock, 
      */
     @Query("SELECT ws FROM WarehouseStock ws WHERE ws.quantity > 0")
     List<WarehouseStock> findAllWithStock();
+
+    @Query("SELECT ws FROM WarehouseStock ws WHERE ws.quantity > 0 "
+            + "AND (:branchId IS NULL OR ws.warehouse.branch.id = :branchId)")
+    List<WarehouseStock> findAllWithStockInBranch(@Param("branchId") String branchId);
 
     @Query("SELECT COALESCE(SUM(ws.quantity), 0) FROM WarehouseStock ws WHERE ws.product.id = :productId")
     int totalQuantityForProduct(@Param("productId") Long productId);

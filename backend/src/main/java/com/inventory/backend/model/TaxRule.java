@@ -8,9 +8,9 @@ import java.time.LocalDate;
 
 /** Effective-dated, reviewed tax configuration. Never infer a statutory rule in UI code. */
 @Entity
-@Table(name = "tax_rules", uniqueConstraints = @UniqueConstraint(name = "uk_tax_rule_version", columnNames = {"code", "effective_from"}))
+@Table(name = "tax_rules", uniqueConstraints = @UniqueConstraint(name = "uk_tax_rule_version", columnNames = {"tenant_id", "code", "effective_from"}))
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class TaxRule {
+public class TaxRule extends TenantScopedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @Column(nullable = false) private String code;

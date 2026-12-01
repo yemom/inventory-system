@@ -4,8 +4,8 @@ import com.inventory.backend.dto.PayrollDTO;
 import com.inventory.backend.exception.BusinessRuleViolationException;
 import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
+import com.inventory.backend.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -57,26 +57,30 @@ public class PayrollService {
     @Transactional
     public PayrollDTO.Period createPeriod(int year, int month) {
         if (month < 1 || month > 12) throw new IllegalArgumentException("month must be between 1 and 12.");
-        if (periodRepository.existsByYearAndMonth(year, month)) {
-            throw new BusinessRuleViolationException("PAYROLL_PERIOD_EXISTS",
-                    "A payroll period already exists for " + year + "-" + String.format("%02d", month)
-                            + ". Open the existing period to review it.");
-        }
+        // A repeated request returns an open draft. A closed period is not
+        // silently treated as a successful create operation.
+        var existingPeriod = periodRepository.findByYearAndMonth(year, month);
+        if (existingPeriod.isPresent()) return returnExistingDraft(existingPeriod.get());
         YearMonth targetMonth = YearMonth.of(year, month);
         List<PayrollProfile> activeProfiles = profileRepository.findByActiveTrue().stream()
                 .filter(p -> !p.getEffectiveFrom().isAfter(targetMonth.atEndOfMonth())).toList();
         boolean rulesReady = payrollRulesReady(targetMonth, activeProfiles);
-        PayrollPeriod period;
-        try {
-            period = periodRepository.saveAndFlush(PayrollPeriod.builder()
-                    .year(year).month(month).status("DRAFT")
-                    .ruleVersion(ruleVersion(targetMonth) + (rulesReady ? "" : "; awaiting-accountant-verification"))
-                    .build());
-        } catch (DataIntegrityViolationException duplicate) {
-            throw new BusinessRuleViolationException("PAYROLL_PERIOD_EXISTS",
-                    "A payroll period already exists for " + year + "-" + String.format("%02d", month)
-                            + ". Open the existing period to review it.");
+        String version = ruleVersion(targetMonth)
+                + (rulesReady ? "" : "; awaiting-accountant-verification");
+        int inserted = periodRepository.insertDraftIfAbsent(
+                TenantContext.getCurrentTenantId(), year, month, version);
+        if (inserted == 0) {
+            // Another request may have won after the initial lookup. The
+            // database statement returns normally (rather than throwing a
+            // uniqueness exception), so this transaction remains usable.
+            PayrollPeriod concurrentPeriod = periodRepository.findByYearAndMonth(year, month)
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Payroll period creation conflicted but the existing period could not be loaded."));
+            return returnExistingDraft(concurrentPeriod);
         }
+        PayrollPeriod period = periodRepository.findByYearAndMonth(year, month)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Payroll period was reserved but could not be loaded."));
 
         if (rulesReady) {
             for (PayrollProfile profile : activeProfiles) {
@@ -86,6 +90,15 @@ public class PayrollService {
         refreshTotals(period);
         audit("PAYROLL_PERIOD_CREATED", "PAYROLL_PERIOD", period.getId(), year + "-" + month);
         return period(period, true);
+    }
+
+    private PayrollDTO.Period returnExistingDraft(PayrollPeriod existing) {
+        if (!"DRAFT".equalsIgnoreCase(existing.getStatus())) {
+            throw new BusinessRuleViolationException("PAYROLL_PERIOD_CLOSED",
+                    "The payroll period is already " + existing.getStatus().toLowerCase(Locale.ROOT)
+                            + ". Open it to review the existing run.");
+        }
+        return period(existing, true);
     }
 
     @Transactional(readOnly = true)

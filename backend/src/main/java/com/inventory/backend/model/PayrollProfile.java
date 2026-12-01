@@ -10,7 +10,7 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "payroll_profiles")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class PayrollProfile {
+public class PayrollProfile extends TenantScopedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @OneToOne(fetch = FetchType.LAZY) @JoinColumn(name = "user_id", nullable = false, unique = true)

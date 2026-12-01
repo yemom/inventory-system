@@ -12,6 +12,19 @@ public class CreateSaleOrderRequest {
     private String customerName;
     private Long customerId;
 
+    /** Selling branch. Optional compatibility field; if present must match the authenticated, backend-resolved branch. Never trusted as authority. */
+    private String branchId;
+
+    /** Organization/tenant. Optional compatibility field; if present must match the authenticated organization. Never trusted. */
+    private String organizationId;
+
+    /** Cashier. Optional compatibility field; if present must match the authenticated user. Never trusted. */
+    private Long cashierId;
+
+    /** Cash actually received from the customer for cash sales; backend validates against payable total and computes change. */
+    @DecimalMin(value = "0.00", message = "amountReceived cannot be negative")
+    private BigDecimal amountReceived;
+
     /**
      * Which warehouse the goods come from.
      *

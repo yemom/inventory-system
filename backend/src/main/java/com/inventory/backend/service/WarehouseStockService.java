@@ -8,6 +8,7 @@ import com.inventory.backend.model.WarehouseStock;
 import com.inventory.backend.repository.ProductRepository;
 import com.inventory.backend.repository.WarehouseRepository;
 import com.inventory.backend.repository.WarehouseStockRepository;
+import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,6 +71,7 @@ public class WarehouseStockService {
      */
     @Transactional
     public WarehouseStock lockStock(Long productId, Long warehouseId) {
+        requireWarehouseInCurrentBranch(warehouseId);
         Optional<WarehouseStock> existing = warehouseStockRepository.findForUpdate(productId, warehouseId);
         if (existing.isPresent()) {
             return existing.get();
@@ -242,6 +244,7 @@ public class WarehouseStockService {
 
     @Transactional(readOnly = true)
     public int quantityIn(Long productId, Long warehouseId) {
+        requireWarehouseInCurrentBranch(warehouseId);
         return warehouseStockRepository.findByProductIdAndWarehouseId(productId, warehouseId)
                 .map(WarehouseStock::getQuantity)
                 .orElse(0);
@@ -249,17 +252,20 @@ public class WarehouseStockService {
 
     @Transactional(readOnly = true)
     public List<WarehouseStock> stockOfProduct(Long productId) {
-        return warehouseStockRepository.findByProductId(productId);
+        String branchId = BranchContext.getCurrentBranchId();
+        return branchId == null ? warehouseStockRepository.findByProductId(productId)
+                : warehouseStockRepository.findByProductIdAndWarehouse_Branch_Id(productId, branchId);
     }
 
     @Transactional(readOnly = true)
     public List<WarehouseStock> stockInWarehouse(Long warehouseId) {
+        requireWarehouseInCurrentBranch(warehouseId);
         return warehouseStockRepository.findByWarehouseId(warehouseId);
     }
 
     @Transactional(readOnly = true)
     public List<WarehouseStock> allStock() {
-        return warehouseStockRepository.findAllWithStock();
+        return warehouseStockRepository.findAllWithStockInBranch(BranchContext.getCurrentBranchId());
     }
 
     /**
@@ -274,17 +280,24 @@ public class WarehouseStockService {
     @Transactional(readOnly = true)
     public Warehouse findActiveWarehouseByName(String name) {
         if (name == null || name.isBlank()) return null;
-        return warehouseRepository.findByNameIgnoreCaseAndActiveTrue(name.trim()).orElse(null);
+        String branchId = BranchContext.getCurrentBranchId();
+        return (branchId == null
+                ? warehouseRepository.findByNameIgnoreCaseAndActiveTrue(name.trim())
+                : warehouseRepository.findByNameIgnoreCaseAndActiveTrueAndBranch_Id(name.trim(), branchId))
+                .orElse(null);
     }
 
     @Transactional(readOnly = true)
     public Warehouse resolveDefaultWarehouse(Long requestedWarehouseId) {
         if (requestedWarehouseId != null) {
+            requireWarehouseInCurrentBranch(requestedWarehouseId);
             return warehouseRepository.findById(requestedWarehouseId)
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Warehouse not found: id=" + requestedWarehouseId));
         }
-        List<Warehouse> active = warehouseRepository.findByActiveTrueOrderByIdAsc();
+        String branchId = BranchContext.getCurrentBranchId();
+        List<Warehouse> active = branchId == null ? warehouseRepository.findByActiveTrueOrderByIdAsc()
+                : warehouseRepository.findByBranch_IdAndActiveTrueOrderByIdAsc(branchId);
         if (active.isEmpty()) {
             throw new BusinessRuleViolationException("NO_ACTIVE_WAREHOUSE",
                     "No active warehouse exists. Stock cannot be attributed to a location.");
@@ -295,6 +308,13 @@ public class WarehouseStockService {
                             + "Choose the warehouse this transaction belongs to.");
         }
         return active.get(0);
+    }
+
+    private void requireWarehouseInCurrentBranch(Long warehouseId) {
+        String branchId = BranchContext.getCurrentBranchId();
+        if (branchId != null && warehouseRepository.findByIdAndBranch_Id(warehouseId, branchId).isEmpty()) {
+            throw new IllegalArgumentException("Warehouse is not available in the selected branch.");
+        }
     }
 
     /**

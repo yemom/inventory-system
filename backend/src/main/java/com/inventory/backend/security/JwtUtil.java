@@ -54,7 +54,15 @@ public class JwtUtil {
 
     public String generateToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
+        if (userDetails instanceof CustomUserDetails customUserDetails) {
+            claims.put("tenant_id", customUserDetails.getTenantId());
+        }
         return createToken(claims, userDetails.getUsername());
+    }
+
+    public String extractTenantId(String token) {
+        String tenantId = extractClaim(token, claims -> claims.get("tenant_id", String.class));
+        return tenantId == null || tenantId.isBlank() ? "default" : tenantId;
     }
 
     private String createToken(Map<String, Object> claims, String subject) {
@@ -83,7 +91,9 @@ public class JwtUtil {
     public Boolean validateToken(String token, UserDetails userDetails) {
         try {
             final String username = extractUsername(token);
-            return username.equals(userDetails.getUsername()) && !isTokenExpired(token);
+            boolean sameTenant = !(userDetails instanceof CustomUserDetails customUserDetails)
+                    || customUserDetails.getTenantId().equals(extractTenantId(token));
+            return username.equals(userDetails.getUsername()) && sameTenant && !isTokenExpired(token);
         } catch (JwtException | IllegalArgumentException ex) {
             return false;
         }

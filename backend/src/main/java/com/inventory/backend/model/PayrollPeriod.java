@@ -7,9 +7,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "payroll_periods", uniqueConstraints = @UniqueConstraint(name = "uk_payroll_period_month", columnNames = {"period_year", "period_month"}))
+@Table(name = "payroll_periods", uniqueConstraints = @UniqueConstraint(name = "uk_payroll_period_month", columnNames = {"tenant_id", "period_year", "period_month"}))
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class PayrollPeriod {
+public class PayrollPeriod extends TenantScopedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @Column(name = "period_year", nullable = false) private int year;
     @Column(name = "period_month", nullable = false) private int month;

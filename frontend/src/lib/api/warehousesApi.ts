@@ -6,6 +6,8 @@ export interface Warehouse {
   location?: string;
   managerName?: string;
   contactPhone?: string;
+  branchId?: string;
+  branchName?: string;
   active: boolean;
   createdAt?: string;
 }

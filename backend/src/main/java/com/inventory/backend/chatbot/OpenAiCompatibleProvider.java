@@ -5,6 +5,7 @@ import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 
 import jakarta.annotation.PostConstruct;
@@ -150,7 +151,7 @@ public class OpenAiCompatibleProvider implements ChatbotProvider {
             // without the endpoint). The chat call will fail the same way
             // and fall back, but say so plainly here first.
             configurationError = "The configured model could not be verified: "
-                    + redact(e.getMessage());
+                    + safeFailure(e);
             log.warn("Chatbot model check failed: {}", configurationError);
             modelAvailable = false;
         }
@@ -230,11 +231,11 @@ public class OpenAiCompatibleProvider implements ChatbotProvider {
             // so it is redacted before it reaches the log: a proxy that
             // authenticates by query parameter would otherwise put the key
             // in a file that more people can read than the secret store.
-            String reason = redact(e.getMessage());
+            String reason = safeFailure(e);
             log.warn("Chatbot provider unreachable after {}ms: {}", properties.getTimeoutMs(), reason);
             return ChatCompletionResponse.unusable("Provider unreachable: " + reason, null);
         } catch (Exception e) {
-            String reason = redact(e.getMessage());
+            String reason = safeFailure(e);
             log.warn("Chatbot provider call failed: {}", reason);
             return ChatCompletionResponse.unusable("Provider error: " + reason, null);
         }
@@ -258,6 +259,20 @@ public class OpenAiCompatibleProvider implements ChatbotProvider {
         }
         if (message.contains("Bearer ")) {
             message = message.replaceAll("(?i)Bearer\\s+\\S+", "Bearer [redacted]");
+        }
+        message = message.replaceAll("(?i)sk-[A-Za-z0-9_-]{8,}", "[redacted]");
+        return message;
+    }
+
+    /** Exception messages from HTTP clients may include the provider response body. */
+    private String safeFailure(Exception exception) {
+        if (exception instanceof RestClientResponseException response) {
+            return "Provider returned HTTP " + response.getStatusCode().value();
+        }
+        String message = redact(exception.getMessage());
+        String apiKey = properties.getApiKey();
+        if (message != null && apiKey != null && !apiKey.isBlank()) {
+            message = message.replace(apiKey, "[redacted]");
         }
         return message;
     }

@@ -8,13 +8,13 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "suppliers")
+@Table(name = "suppliers", uniqueConstraints = @UniqueConstraint(name = "uk_suppliers_tenant_number", columnNames = {"tenant_id", "supplier_number"}))
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class Supplier {
+public class Supplier extends TenantScopedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String supplierNumber;
 
     @Column(nullable = false)

@@ -29,7 +29,7 @@ import java.time.LocalDateTime;
                 @Index(name = "idx_ai_model_trained_at", columnList = "trained_at")
         })
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class AiModelVersion {
+public class AiModelVersion extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -51,6 +51,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             // Get username/email from JWT
             final String userEmail = jwtUtil.extractUsername(jwt);
+            final String tenantId = jwtUtil.extractTenantId(jwt);
+            com.inventory.backend.tenant.TenantContext.setCurrentTenantId(tenantId);
 
             // Authenticate user if not already authenticated
             if (userEmail != null &&

@@ -4,6 +4,7 @@ import com.inventory.backend.dto.*;
 import com.inventory.backend.exception.BusinessRuleViolationException;
 import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
+import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -34,6 +35,11 @@ public class SaleOrderService {
     private final AuditLogService auditLogService;
     private final StockLedgerService ledger;
     private final WarehouseStockService warehouseStockService;
+    private final POSContextService posContextService;
+    private final WalkInCustomerService walkInCustomerService;
+    private final AccountingService accountingService;
+    private final WarehouseRepository warehouseRepository;
+    private final OrganizationRepository organizationRepository;
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
@@ -71,10 +77,20 @@ public class SaleOrderService {
     public Page<SaleOrderDTO> listSales(Pageable pageable, String search,
                                         String status, String paymentStatus,
                                         LocalDate from, LocalDate to) {
+        return listSales(pageable, search, status, paymentStatus, null, null, from, to);
+    }
+
+    public Page<SaleOrderDTO> listSales(Pageable pageable, String search,
+                                        String status, String paymentStatus,
+                                        String branchId, Long warehouseId,
+                                        LocalDate from, LocalDate to) {
         User actor = currentUser();
         String term = blankToNull(search);
         String statusFilter = blankToNull(status);
         String paymentFilter = blankToNull(paymentStatus);
+        // The authenticated context is authoritative. A query parameter may
+        // never widen a view; branch selection comes from the validated header.
+        String selectedBranchId = BranchContext.getCurrentBranchId();
         LocalDateTime fromDt = from != null ? from.atStartOfDay() : null;
         LocalDateTime toDt = to != null ? to.atTime(LocalTime.MAX) : null;
 
@@ -87,7 +103,8 @@ public class SaleOrderService {
                 return new PageImpl<>(List.of(), pageable, 0);
             }
             return saleOrderRepository
-                    .searchBySellerWithDetails(actor.getId(), term, statusFilter, paymentFilter, fromDt, toDt, pageable)
+                    .searchBySellerWithDetails(actor.getId(), selectedBranchId, term, statusFilter,
+                            paymentFilter, fromDt, toDt, pageable)
                     .map(this::toDTO);
         }
 
@@ -95,7 +112,8 @@ public class SaleOrderService {
         // items. The count comes from the same query, which is what makes the
         // pagination metadata agree with the filters actually applied.
         return saleOrderRepository
-                .searchWithDetails(term, statusFilter, paymentFilter, fromDt, toDt, pageable)
+                .searchWithDetails(term, statusFilter, paymentFilter, selectedBranchId, warehouseId,
+                        fromDt, toDt, pageable)
                 .map(this::toDTO);
     }
 
@@ -134,7 +152,7 @@ public class SaleOrderService {
      */
     @Transactional(readOnly = true)
     public SaleOrderDTO getSale(Long id) {
-        SaleOrder order = saleOrderRepository.findById(id)
+        SaleOrder order = findSaleInSelectedBranch(id)
                 .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Sale not found: id=" + id));
 
         requireVisibleSale(currentUser(), order);
@@ -160,7 +178,8 @@ public class SaleOrderService {
     @Transactional(readOnly = true)
     public Page<SaleOrderDTO> listAwaitingApproval(Pageable pageable) {
         return saleOrderRepository
-                .findAwaitingApproval(StockMovement.Status.PENDING, pageable)
+                .findAwaitingApprovalInBranch(StockMovement.Status.PENDING,
+                        BranchContext.getCurrentBranchId(), pageable)
                 .map(this::toDTO);
     }
 
@@ -286,6 +305,12 @@ public class SaleOrderService {
      * {@link #listSales} withholds from them.
      */
     private void requireVisibleSale(User actor, SaleOrder order) {
+        String selectedBranchId = BranchContext.getCurrentBranchId();
+        if (selectedBranchId != null && (order.getBranch() == null
+                || !selectedBranchId.equals(order.getBranch().getId()))) {
+            throw new jakarta.persistence.EntityNotFoundException(
+                    "Sale not found: id=" + order.getId());
+        }
         if (canSeeEveryonesSales(actor)) {
             return;
         }
@@ -299,8 +324,14 @@ public class SaleOrderService {
     }
 
     private SaleOrder loadForApproval(Long id) {
-        return saleOrderRepository.findById(id)
+        return findSaleInSelectedBranch(id)
                 .orElseThrow(() -> new IllegalArgumentException("Sale not found: id=" + id));
+    }
+
+    private java.util.Optional<SaleOrder> findSaleInSelectedBranch(Long id) {
+        String branchId = BranchContext.getCurrentBranchId();
+        return branchId == null ? saleOrderRepository.findById(id)
+                : saleOrderRepository.findByIdAndBranch_Id(id, branchId);
     }
 
     private void requirePending(String currentStatus, String what) {
@@ -419,7 +450,7 @@ public class SaleOrderService {
      */
     @Transactional
     public SaleOrderDTO createSale(CreateSaleOrderRequest req) {
-        // ── 0. Idempotency: return the existing sale on duplicate submission ──
+        // 0. Idempotency: return the existing sale on duplicate submission.
         if (req.getIdempotencyKey() != null && !req.getIdempotencyKey().isBlank()) {
             var existing = saleOrderRepository.findByIdempotencyKey(req.getIdempotencyKey());
             if (existing.isPresent()) {
@@ -431,48 +462,92 @@ public class SaleOrderService {
             throw new IllegalArgumentException("A sale must contain at least one item.");
         }
 
-        User currentUserEntity = currentUser();
+        // 1. Backend-owned security context. The browser never chooses its
+        //    organization, branch, warehouse or cashier; anything it sends is
+        //    only validated against this resolution.
+        POSContextService.POSContext context = posContextService.resolve();
+        User currentUserEntity = context.user();
+        Organization organization = context.organization();
+        Branch branch = context.branch();
+        Warehouse warehouse = context.warehouse();
+        String tenantId = organization.getTenantId();
 
-        // ── 1. Build the order shell ──────────────────────────────────────────
+        // Reject caller-supplied security-sensitive fields that disagree with
+        // the authenticated, backend-resolved context (compatibility fields only).
+        if (req.getWarehouseId() != null && !req.getWarehouseId().equals(warehouse.getId())) {
+            throw new BusinessRuleViolationException("WAREHOUSE_MISMATCH",
+                    "The warehouse on this request does not match your branch's assigned selling warehouse. "
+                            + "Selling warehouse is resolved automatically; do not select one.");
+        }
+        if (req.getBranchId() != null && !req.getBranchId().equals(branch.getId())) {
+            throw new BusinessRuleViolationException("BRANCH_MISMATCH",
+                    "The branch on this request does not match your assigned branch.");
+        }
+        if (req.getOrganizationId() != null && !req.getOrganizationId().equals(tenantId)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "The organization on this request does not match your organization.");
+        }
+        if (req.getCashierId() != null && !req.getCashierId().equals(currentUserEntity.getId())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "The cashier on this request does not match the authenticated user.");
+        }
+
+        // 2. Build the order shell.
         SaleOrder order = new SaleOrder();
-        order.setOrderNumber("SO-TMP-" + java.util.UUID.randomUUID()); // placeholder; replaced with stable number below
+        order.setOrderNumber("SO-TMP-" + java.util.UUID.randomUUID());
         if (req.getIdempotencyKey() != null && !req.getIdempotencyKey().isBlank()) {
             order.setIdempotencyKey(req.getIdempotencyKey());
         }
+        order.setTenantId(tenantId);
 
-        // Customer: link the real customer record when an id is provided
+        // Customer association: explicit customer (non-POS) or the single
+        // defined walk-in customer. The backend validates and persists it.
+        boolean walkIn;
         if (req.getCustomerId() != null) {
             Customer customer = customerRepository.findById(req.getCustomerId())
                     .orElseThrow(() -> new IllegalArgumentException("Customer not found: id=" + req.getCustomerId()));
+            if (customer.getTenantId() != null && !tenantId.equals(customer.getTenantId())) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "That customer belongs to a different organization.");
+            }
             order.setCustomer(customer);
             order.setCustomerName((req.getCustomerName() != null && !req.getCustomerName().isBlank())
                     ? req.getCustomerName() : customer.getName());
+            walkIn = false;
         } else {
+            Customer walkInCustomer = walkInCustomerService.getOrCreate(tenantId);
+            order.setCustomer(walkInCustomer);
             order.setCustomerName((req.getCustomerName() != null && !req.getCustomerName().isBlank())
-                    ? req.getCustomerName() : "Walk-in Customer");
+                    ? req.getCustomerName() : POSContextService.WALK_IN_CUSTOMER_NAME);
+            walkIn = true;
         }
+        order.setWalkIn(walkIn);
 
-        // Which warehouse the goods leave is decided by the backend from the
-        // authenticated cashier's trusted branch context, never by the browser.
-        Warehouse warehouse = resolveSellingWarehouse(currentUserEntity, req.getWarehouseId());
+        // Selling warehouse + branch are the backend-resolved values, persisted
+        // verbatim so historical sales keep their original branch and warehouse.
         order.setWarehouse(warehouse);
-        order.setBranchName(resolveBranchName(currentUserEntity, warehouse));
-
+        order.setBranch(branch);
+        order.setBranchName(branch.getName());
         order.setCreatedBy(currentUserEntity);
+
         order.setDiscount(req.getDiscount() != null ? req.getDiscount() : BigDecimal.ZERO);
         order.setTax(req.getTax() != null ? req.getTax() : BigDecimal.ZERO);
-        order.setPaymentMethod(req.getPaymentMethod() != null ? req.getPaymentMethod() : "CASH");
+        String paymentMethod = normalizePaymentMethod(req.getPaymentMethod());
+        order.setPaymentMethod(paymentMethod);
+        order.setCurrency(organization.getCurrency() != null ? organization.getCurrency() : "ETB");
         order.setTransactionDate(LocalDateTime.now());
 
-        // A partial settlement needs an amount, which this request does not
-        // carry. It is recorded through the payment endpoint instead, where
-        // the actual amount can be validated against the outstanding balance.
         String paymentStatus = req.getPaymentStatus() != null
                 ? req.getPaymentStatus().trim().toUpperCase() : "PAID";
         if (!"PAID".equals(paymentStatus) && !"UNPAID".equals(paymentStatus)) {
             throw new IllegalArgumentException(
                     "paymentStatus must be PAID or UNPAID when creating a sale; "
                             + "record partial payments through the payment endpoint.");
+        }
+        // Chapa is never marked paid from the frontend; only server-side Chapa
+        // verification can settle it. A Chapa sale starts UNPAID.
+        if ("CHAPA".equals(paymentMethod)) {
+            paymentStatus = "UNPAID";
         }
         order.setPaymentStatus(paymentStatus);
         order.setStatus("UNPAID".equals(paymentStatus) ? "PENDING" : "PAID");
@@ -481,34 +556,39 @@ public class SaleOrderService {
         BigDecimal cogs = BigDecimal.ZERO;
         List<SaleOrderItem> items = new ArrayList<>();
 
-        // ── 2. Validate stock, price the line, and move the goods ────────────
-        //
-        // The cost is snapshotted per line before the goods leave, so the COGS of
-        // this sale is fixed now and is not restated when the product's purchase
-        // price changes later.
+        // 3. Validate product, org, sellability, stock; recompute money
+        //    server-side. Frontend totals are never trusted.
         for (CreateSaleOrderItem i : req.getItems()) {
+            if (i == null || i.getProductId() == null) {
+                throw new IllegalArgumentException("productId is required on every sale line.");
+            }
             Product p = productRepository.findByIdWithLock(i.getProductId())
                     .orElseThrow(() -> new IllegalArgumentException("Product not found: id=" + i.getProductId()));
 
+            if (!tenantId.equals(p.getTenantId())) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Product " + p.getName() + " belongs to a different organization.");
+            }
+            if (!p.isActive()) {
+                throw new IllegalArgumentException("Product '" + p.getName() + "' is not active and cannot be sold.");
+            }
             if (i.getQuantity() == null || i.getQuantity() <= 0) {
                 throw new IllegalArgumentException("Quantity must be at least 1 for product: " + p.getName());
             }
-            if (i.getUnitPrice() == null) {
-                throw new IllegalArgumentException("A selling price is required for product: " + p.getName());
+            if (i.getUnitPrice() == null || i.getUnitPrice().signum() <= 0) {
+                throw new IllegalArgumentException("A selling price greater than zero is required for product: " + p.getName());
+            }
+            // Authorized pricing: cannot sell below the configured floor.
+            if (p.getMinSellingPrice() != null && i.getUnitPrice().compareTo(p.getMinSellingPrice()) < 0) {
+                throw new BusinessRuleViolationException("PRICE_BELOW_MINIMUM",
+                        "Unit price for '" + p.getName() + "' is below the authorized minimum.");
             }
 
-            // The cost is snapshotted per line before the goods leave, so the COGS
-            // of this sale is fixed now and is not restated when the product's
-            // purchase price changes later.
             BigDecimal unitCost = warehouseStockService.unitCostOf(p.getId(), warehouse.getId());
             if (unitCost == null) {
                 unitCost = p.getPurchasePrice() != null ? p.getPurchasePrice() : BigDecimal.ZERO;
             }
 
-            // Up-front availability check, so the caller gets a clear message
-            // before any work is done. The authoritative check is the one inside
-            // applyMovement, which holds the row lock and is what actually
-            // prevents two concurrent sales from both succeeding.
             int available = warehouseStockService.quantityIn(p.getId(), warehouse.getId());
             if (available < i.getQuantity()) {
                 throw new IllegalArgumentException(String.format(
@@ -517,6 +597,13 @@ public class SaleOrderService {
             }
 
             BigDecimal itemDiscount = i.getDiscount() != null ? i.getDiscount() : BigDecimal.ZERO;
+            if (itemDiscount.signum() < 0) {
+                throw new IllegalArgumentException("Line discount cannot be negative for product: " + p.getName());
+            }
+            BigDecimal lineGross = i.getUnitPrice().multiply(BigDecimal.valueOf(i.getQuantity()));
+            if (itemDiscount.compareTo(lineGross) > 0) {
+                throw new IllegalArgumentException("Line discount cannot exceed the line total for product: " + p.getName());
+            }
             BigDecimal lineTotal = com.inventory.backend.finance.FinancialCalculations
                     .lineNet(i.getUnitPrice(), i.getQuantity(), itemDiscount);
 
@@ -536,26 +623,45 @@ public class SaleOrderService {
         }
 
         order.setTotalAmount(subtotal);
-        if (order.getDiscount().compareTo(subtotal) > 0) {
-            throw new IllegalArgumentException(
-                    "The order discount cannot exceed the subtotal.");
+        if (order.getDiscount().signum() < 0) {
+            throw new IllegalArgumentException("Order discount cannot be negative.");
         }
-        order.setFinalAmount(subtotal.subtract(order.getDiscount()).add(order.getTax()));
+        if (order.getDiscount().compareTo(subtotal) > 0) {
+            throw new IllegalArgumentException("The order discount cannot exceed the subtotal.");
+        }
+        if (order.getTax().signum() < 0) {
+            throw new IllegalArgumentException("Tax cannot be negative.");
+        }
+        BigDecimal payable = subtotal.subtract(order.getDiscount()).add(order.getTax());
+        order.setFinalAmount(payable);
         order.setCostOfGoodsSold(cogs);
-        order.setAmountPaid("PAID".equals(paymentStatus) ? order.getFinalAmount() : BigDecimal.ZERO);
+
+        // Cash payment handling: received amount + change. PAID cash sales
+        // require sufficient tender; the recorded payable is what is owed.
+        if ("CASH".equals(paymentMethod) && req.getAmountReceived() != null) {
+            BigDecimal received = req.getAmountReceived();
+            if (received.signum() < 0) {
+                throw new IllegalArgumentException("Amount received cannot be negative.");
+            }
+            if ("PAID".equals(paymentStatus) && received.compareTo(payable) < 0) {
+                throw new IllegalArgumentException(String.format(
+                        "Insufficient payment. Payable total %s but received %s.",
+                        payable.toPlainString(), received.toPlainString()));
+            }
+            order.setAmountReceived(received);
+            order.setChangeAmount(received.subtract(payable).max(BigDecimal.ZERO));
+        } else {
+            order.setAmountReceived("PAID".equals(paymentStatus) ? payable : BigDecimal.ZERO);
+            order.setChangeAmount(BigDecimal.ZERO);
+        }
+        order.setAmountPaid("PAID".equals(paymentStatus) ? payable : BigDecimal.ZERO);
         order.setItems(items);
 
         SaleOrder saved = saleOrderRepository.save(order);
-        // Stable, unique, human-friendly sale number derived from the DB id
         saved.setOrderNumber(String.format("SO-%06d", saved.getId()));
         saved = saleOrderRepository.save(saved);
 
-        // ── 4. Record the ledger entry per line, which is also what deducts the
-        //       stock from the warehouse ───────────────────────────────────────
-        // Deliberately not applied above as well. The ledger is the single place
-        // a movement is written and the single place stock changes; calling both
-        // would deduct the goods twice and leave the ledger disagreeing with the
-        // quantity on hand.
+        // 4. Inventory ledger per line; the ledger is the single place stock changes.
         String group = StockLedgerService.newGroup("SALE-" + saved.getId());
         for (SaleOrderItem item : saved.getItems()) {
             ledger.post(StockMovement.TYPE_SALE, item.getProduct().getId(), warehouse.getId(),
@@ -564,34 +670,29 @@ public class SaleOrderService {
                     item.getUnitCost(), group, StockMovement.Status.APPROVED, currentUserEntity);
         }
 
-        // ── 5. Record the payment that was actually taken ─────────────────────
-        //
-        // Only money that was handed over gets a COMPLETED payment. A credit sale
-        // gets a PENDING one so the amount is on record without being counted as
-        // cash, which is what distinguishes "sold" from "paid".
-        Payment payment = Payment.builder()
-                .reference("PAY-" + System.currentTimeMillis() + "-" + saved.getId())
-                .orderReference(saved.getOrderNumber())
-                .type(Payment.DIRECTION_IN)
-                .direction(Payment.DIRECTION_IN)
-                .partyType(Payment.PARTY_CUSTOMER)
-                .customer(saved.getCustomer())
-                .saleOrder(saved)
-                .amount(saved.getFinalAmount())
-                .paymentMethod(saved.getPaymentMethod())
-                .status("UNPAID".equals(paymentStatus)
-                        ? Payment.STATUS_PENDING : Payment.STATUS_COMPLETED)
-                .transactionDate(LocalDateTime.now())
-                .createdBy(currentUserEntity == null ? "system" : currentUserEntity.getUsername())
-                .createdByUser(currentUserEntity)
-                .build();
-        // Chapa hosted-checkout sales record their payment ONLY after server-side
-        // verification (ChapaPaymentService); no pending payment row is created
-        // here, so a verified Chapa payment is exactly one incoming payment.
+        // 5. Payment that was actually taken. Only money handed over is COMPLETED.
         boolean chapa = "CHAPA".equalsIgnoreCase(saved.getPaymentMethod() == null ? "" : saved.getPaymentMethod());
         if (!chapa) {
+            Payment payment = Payment.builder()
+                    .reference("PAY-" + saved.getOrderNumber() + "-" + saved.getId())
+                    .orderReference(saved.getOrderNumber())
+                    .type(Payment.DIRECTION_IN)
+                    .direction(Payment.DIRECTION_IN)
+                    .partyType(Payment.PARTY_CUSTOMER)
+                    .customer(saved.getCustomer())
+                    .saleOrder(saved)
+                    .amount(saved.getFinalAmount())
+                    .paymentMethod(saved.getPaymentMethod())
+                    .status("UNPAID".equals(paymentStatus) ? Payment.STATUS_PENDING : Payment.STATUS_COMPLETED)
+                    .transactionDate(LocalDateTime.now())
+                    .createdBy(currentUserEntity.getUsername())
+                    .createdByUser(currentUserEntity)
+                    .build();
             paymentRepository.save(payment);
         }
+
+        // 6. Accounting: balanced double-entry, idempotent; no duplicate postings.
+        accountingService.postSaleJournal(saved, currentUserEntity);
 
         if ("UNPAID".equals(paymentStatus)) {
             saved.setAmountPaid(BigDecimal.ZERO);
@@ -599,6 +700,19 @@ public class SaleOrderService {
         }
 
         return toDTO(saved);
+    }
+
+    /** Validates and normalizes payment method; POS supports CASH, BANK, CHAPA. */
+    private static String normalizePaymentMethod(String paymentMethod) {
+        String normalized = paymentMethod == null || paymentMethod.isBlank()
+                ? "CASH" : paymentMethod.trim().toUpperCase();
+        if (normalized.equals("BANK_TRANSFER")) normalized = "BANK";
+        if (!java.util.Set.of("CASH", "BANK", "CHAPA", "MOBILE_MONEY", "CREDIT").contains(normalized)) {
+            throw new IllegalArgumentException(
+                    "Unsupported payment method: " + paymentMethod
+                            + ". Supported: CASH, BANK, CHAPA.");
+        }
+        return normalized;
     }
 
     /**
@@ -610,6 +724,11 @@ public class SaleOrderService {
      * through first+last, then either one, then the username, so a row always
      * identifies a person.
      */
+    private String organizationName(String tenantId) {
+        if (tenantId == null) return null;
+        return organizationRepository.findById(tenantId).map(o -> o.getName()).orElse(null);
+    }
+
     private String displayName(User user) {
         if (user == null) {
             return null;
@@ -651,6 +770,20 @@ public class SaleOrderService {
             dto.setWarehouseName(o.getWarehouse().getName());
         }
         dto.setBranchName(o.getBranchName());
+        if (o.getBranch() != null) {
+            dto.setBranchId(o.getBranch().getId());
+            if (o.getBranchName() == null) { dto.setBranchName(o.getBranch().getName()); }
+            dto.setBranch(new RefDTO(null, o.getBranchName() != null ? o.getBranchName() : o.getBranch().getName()));
+        }
+        dto.setOrganizationId(o.getTenantId());
+        dto.setOrganizationName(organizationName(o.getTenantId()));
+        dto.setTransactionDate(o.getTransactionDate());
+        dto.setAmountReceived(o.getAmountReceived());
+        dto.setChangeAmount(o.getChangeAmount());
+        dto.setAmountPaid(o.getAmountPaid() != null ? o.getAmountPaid() : BigDecimal.ZERO);
+        dto.setSubtotal(o.getTotalAmount());
+        dto.setWalkIn(o.getWalkIn() != null && o.getWalkIn());
+        dto.setCurrency(o.getCurrency() != null ? o.getCurrency() : "ETB");
         if (o.getCreatedBy() != null) {
             dto.setCreatedBy(o.getCreatedBy().getUsername());
             // Cashier and branch travel together because branch is an attribute
@@ -659,12 +792,8 @@ public class SaleOrderService {
             // having to resolve either one per row.
             dto.setCashier(new RefDTO(o.getCreatedBy().getId(),
                     displayName(o.getCreatedBy())));
-            String branch = o.getCreatedBy().getBranch();
-            if (branch != null && !branch.isBlank()) {
-                // No id: branch is free text on the user row, so there is no
-                // surrogate key to report until it becomes an entity.
-                dto.setBranch(new RefDTO(null, branch.trim()));
-            }
+            // Branch reported is the branch PERSISTED on the sale, not the
+            // cashier's current assignment (historical accuracy).
         }
         // derive date string for frontend
         if (o.getCreatedAt() != null) {

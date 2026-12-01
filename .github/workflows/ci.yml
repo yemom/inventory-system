@@ -129,7 +129,7 @@ jobs:
         env:
           # The client reads this at build time. CI needs no real backend: the
           # build only inlines the value, it never calls it.
-          NEXT_PUBLIC_API_BASE_URL: http://localhost:8081/api/v1
+          NEXT_PUBLIC_API_BASE_URL: https://inventory-system-vxcz.onrender.com/api/v1
 
   docker:
     name: Docker - image builds

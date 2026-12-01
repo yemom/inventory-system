@@ -7,13 +7,18 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import com.inventory.backend.tenant.TenantContext;
 
 @Service
 @RequiredArgsConstructor
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
+    private final JdbcTemplate jdbcTemplate;
+    private final PlatformTransactionManager transactionManager;
 
     /**
      * Spring Security calls this with the value the user typed in the "username" field.
@@ -28,16 +33,25 @@ public class CustomUserDetailsService implements UserDetailsService {
      * the session has ended.
      */
     @Override
-    @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
-        User user = userRepository.findByEmail(identifier)
-                .or(() -> userRepository.findByUsername(identifier))
-                .orElseThrow(() -> new UsernameNotFoundException(
-                        "No user found for identifier: " + identifier));
-        // Force-initialize the LAZY permission override collections so they are
-        // accessible outside the transaction (e.g. in the security filter chain).
-        user.getGrantedPermissions().size();
-        user.getRevokedPermissions().size();
-        return new CustomUserDetails(user);
+        String tenantId = jdbcTemplate.query(
+                "select tenant_id from users where lower(email) = lower(?) or lower(username) = lower(?) order by id limit 1",
+                rs -> rs.next() ? rs.getString(1) : null, identifier, identifier);
+        if (tenantId == null || tenantId.isBlank()) {
+            throw new UsernameNotFoundException("No user found for identifier: " + identifier);
+        }
+        return TenantContext.callAs(tenantId, () -> {
+            TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+            transaction.setReadOnly(true);
+            return transaction.execute(status -> {
+                User user = userRepository.findByEmail(identifier)
+                        .or(() -> userRepository.findByUsername(identifier))
+                        .orElseThrow(() -> new UsernameNotFoundException(
+                                "No user found for identifier: " + identifier));
+                user.getGrantedPermissions().size();
+                user.getRevokedPermissions().size();
+                return new CustomUserDetails(user);
+            });
+        });
     }
 }

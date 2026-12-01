@@ -42,7 +42,7 @@ public class ChapaRefund {
     @Column(name = "customer_id")
     private Long customerId;
 
-    @Column(name = "tenant_id", nullable = false)
+    @Column(name = "tenant_id", nullable = false, updatable = false, length = 100)
     private String tenantId = "default";
 
     @Column(name = "branch", length = 120)

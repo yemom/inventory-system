@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 @Entity
 @Table(name = "sale_order_items")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class SaleOrderItem {
+public class SaleOrderItem extends TenantScopedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 

@@ -71,6 +71,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
+  // The API client clears the stored token on any 401 and broadcasts this
+  // event. Without a listener the in-memory user stayed populated, so the
+  // dashboard layout kept rendering "authenticated" pages with no token —
+  // every following request failed again, producing a 401 storm (~501
+  // requests in the browser waterfall). Clear the session exactly once and
+  // soft-navigate to the login page.
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      try {
+        const stored = localStorage.getItem('auth_user');
+        const previous = stored ? (JSON.parse(stored) as { id?: number }) : null;
+        if (previous?.id != null) {
+          localStorage.removeItem(`stockflow_branch_${previous.id}`);
+        }
+      } catch {
+        // A malformed profile must not block session cleanup.
+      }
+      // The interceptor normally clears these first; do it here as well so a
+      // manually dispatched expiry (or a future interceptor change) cannot
+      // leave a stale token that keeps sending rejected requests.
+      localStorage.removeItem("auth_token");
+      localStorage.removeItem("auth_user");
+      setUser(null);
+      setIsLoading(false);
+      if (window.location.pathname !== '/login') {
+        router.push('/login');
+      }
+    };
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+  }, [router]);
+
   const login = async (identifier: string, password: string): Promise<void> => {
     const response = await apiClient.post("/auth/login", {
       identifier,
@@ -105,6 +138,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = () => {
+    try {
+      const stored = localStorage.getItem("auth_user");
+      const previous = stored ? (JSON.parse(stored) as { id?: number }) : null;
+      if (previous?.id != null) {
+        localStorage.removeItem(`stockflow_branch_${previous.id}`);
+      }
+    } catch {
+      // Ignore a malformed cached profile; the token is still cleared below.
+    }
     setUser(null);
     localStorage.removeItem("auth_token");
     localStorage.removeItem("auth_user");

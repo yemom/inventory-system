@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
         @Index(name = "idx_stock_moves_group", columnList = "movement_group")
 })
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class StockMovement {
+public class StockMovement extends TenantScopedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 

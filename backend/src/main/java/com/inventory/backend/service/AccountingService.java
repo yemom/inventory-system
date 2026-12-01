@@ -880,6 +880,83 @@ public class AccountingService {
         return synced;
     }
 
+    /**
+     * Posts a balanced double-entry journal for one sale. Idempotent.
+     */
+    @Transactional
+    public void postSaleJournal(SaleOrder so, User systemUser) {
+        if (so == null || so.getId() == null) return;
+        String sourceId = String.valueOf(so.getId());
+        if (journalEntryRepository.existsBySourceTypeAndSourceId("SALE", sourceId)) return;
+        if ("CANCELLED".equalsIgnoreCase(so.getStatus()) || "REFUNDED".equalsIgnoreCase(so.getStatus())) return;
+        BigDecimal totalAmount = so.getFinalAmount() != null ? so.getFinalAmount()
+                : (so.getTotalAmount() != null ? so.getTotalAmount() : ZERO);
+        if (totalAmount.compareTo(BigDecimal.ZERO) <= 0) return;
+
+        seedStandardAccountsIfEmpty();
+
+        Account cashAccount = accountRepository.findByCode("1010").orElse(null);
+        Account arAccount = accountRepository.findByCode("1100").orElse(null);
+        Account invAccount = accountRepository.findByCode("1200").orElse(null);
+        Account vatAccount = accountRepository.findByCode("2020").orElse(null);
+        Account salesAccount = accountRepository.findByCode("4010").orElse(null);
+        Account cogsAccount = accountRepository.findByCode("5010").orElse(null);
+
+        if (cashAccount == null || arAccount == null || salesAccount == null
+                || (so.getTax() != null && so.getTax().signum() > 0 && vatAccount == null)
+                || (so.getCostOfGoodsSold() != null && so.getCostOfGoodsSold().signum() > 0
+                    && (cogsAccount == null || invAccount == null))) {
+            throw new IllegalStateException("Required chart-of-accounts mappings are incomplete for sale " + so.getOrderNumber());
+        }
+
+        BigDecimal taxAmount = so.getTax() != null ? so.getTax() : ZERO;
+        BigDecimal netSales = totalAmount.subtract(taxAmount);
+        boolean chapa = "CHAPA".equalsIgnoreCase(so.getPaymentMethod() == null ? "" : so.getPaymentMethod());
+        BigDecimal paid = chapa ? ZERO
+                : (so.getAmountPaid() != null ? so.getAmountPaid()
+                    : ("PAID".equalsIgnoreCase(so.getPaymentStatus()) || "PAID".equalsIgnoreCase(so.getStatus()) ? totalAmount : ZERO));
+        BigDecimal unpaid = totalAmount.subtract(paid);
+        BigDecimal cogs = so.getCostOfGoodsSold() != null ? so.getCostOfGoodsSold() : ZERO;
+
+        LocalDate entryDate = so.getTransactionDate() != null ? so.getTransactionDate().toLocalDate() : LocalDate.now();
+        JournalEntry entry = JournalEntry.builder()
+                .entryNumber("JE-SALE-" + so.getId())
+                .entryDate(entryDate)
+                .accountingPeriod(YearMonth.from(entryDate).toString())
+                .reference(so.getOrderNumber() != null ? so.getOrderNumber() : "SO-" + so.getId())
+                .description("Sale order revenue recognition: " + (so.getCustomer() != null ? so.getCustomer().getName() : "Walk-in"))
+                .sourceType("SALE").sourceId(sourceId).status("POSTED")
+                .postedAt(LocalDateTime.now()).postedBy(systemUser).build();
+
+        int lNum = 1;
+        if (paid.compareTo(BigDecimal.ZERO) > 0) {
+            entry.addLine(JournalLine.builder().account(cashAccount).debit(paid).credit(ZERO).description("Cash received for sale").lineNumber(lNum++).build());
+        }
+        if (unpaid.compareTo(BigDecimal.ZERO) > 0) {
+            entry.addLine(JournalLine.builder().account(arAccount).debit(unpaid).credit(ZERO).description("Customer receivable").lineNumber(lNum++).build());
+        }
+        if (netSales.compareTo(BigDecimal.ZERO) > 0) {
+            entry.addLine(JournalLine.builder().account(salesAccount).debit(ZERO).credit(netSales).description("Merchandise sales revenue").lineNumber(lNum++).build());
+        }
+        if (taxAmount.compareTo(BigDecimal.ZERO) > 0) {
+            entry.addLine(JournalLine.builder().account(vatAccount).debit(ZERO).credit(taxAmount).description("15% Output VAT payable").lineNumber(lNum++).build());
+        }
+        if (cogs.compareTo(BigDecimal.ZERO) > 0) {
+            entry.addLine(JournalLine.builder().account(cogsAccount).debit(cogs).credit(ZERO).description("Cost of goods sold").lineNumber(lNum++).build());
+            entry.addLine(JournalLine.builder().account(invAccount).debit(ZERO).credit(cogs).description("Inventory reduction").lineNumber(lNum++).build());
+        }
+
+        BigDecimal totalD = entry.getLines().stream().map(JournalLine::getDebit).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalC = entry.getLines().stream().map(JournalLine::getCredit).reduce(BigDecimal.ZERO, BigDecimal::add);
+        entry.setTotalDebit(totalD); entry.setTotalCredit(totalC);
+
+        if (totalD.compareTo(totalC) != 0 || totalD.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalStateException("Sale journal for " + so.getOrderNumber() + " is incomplete or unbalanced; not persisted.");
+        }
+        journalEntryRepository.save(entry);
+    }
+
+
     // ─── Financial Statements & Reports ──────────────────────────────────────────
 
     @Transactional(readOnly = true)

@@ -21,6 +21,7 @@ import com.inventory.backend.repository.AuditLogRepository;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.Optional;
 
@@ -47,6 +48,10 @@ class UserServiceTest {
     @Mock
     private AuditLogRepository auditLogRepository;
 
+    @Mock
+    private JdbcTemplate jdbcTemplate;
+
+
     // Built by hand rather than with @InjectMocks so the real RoleGrantPolicy is
     // used: createUser must actually enforce the role-grant rule, and a mock
     // would pass whether or not the rule works.
@@ -67,7 +72,7 @@ class UserServiceTest {
                 .role(managerRole).status(UserStatus.ACTIVE).build();
 
         userService = new UserService(userRepository, roleRepository, permissionRepository, passwordEncoder,
-                new AuditLogService(auditLogRepository), new RoleGrantPolicy());
+                new AuditLogService(auditLogRepository), new RoleGrantPolicy(), jdbcTemplate);
 
         cashierRole = Role.builder().id(1L).name("CASHIER").description("Cashier Role").build();
         testUser = User.builder()

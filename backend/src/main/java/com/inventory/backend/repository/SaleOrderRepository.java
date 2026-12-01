@@ -9,7 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -153,6 +152,23 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
             @Param("status") String status,
             Pageable pageable);
 
+    @Query("""
+            SELECT DISTINCT s FROM SaleOrder s
+            LEFT JOIN FETCH s.items i
+            LEFT JOIN FETCH i.product
+            LEFT JOIN FETCH s.customer
+            LEFT JOIN FETCH s.createdBy
+            WHERE (s.voidStatus = :status OR s.refundStatus = :status)
+              AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
+            ORDER BY s.createdAt DESC
+            """)
+    Page<SaleOrder> findAwaitingApprovalInBranch(
+            @Param("status") String status,
+            @Param("branchId") String branchId,
+            Pageable pageable);
+
+    Optional<SaleOrder> findByIdAndBranch_Id(Long id, String branchId);
+
     /**
      * Sales recorded by one seller.
      *
@@ -167,10 +183,12 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
             LEFT JOIN FETCH s.customer
             LEFT JOIN FETCH s.createdBy
             WHERE s.createdBy.id = :sellerId
+              AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
             ORDER BY s.createdAt DESC
             """)
     Page<SaleOrder> findBySellerWithDetails(
             @Param("sellerId") Long sellerId,
+            @Param("branchId") String branchId,
             Pageable pageable);
 
     /**
@@ -199,12 +217,16 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
             LEFT JOIN FETCH i.product
             LEFT JOIN FETCH s.customer
             LEFT JOIN FETCH s.createdBy
+            LEFT JOIN FETCH s.warehouse
+            LEFT JOIN FETCH s.branch
             WHERE (CAST(:search AS string) IS NULL
                    OR LOWER(s.orderNumber) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))
                    OR LOWER(COALESCE(s.customer.name, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
               AND (CAST(:status AS string) IS NULL OR s.status = CAST(:status AS string))
               AND (CAST(:paymentStatus AS string) IS NULL
                    OR s.paymentStatus = CAST(:paymentStatus AS string))
+              AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
+              AND (:warehouseId IS NULL OR s.warehouse.id = :warehouseId)
               AND (CAST(:from AS java.time.LocalDateTime) IS NULL OR COALESCE(s.transactionDate, s.createdAt) >= :from)
               AND (CAST(:to AS java.time.LocalDateTime) IS NULL OR COALESCE(s.transactionDate, s.createdAt) <= :to)
             """)
@@ -212,6 +234,8 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
             @Param("search") String search,
             @Param("status") String status,
             @Param("paymentStatus") String paymentStatus,
+            @Param("branchId") String branchId,
+            @Param("warehouseId") Long warehouseId,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to,
             Pageable pageable);
@@ -230,6 +254,7 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
             LEFT JOIN FETCH s.customer
             LEFT JOIN FETCH s.createdBy
             WHERE s.createdBy.id = :sellerId
+              AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
               AND (CAST(:search AS string) IS NULL
                    OR LOWER(s.orderNumber) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))
                    OR LOWER(COALESCE(s.customer.name, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
@@ -241,6 +266,7 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
             """)
     Page<SaleOrder> searchBySellerWithDetails(
             @Param("sellerId") Long sellerId,
+            @Param("branchId") String branchId,
             @Param("search") String search,
             @Param("status") String status,
             @Param("paymentStatus") String paymentStatus,

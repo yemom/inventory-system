@@ -3,7 +3,6 @@ package com.inventory.backend.service;
 import com.inventory.backend.model.AuditLog;
 import com.inventory.backend.repository.AuditLogRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import java.util.List;
 
@@ -12,7 +11,6 @@ import java.util.List;
 public class AuditLogService {
     private final AuditLogRepository repo;
 
-    @Async
     public void log(Long userId, String username, String action,
                     String entityType, String entityId, String details) {
         repo.save(AuditLog.builder()

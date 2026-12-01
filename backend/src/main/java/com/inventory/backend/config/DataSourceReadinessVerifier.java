@@ -81,44 +81,57 @@ public class DataSourceReadinessVerifier implements BeanPostProcessor {
                 : root.getClass().getSimpleName() + ": " + root.getMessage();
 
         StringBuilder sb = new StringBuilder();
-        sb.append("Unable to connect to PostgreSQL at ").append(url).append(".\n\n");
-        sb.append("Cause: ").append(reason).append("\n\n");
+        sb.append("Unable to connect to PostgreSQL at ").append(url).append(".").append(System.lineSeparator());
+        sb.append("Diagnosis: ").append(classify(root, reason)).append(System.lineSeparator());
 
         if (url.contains("//db:") || url.contains("//db/") || reason.contains("UnknownHostException: db")) {
             sb.append("""
-                    DIAGNOSIS: The hostname 'db' could not be resolved!
-                    'db' is the Docker Compose service name for local development and only exists inside
-                    a local Docker Compose network. Cloud platforms like Render cannot resolve 'db'.
-
-                    HOW TO FIX ON RENDER:
-                      1. In your Render Dashboard, open your Web Service (stockflow-backend).
-                      2. Go to the 'Environment' tab.
-                      3. If DATABASE_URL is set to 'jdbc:postgresql://db:5432/...', either:
-                         - Delete it so render.yaml Blueprint can inject the managed database URL, OR
-                         - Set DATABASE_URL to your Render PostgreSQL 'Internal Database URL'
-                           (e.g., postgres://stockflow:<password>@dpg-...:5432/stockflow_db).
-                      4. Save and redeploy.
-
+                    The hostname 'db' is a Docker Compose service name and cannot be resolved on Render.
+                    Set DATABASE_URL to the Supabase Session Pooler JDBC URL in the Render Environment tab.
                     """);
         }
 
         sb.append("""
-                spring.datasource.url IS configured, so Hibernate's
-                "Unable to determine Dialect without JDBC metadata" is a
-                misleading symptom of this connection failure, not a missing
-                setting. Check, in order:
-                  1. Is the database running? Managed free-tier databases sleep
-                     and expire; a suspended database refuses connections.
-                  2. Are the host/port the INTERNAL connection details? The
-                     public hostname is not reachable from inside the platform.
-                  3. Do DATABASE_USERNAME / DATABASE_PASSWORD match the database?
-                  4. Does the database's IP allow list permit this service?
-                  5. Does TLS need to be enabled (sslmode=require)?
+                Check, in order:
+                  1. DNS: is the pooler hostname resolvable from this host? (UnknownHostException)
+                  2. Network: Supabase's direct endpoint may expose only IPv6; use the Session Pooler hostname,
+                     which is reachable over IPv4. A SocketException 'Network unreachable' points here.
+                  3. Port: Session Pooler uses the port shown by Supabase for the selected connection mode;
+                     do not assume 5432.
+                  4. Authentication: DATABASE_USERNAME must be the exact pooler username and DATABASE_PASSWORD
+                     the database password. 'password authentication failed' points here.
+                  5. TLS: Supabase requires sslmode=require.
+                  6. Availability: the database may be paused/unavailable; retry after checking its status.
+                  7. Flyway: a migration failure is reported separately by Flyway, not by this check.
+                Never log or print the database password or a credential-bearing URL.
                 """);
 
         return sb.toString();
     }
 
+    /** Names the failure class without exposing credentials. */
+    private static String classify(Throwable root, String reason) {
+        String lower = reason.toLowerCase(java.util.Locale.ROOT);
+        if (root instanceof java.net.UnknownHostException) {
+            return "DNS failure - the configured hostname could not be resolved.";
+        }
+        if (root instanceof java.net.SocketException || lower.contains("network unreachable")) {
+            return "IPv4/IPv6 network unreachable - prefer the Supabase Session Pooler hostname over the direct endpoint.";
+        }
+        if (root instanceof java.net.SocketTimeoutException || lower.contains("timeout")) {
+            return "Connection or socket timeout - the host did not respond in time.";
+        }
+        if (lower.contains("password authentication failed") || lower.contains("authentication failed")) {
+            return "Authentication failure - check DATABASE_USERNAME / DATABASE_PASSWORD (pooler username format).";
+        }
+        if (lower.contains("connection refused")) {
+            return "Database unavailable - the host is up but refused the connection.";
+        }
+        if (lower.contains("ssl") || lower.contains("sslmode")) {
+            return "TLS/SSL mismatch - Supabase requires sslmode=require.";
+        }
+        return "Database unavailable or misconfigured: " + reason;
+    }
     /**
      * Replaces any {@code user:password@} component with {@code ***} so the URL
      * can be logged. Handles both JDBC and URI-shaped values.

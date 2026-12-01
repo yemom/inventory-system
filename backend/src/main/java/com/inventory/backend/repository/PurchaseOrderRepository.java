@@ -28,6 +28,25 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
             """)
     List<PurchaseOrder> findAllWithDetails(org.springframework.data.domain.Pageable pageable);
 
+    @Query("""
+            SELECT DISTINCT p FROM PurchaseOrder p
+            LEFT JOIN FETCH p.items i
+            LEFT JOIN FETCH i.product
+            LEFT JOIN FETCH p.warehouse
+            WHERE (CAST(:branchId AS string) IS NULL OR p.warehouse.branch.id = CAST(:branchId AS string))
+            ORDER BY p.createdAt DESC
+            """)
+    List<PurchaseOrder> findAllWithDetailsInBranch(
+            @Param("branchId") String branchId, Pageable pageable);
+
+    @Query("""
+            SELECT COUNT(p) FROM PurchaseOrder p
+            WHERE (CAST(:branchId AS string) IS NULL OR p.warehouse.branch.id = CAST(:branchId AS string))
+            """)
+    long countInBranch(@Param("branchId") String branchId);
+
+    java.util.Optional<PurchaseOrder> findByIdAndWarehouse_Branch_Id(Long id, String branchId);
+
     /**
      * Purchase orders in a period, newest first, with items and supplier loaded.
      *
@@ -141,10 +160,24 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
             LEFT JOIN FETCH p.items i
             LEFT JOIN FETCH i.product
             LEFT JOIN FETCH p.supplier
+            LEFT JOIN FETCH p.warehouse
             WHERE p.status IN ('ORDERED', 'DRAFT', 'PARTIALLY_RECEIVED')
             ORDER BY p.createdAt DESC
             """)
     Page<PurchaseOrder> findNotFullyReceived(Pageable pageable);
+
+    @Query("""
+            SELECT DISTINCT p FROM PurchaseOrder p
+            LEFT JOIN FETCH p.items i
+            LEFT JOIN FETCH i.product
+            LEFT JOIN FETCH p.supplier
+            LEFT JOIN FETCH p.warehouse
+            WHERE p.status IN ('ORDERED', 'DRAFT', 'PARTIALLY_RECEIVED')
+              AND (CAST(:branchId AS string) IS NULL OR p.warehouse.branch.id = CAST(:branchId AS string))
+            ORDER BY p.createdAt DESC
+            """)
+    Page<PurchaseOrder> findNotFullyReceivedInBranch(
+            @Param("branchId") String branchId, Pageable pageable);
 
     /**
      * Average whole days between an order being raised and its goods being

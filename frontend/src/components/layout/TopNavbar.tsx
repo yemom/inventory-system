@@ -3,6 +3,14 @@ import React, { useState, useEffect } from 'react';
 import { Bell, Moon, Sun, LogOut, ChevronDown } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { usePathname } from 'next/navigation';
+import apiClient from '@/lib/api/apiClient';
+
+interface BranchOption {
+  id: string;
+  code: string;
+  name: string;
+  active: boolean;
+}
 
 function useTheme() {
   const [dark, setDark] = useState(false);
@@ -35,6 +43,27 @@ export default function TopNavbar() {
   const pathname = usePathname();
   const { dark, toggle } = useTheme();
   const crumbs = breadcrumbs(pathname);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState('');
+
+  useEffect(() => {
+    if (!user || user.role !== 'SUPER_ADMIN') return;
+    let active = true;
+    void apiClient.get<BranchOption[]>('/organizations/branches').then(({ data }) => {
+      if (!active || !Array.isArray(data)) return;
+      const available = data.filter(branch => branch.active);
+      setBranches(available);
+      const saved = localStorage.getItem(`stockflow_branch_${user.id}`);
+      const initial = available.some(branch => branch.id === saved)
+        ? saved!
+        : available.find(branch => branch.code === 'MAIN')?.id ?? available[0]?.id ?? '';
+      setSelectedBranchId(initial);
+      if (initial && initial !== saved) localStorage.setItem(`stockflow_branch_${user.id}`, initial);
+    }).catch(() => {
+      if (active) setBranches([]);
+    });
+    return () => { active = false; };
+  }, [user]);
 
   return (
     <header className="sticky top-0 z-30 h-14 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between px-6 shrink-0">
@@ -53,6 +82,24 @@ export default function TopNavbar() {
 
       {/* Right actions */}
       <div className="flex items-center gap-2">
+        {user?.role === 'SUPER_ADMIN' && branches.length > 1 && (
+          <label className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+            <span className="hidden sm:inline">Branch</span>
+            <select
+              aria-label="Active branch"
+              value={selectedBranchId}
+              onChange={event => {
+                const branchId = event.target.value;
+                setSelectedBranchId(branchId);
+                localStorage.setItem(`stockflow_branch_${user.id}`, branchId);
+                window.location.reload();
+              }}
+              className="max-w-44 rounded-md border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+            >
+              {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+            </select>
+          </label>
+        )}
         {/* Dark mode toggle */}
         <button
           onClick={toggle}

@@ -39,6 +39,19 @@ The schema also has mixed ownership: application configuration enables Hibernate
 
 ## Phase 1 — Foundation and security (start here)
 
+### Implemented in the current workspace
+
+- Added an organization registry and branch records, with a controlled `default` organization and Main Branch for existing installations.
+- Added additive Flyway migrations V11–V12 to backfill existing business rows to the default organization, attach default warehouses/users to the Main Branch where possible, and make operational identifiers tenant-scoped. Login usernames and emails remain globally unique because user membership switching is not implemented yet.
+- Added Hibernate discriminator scoping for tenant-owned ORM entities and signed tenant claims in JWTs. Authentication resolves the tenant from the globally unique login identity before loading that tenant's user record.
+- Added organization provisioning and branch list/create endpoints with permission checks, plus an integration test covering provisioning, admin login, and branch operations.
+- Added migration coverage for upgrading a populated legacy schema and tenant isolation coverage for reading rows and reusing an SKU in separate organizations.
+- Added authenticated `X-Branch-Id` selection: a user defaults to their assigned branch; selecting a different branch requires super-admin access and the branch must belong to the active organization. Warehouse management and warehouse stock lookups now honor the selected branch; a composite tenant/branch foreign key prevents cross-organization assignments.
+- Propagated the validated branch into sales list paging, cashiers' own-sale results, approval queues, sale detail reads, and void/refund approval actions. A caller-supplied `branchId` query parameter cannot override the selected branch. Regression coverage seeds sales in two branches and verifies the endpoint returns only the selected branch's sale.
+- Applied the branch boundary to procurement: new purchase orders resolve to a warehouse in the selected branch; purchase and outstanding lists are branch-filtered; receive, partial-receive, and cancel operations load the order through its branch warehouse. The cross-branch integration test now also verifies the purchase list only returns the selected branch's order.
+
+These changes are an initial foundation, not the Phase 1 exit gate. Remaining work includes tenant-aware constraints on all referenced foreign-key pairs, branch authorization and propagation through every operation, non-ORM query/cache/background-job audits, durable audit coverage, an approval engine with maker-checker enforcement, populated production-database rehearsal/restore, and comprehensive access tests for mutation, aggregates, reports, exports and payment callbacks. Do not enable multi-tenant production onboarding until those controls pass.
+
 ### Work sequence
 
 1. **Choose the tenant boundary and organization model.** Define Organization, Branch, Warehouse, membership, and role scope. Decide whether a user can belong to multiple organizations and how a request selects one. Derive that selection from a validated membership and authenticated context; never trust an arbitrary tenant ID supplied by a client.

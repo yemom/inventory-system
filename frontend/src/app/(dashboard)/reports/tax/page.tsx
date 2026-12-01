@@ -7,6 +7,7 @@ import {
 import { FileText, TrendingUp, TrendingDown, AlertCircle, Download, RefreshCw } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import { taxApi, type TaxSummary } from '@/lib/api/taxApi';
+import { extractErrorMessage } from '@/lib/api/response';
 import { useAuth } from '@/lib/auth/AuthProvider';
 
 const ETB = (n: number) =>
@@ -41,42 +42,26 @@ export default function TaxReportPage() {
   const fetchAllMonths = useCallback(async (year: number) => {
     setLoading(true);
     setError(null);
-    const results: (TaxSummary & { month: number; label: string })[] = [];
-    for (let m = 1; m <= 12; m++) {
-      const period = `${year}-${String(m).padStart(2, '0')}`;
-      try {
-        const s = await taxApi.summary(period);
-        results.push({ ...s, month: m, label: MONTHS[m - 1] });
-      } catch {
-        // Month with no data — push zeroes
-        results.push({
-          month: m,
-          label: MONTHS[m - 1],
-          periodStart: `${year}-${String(m).padStart(2, '0')}-01`,
-          periodEnd: '',
-          totalSales: 0,
-          taxableSales: 0,
-          zeroRatedSales: 0,
-          exemptSales: 0,
-          outputVat: 0,
-          eligibleInputVat: 0,
-          nonRecoverableInputVat: 0,
-          estimatedNetVat: 0,
-          withholdingTax: 0,
-          estimatedIncomeTax: 0,
-          taxPaymentsMade: 0,
-          outstandingLiabilities: 0,
-          salesWithTaxData: 0,
-          purchasesWithTaxData: 0,
-          currency: 'ETB',
-          calculationStatus: 'NO_DATA',
-          classificationNotice: '',
-          trend: [],
-        });
-      }
+    try {
+      // Twelve independent periods: fetch them concurrently instead of
+      // serially. A genuine backend failure must stay a failure — fabricating
+      // zero-filled months made a broken tax engine look like a quiet year.
+      const summaries = await Promise.all(
+        MONTHS.map((_, i) =>
+          taxApi.summary(`${year}-${String(i + 1).padStart(2, '0')}`),
+        ),
+      );
+      setMonthlyData(
+        summaries.map((s, i) => ({ ...s, month: i + 1, label: MONTHS[i] })),
+      );
+    } catch (err) {
+      setMonthlyData([]);
+      setError(
+        extractErrorMessage(err, 'Could not load the tax report. No figures are shown.'),
+      );
+    } finally {
+      setLoading(false);
     }
-    setMonthlyData(results);
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -181,7 +166,7 @@ export default function TaxReportPage() {
             </div>
           </section>
 
-          {!hasAnyData && (
+          {!error && !hasAnyData && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-center text-amber-800 dark:border-amber-700/40 dark:bg-amber-950/20 dark:text-amber-200">
               <AlertCircle className="mx-auto mb-2" size={24} />
               <p className="font-medium">No tax data recorded for {selectedYear}</p>
@@ -243,7 +228,8 @@ export default function TaxReportPage() {
                 Monthly Detail Table
               </h2>
               <button
-                className="flex items-center gap-1 text-xs text-blue-600 hover:underline"
+                disabled={Boolean(error) || monthlyData.length === 0}
+                className="flex items-center gap-1 text-xs text-blue-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => {
                   const rows = monthlyData.map(m =>
                     [m.label, m.totalSales ?? 0, m.taxableSales ?? 0, m.outputVat,

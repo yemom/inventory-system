@@ -59,6 +59,7 @@ docker-compose.override.yml
 
 # Local PostgreSQL cluster and credentials may contain business/personal data.
 .local-pg/
+.stockflow-pgdata/
 
 # Jest transform cache
 frontend/.jest-cache/

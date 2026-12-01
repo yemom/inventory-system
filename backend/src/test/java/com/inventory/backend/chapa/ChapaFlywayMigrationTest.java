@@ -1,6 +1,7 @@
 package com.inventory.backend.chapa;
 
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationVersion;
 import org.flywaydb.core.api.output.ValidateResult;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +16,7 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Confirms the full Flyway chain (V1..V9) succeeds on a genuinely FRESH
+ * Confirms the full Flyway chain succeeds on a genuinely FRESH
  * database and validates, using the same mandatory TEST_DATABASE_* service
  * configuration as the rest of the integration suite. A unique temporary
  * database is created and dropped per test - no Docker/Testcontainers startup.
@@ -91,13 +92,23 @@ class ChapaFlywayMigrationTest {
                 .load();
     }
 
+    private Flyway flyway(DataSource ds, String target) {
+        return Flyway.configure()
+                .dataSource(ds)
+                .locations("classpath:db/migration")
+                .baselineOnMigrate(true)
+                .baselineVersion("1")
+                .target(MigrationVersion.fromVersion(target))
+                .load();
+    }
+
     @Test
     void freshDatabase_fullChainSucceeds_andValidates() {
         withFreshDatabase(ds -> {
             Flyway flyway = flyway(ds);
             var result = flyway.migrate();
             assertTrue(result.success);
-            assertTrue(result.migrationsExecuted >= 9,
+            assertTrue(result.migrationsExecuted >= 11,
                     () -> "expected the complete migration chain, but Flyway executed "
                             + result.migrationsExecuted + " migration(s)");
 
@@ -108,6 +119,13 @@ class ChapaFlywayMigrationTest {
                 assertTrue(tableExists(c, "chapa_transactions"));
                 assertTrue(tableExists(c, "chapa_webhook_events"));
                 assertTrue(tableExists(c, "chapa_refunds"));
+                assertTrue(tableExists(c, "organizations"));
+                assertTrue(tableExists(c, "branches"));
+                assertTrue(columnExists(c, "products", "tenant_id"));
+                assertTrue(columnExists(c, "warehouses", "branch_id"));
+                assertTrue(constraintExists(c, "uk_products_tenant_sku"));
+                assertTrue(constraintExists(c, "uk_sale_orders_tenant_number"));
+                assertTrue(constraintExists(c, "uk_accounts_tenant_code"));
                 assertTrue(columnExists(c, "chapa_transactions", "tx_ref"));
                 assertTrue(columnExists(c, "chapa_transactions", "payment_id"));
                 assertTrue(columnExists(c, "chapa_transactions", "tenant_id"));
@@ -122,6 +140,29 @@ class ChapaFlywayMigrationTest {
                 assertTrue(constraintExists(c, "chk_chapa_tx_status"));
                 assertTrue(constraintExists(c, "chk_chapa_tx_amount_positive"));
                 assertTrue(constraintExists(c, "fk_chapa_tx_payment"));
+            } catch (SQLException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    @Test
+    void tenantUpgradeBackfillsExistingOperationalRows() {
+        withFreshDatabase(ds -> {
+            assertTrue(flyway(ds, "11").migrate().success);
+            try (Connection connection = ds.getConnection(); Statement statement = connection.createStatement()) {
+                statement.executeUpdate("INSERT INTO products (sku, name) VALUES ('LEGACY-TENANT-1', 'Legacy product')");
+            } catch (SQLException e) {
+                throw new AssertionError(e);
+            }
+
+            assertTrue(flyway(ds).migrate().success);
+            try (Connection connection = ds.getConnection(); Statement statement = connection.createStatement();
+                 ResultSet rs = statement.executeQuery("SELECT name, tenant_id FROM products WHERE sku = 'LEGACY-TENANT-1'")) {
+                assertTrue(rs.next());
+                assertEquals("Legacy product", rs.getString("name"));
+                assertEquals("default", rs.getString("tenant_id"));
+                assertFalse(rs.next());
             } catch (SQLException e) {
                 throw new AssertionError(e);
             }

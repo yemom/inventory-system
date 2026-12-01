@@ -8,13 +8,16 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Entity
-@Table(name = "sale_orders", indexes = {@Index(name = "idx_sale_orders_report", columnList = "transaction_date, status")})
+@Table(name = "sale_orders", indexes = {@Index(name = "idx_sale_orders_report", columnList = "transaction_date, status")}, uniqueConstraints = {
+        @UniqueConstraint(name = "uk_sale_orders_tenant_number", columnNames = {"tenant_id", "order_number"}),
+        @UniqueConstraint(name = "uk_sale_orders_tenant_idempotency", columnNames = {"tenant_id", "idempotency_key"})
+})
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class SaleOrder {
+public class SaleOrder extends TenantScopedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String orderNumber;
 
     private String customerName;
@@ -60,6 +63,24 @@ public class SaleOrder {
     @Column(name = "branch_name", length = 120)
     private String branchName;
 
+    /** Selling branch resolved server-side from authenticated context at creation. Retained verbatim for historical accuracy. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
+
+    /** Cash actually received from the customer for cash sales. */
+    @Column(name = "amount_received", precision = 15, scale = 2)
+    private BigDecimal amountReceived;
+
+    /** Change returned to the customer for cash sales. */
+    @Column(name = "change_amount", precision = 15, scale = 2)
+    private BigDecimal changeAmount;
+
+    /** True when this sale has no named customer; a walk-in customer record is attached. */
+    @Column(name = "walk_in", nullable = false, columnDefinition = "boolean default false")
+    @lombok.Builder.Default
+    private Boolean walkIn = false;
+
     /**
      * Cash actually received against this sale, summed from completed payments.
      *
@@ -86,7 +107,7 @@ public class SaleOrder {
     @JoinColumn(name = "created_by_id")
     private User createdBy;
 
-    @Column(unique = true)
+    @Column(name = "idempotency_key")
     private String idempotencyKey;
 
     @OneToMany(mappedBy = "saleOrder", cascade = CascadeType.ALL)

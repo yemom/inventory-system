@@ -3,6 +3,7 @@ package com.inventory.backend.controller;
 import com.inventory.backend.dto.ApiResponse;
 import com.inventory.backend.dto.CreateSaleOrderRequest;
 import com.inventory.backend.dto.SaleOrderDTO;
+import com.inventory.backend.service.POSContextService;
 import com.inventory.backend.service.SaleOrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ import java.util.Map;
 public class SaleOrderController {
 
     private final SaleOrderService saleOrderService;
+    private final POSContextService posContextService;
 
     @GetMapping
     @PreAuthorize("hasAuthority('SALE_READ')")
@@ -34,9 +36,18 @@ public class SaleOrderController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String paymentStatus,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String branchId,
+            @RequestParam(required = false) Long warehouseId) {
         return ResponseEntity.ok(ApiResponse.ok(
-                saleOrderService.listSales(pageable, search, status, paymentStatus, from, to)));
+                saleOrderService.listSales(pageable, search, status, paymentStatus, branchId, warehouseId, from, to)));
+    }
+
+    /** Backend-resolved POS context for the authenticated cashier. */
+    @GetMapping("/pos-context")
+    @PreAuthorize("hasAuthority('SALE_CREATE')")
+    public ResponseEntity<ApiResponse<com.inventory.backend.dto.POSContextDTO>> posContext() {
+        return ResponseEntity.ok(ApiResponse.ok(posContextService.resolveDTO()));
     }
 
     @PostMapping

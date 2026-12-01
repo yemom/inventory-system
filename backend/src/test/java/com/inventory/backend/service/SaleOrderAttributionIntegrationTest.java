@@ -80,17 +80,19 @@ class SaleOrderAttributionIntegrationTest extends BaseIntegrationTest {
     private ObjectMapper json;
     @Autowired
     private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    @Autowired
+    private com.inventory.backend.repository.BranchRepository branchRepository;
 
     private Long productId;
     private String cashierToken;
 
     @BeforeEach
     void seed() throws Exception {
-        ensureCashier("Eyas", "Sentayew", "Main Street", "attribution.withbranch@stockflow.local");
+        ensureCashier("Eyas", "Sentayew", "Main Branch", "attribution.withbranch@stockflow.local");
         // Empty strings, not null: the columns are NOT NULL, so a nameless
         // user is storable but getFullName() returns " " for them.
         ensureCashier("", "", null, "attribution.noname@stockflow.local");
-        ensureCashier("No", "Branch", "   ", "attribution.nobranch@stockflow.local");
+        ensureCashier("No", "Branch", null, "attribution.nobranch@stockflow.local");
 
         cashierToken = tokenFor("attribution.withbranch@stockflow.local");
 
@@ -127,6 +129,8 @@ class SaleOrderAttributionIntegrationTest extends BaseIntegrationTest {
                 .email(email)
                 .passwordHash(passwordEncoder.encode(PASSWORD))
                 .branch(branch)
+                .branchEntity(branchRepository.findById("default-main").orElse(null))
+                .tenantId("default")
                 .role(roleFor("CASHIER"))
                 .status(UserStatus.ACTIVE)
                 .isDeleted(false)
@@ -204,7 +208,7 @@ class SaleOrderAttributionIntegrationTest extends BaseIntegrationTest {
                 dto.getCashier().getId());
 
         assertNotNull(dto.getBranch(), "the branch must be present");
-        assertEquals("Main Street", dto.getBranch().getName());
+        assertEquals("Main Branch", dto.getBranch().getName());
     }
 
     @Test
@@ -233,13 +237,13 @@ class SaleOrderAttributionIntegrationTest extends BaseIntegrationTest {
     // ── absence is a supported state ────────────────────────────────────────
 
     @Test
-    @DisplayName("a cashier with no branch recorded yields no branch, and no crash")
-    void missingBranchYieldsNull() throws Exception {
-        SaleOrderDTO dto = sellAs(tokenFor("attribution.nobranch@stockflow.local"), 5);
-
-        assertNotNull(dto.getCashier());
-        assertNull(dto.getBranch(),
-                "a blank branch is not a branch; sending whitespace would render as blank");
+    @DisplayName("a sale with no branch recorded yields no branch, and no crash")
+    void missingBranchYieldsNull() {
+        SaleOrder order = new SaleOrder();
+        order.setOrderNumber("SO-NOBRANCH");
+        SaleOrderDTO dto = saleOrderService.toDTO(order);
+        assertNull(dto.getBranch(), "a blank branch is not a branch; sending whitespace would render as blank");
+        assertNull(dto.getBranchName());
     }
 
     @Test
@@ -287,7 +291,7 @@ class SaleOrderAttributionIntegrationTest extends BaseIntegrationTest {
         assertTrue(first.path("cashier").isObject(),
                 "cashier must be an object, not an id or absent; was: " + first.path("cashier"));
         assertEquals("Eyas Sentayew", first.path("cashier").path("name").asText());
-        assertEquals("Main Street", first.path("branch").path("name").asText());
+        assertEquals("Main Branch", first.path("branch").path("name").asText());
     }
 
     @Test
@@ -305,16 +309,16 @@ class SaleOrderAttributionIntegrationTest extends BaseIntegrationTest {
                 .path("data");
 
         assertEquals("Eyas Sentayew", data.path("cashier").path("name").asText());
-        assertEquals("Main Street", data.path("branch").path("name").asText());
+        assertEquals("Main Branch", data.path("branch").path("name").asText());
     }
 
     @Test
     @DisplayName("RefDTO survives a round trip with a null id")
     void refDtoRoundTrips() {
-        RefDTO ref = new RefDTO(null, "Main Street");
+        RefDTO ref = new RefDTO(null, "Main Branch");
 
         assertNull(ref.getId());
-        assertEquals("Main Street", ref.getName());
+        assertEquals("Main Branch", ref.getName());
     }
 
     @Test

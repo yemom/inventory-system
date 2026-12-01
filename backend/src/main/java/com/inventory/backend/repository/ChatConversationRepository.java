@@ -2,6 +2,7 @@ package com.inventory.backend.repository;
 
 import com.inventory.backend.model.ChatConversation;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -64,4 +65,8 @@ public interface ChatConversationRepository extends JpaRepository<ChatConversati
 
     /** Past their retention date, for the purge. */
     List<ChatConversation> findByExpiresAtBefore(LocalDateTime cutoff);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from ChatConversation c where c.id = :id and c.tenantId = :tenantId")
+    int deleteByIdAndTenantId(@Param("id") Long id, @Param("tenantId") String tenantId);
 }

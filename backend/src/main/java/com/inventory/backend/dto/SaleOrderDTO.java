@@ -51,6 +51,34 @@ public class SaleOrderDTO {
     /** Branch resolved server-side from the authenticated cashier. */
     private String branchName;
 
+    /** Branch id persisted at creation; historical sales keep their original branch. */
+    private String branchId;
+
+    /** Organization/tenant the sale belongs to. */
+    private String organizationId;
+    private String organizationName;
+
+    /** Business date+time of the sale. */
+    private LocalDateTime transactionDate;
+
+    /** Cash actually received from the customer. */
+    private BigDecimal amountReceived;
+
+    /** Change returned for cash sales. */
+    private BigDecimal changeAmount;
+
+    /** Amount actually paid. */
+    private BigDecimal amountPaid;
+
+    /** Subtotal before discount/tax. */
+    private BigDecimal subtotal;
+
+    /** Walk-in (anonymous) sale. */
+    private boolean walkIn;
+
+    /** ISO-4217 currency. */
+    private String currency;
+
     /**
      * Cost of the goods on this sale, at the weighted-average cost they carried
      * when they left. Reported per line so the receipt shows the margin the sale

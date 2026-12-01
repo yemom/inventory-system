@@ -33,7 +33,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm install -g npm@10.8.2
 
 # Build-time environment variables (inlined into the client bundle)
-ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8081/api/v1
+ARG NEXT_PUBLIC_API_BASE_URL=https://inventory-system-vxcz.onrender.com/api/v1
 ARG NEXT_PUBLIC_APP_URL=http://localhost:3005
 
 ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}

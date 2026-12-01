@@ -18,19 +18,19 @@ import java.util.List;
         @Index(name = "idx_journal_entries_period", columnList = "accounting_period"),
         @Index(name = "idx_journal_entries_status", columnList = "status"),
         @Index(name = "idx_journal_entries_source", columnList = "source_type, source_id")
-})
+}, uniqueConstraints = @UniqueConstraint(name = "uk_journal_entries_tenant_number", columnNames = {"tenant_id", "entry_number"}))
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class JournalEntry {
+public class JournalEntry extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "entry_number", nullable = false, unique = true, length = 100)
+    @Column(name = "entry_number", nullable = false, length = 100)
     private String entryNumber;
 
     @Column(name = "entry_date", nullable = false)

@@ -14,6 +14,7 @@ import com.inventory.backend.repository.RoleRepository;
 import com.inventory.backend.repository.SaleOrderRepository;
 import com.inventory.backend.repository.UserRepository;
 import com.inventory.backend.service.AccountingService;
+import com.inventory.backend.tenant.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -418,18 +419,20 @@ class ChapaPaymentIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     void initialize_crossTenantSale_denied() {
         // sale created by a user in another tenant
         Role role = roleRepository.findByName("CASHIER").orElseThrow();
-        User otherTenantUser = userRepository.save(User.builder()
+        User otherTenantUser = TenantContext.callAs("tenantB", () -> userRepository.save(User.builder()
                 .username("other-" + System.nanoTime()).firstName("O").lastName("T")
                 .email("other-" + System.nanoTime() + "@example.com").passwordHash("x").role(role)
-                .status(UserStatus.ACTIVE).tenantId("tenantB").build());
-        SaleOrder otherSale = saleOrderRepository.save(SaleOrder.builder()
+                .status(UserStatus.ACTIVE).tenantId("tenantB").build()));
+        SaleOrder otherSale = TenantContext.callAs("tenantB", () -> saleOrderRepository.save(SaleOrder.builder()
                 .orderNumber("SO-OTHER-" + System.nanoTime()).customerName("X")
                 .totalAmount(new BigDecimal("10.00")).finalAmount(new BigDecimal("10.00"))
-                .amountPaid(BigDecimal.ZERO).paymentStatus("UNPAID").status("PENDING").createdBy(otherTenantUser).build());
-        assertThrows(ChapaAccessDeniedException.class,
+                .amountPaid(BigDecimal.ZERO).paymentStatus("UNPAID").status("PENDING").createdBy(otherTenantUser).build()));
+        assertThrows(ChapaException.class,
                 () -> chapaPaymentService.initialize(cmd(otherSale.getId(), "10.00"), cashier, "default"));
     }
 

@@ -20,14 +20,14 @@ import java.util.List;
  * quantity actually received.
  */
 @Entity
-@Table(name = "purchase_orders", indexes = {@Index(name = "idx_purchase_orders_report", columnList = "transaction_date, status")})
+@Table(name = "purchase_orders", indexes = {@Index(name = "idx_purchase_orders_report", columnList = "transaction_date, status")}, uniqueConstraints = @UniqueConstraint(name = "uk_purchase_orders_tenant_number", columnNames = {"tenant_id", "order_number"}))
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class PurchaseOrder {
+public class PurchaseOrder extends TenantScopedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String orderNumber;
 
     /**

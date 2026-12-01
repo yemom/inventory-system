@@ -34,6 +34,17 @@ function movementVariant(type: string, direction?: string): 'success' | 'danger'
   return 'default';
 }
 
+/**
+ * Direction for display. `direction` may be absent or uppercase; the signed
+ * quantity is always present, so it is the authoritative fallback.
+ */
+export function isInboundMovement(direction: string, quantity: number): boolean {
+  const d = direction.trim().toLowerCase();
+  if (d === 'in') return true;
+  if (d === 'out') return false;
+  return Number.isFinite(quantity) && quantity > 0;
+}
+
 /** `PURCHASE_RECEIPT` reads better as `PURCHASE RECEIPT` than as a constant. */
 function movementLabel(type: string): string {
   return String(type || '').replace(/_/g, ' ');
@@ -53,13 +64,39 @@ export default function InventoryMovementsPage() {
         <Badge variant={movementVariant(String(v), row.direction)}>{movementLabel(String(v))}</Badge>
       ),
     },
-    { key: 'direction', label: 'Direction', render: v => (
-      <div className="flex items-center gap-1">
-        {v === 'in' ? <ArrowDownCircle size={14} className="text-emerald-500" /> : <ArrowUpCircle size={14} className="text-red-500" />}
-        <span className={v === 'in' ? 'text-emerald-600 font-medium' : 'text-red-600 font-medium'}>{String(v || '').toUpperCase()}</span>
-      </div>
-    )},
-    { key: 'quantity', label: 'Qty', render: (v, row) => <span className={row.direction === 'in' ? 'text-emerald-600 font-semibold' : 'text-red-600 font-semibold'}>{row.direction === 'in' ? '+' : ''}{String(v)}</span> },
+    {
+      key: 'direction',
+      label: 'Direction',
+      render: (v, row) => {
+        // The DTO exposes a `direction` alias, but older rows only have a
+        // signed quantity. Derive from whichever fact is actually present so
+        // an uppercase `IN` or a missing direction is never painted as OUT.
+        const isInbound = isInboundMovement(String(v ?? ''), Number(row.quantity));
+        return (
+          <div className="flex items-center gap-1">
+            {isInbound
+              ? <ArrowDownCircle size={14} className="text-emerald-500" />
+              : <ArrowUpCircle size={14} className="text-red-500" />}
+            <span className={isInbound ? 'text-emerald-600 font-medium' : 'text-red-600 font-medium'}>
+              {isInbound ? 'IN' : 'OUT'}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'quantity',
+      label: 'Qty',
+      render: (v, row) => {
+        const quantity = Number(v);
+        const isInbound = isInboundMovement(String(row.direction ?? ''), quantity);
+        return (
+          <span className={isInbound ? 'text-emerald-600 font-semibold' : 'text-red-600 font-semibold'}>
+            {isInbound && quantity > 0 ? '+' : ''}{String(v)}
+          </span>
+        );
+      },
+    },
     { key: 'notes', label: 'Note', render: v => v ? String(v) : '-' },
   ];
 

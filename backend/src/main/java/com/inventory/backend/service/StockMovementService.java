@@ -121,6 +121,16 @@ public class StockMovementService {
      * makes two different reports disagree.
      */
     public StockMovementDTO recordMovement(CreateStockMovementRequest request) {
+        // Validate the caller's own fields before resolving warehouse context.
+        // Otherwise an invalid quantity on a warehouse-less request is reported
+        // as a misleading 409 WAREHOUSE_REQUIRED instead of a 400 the user can fix.
+        if (request.getQuantity() == null || request.getQuantity() == 0) {
+            throw new IllegalArgumentException("Quantity must be a non-zero whole number.");
+        }
+        if (request.getType() == null || request.getType().isBlank()) {
+            throw new IllegalArgumentException("Movement type is required.");
+        }
+
         Product product = productRepository.findByIdWithLock(request.getProductId())
                 .orElseThrow(() -> new IllegalArgumentException("Product not found"));
 
@@ -155,18 +165,19 @@ public class StockMovementService {
             }
         }
 
-        int delta = request.getQuantity() != null ? request.getQuantity() : 0;
+        int delta = request.getQuantity();
         String ledgerType = mapType(type, delta);
+        String reason = reasonOf(request);
 
         if (needsApproval && !autoApproved) {
             StockMovement pending = ledger.recordPending(ledgerType, product.getId(),
-                    warehouse.getId(), delta, request.getReference(), request.getNotes(),
+                    warehouse.getId(), delta, request.getReference(), reason,
                     request.getNotes(), StockLedgerService.newGroup("ADJ"), actor);
             return toDTO(pending);
         }
 
         StockMovement saved = ledger.post(ledgerType, product.getId(), warehouse.getId(),
-                delta, request.getReference(), request.getNotes(), request.getNotes(),
+                delta, request.getReference(), reason, request.getNotes(),
                 warehouseStockService.unitCostOf(product.getId(), warehouse.getId()),
                 StockLedgerService.newGroup("MOV"), StockMovement.Status.APPROVED, actor);
 
@@ -199,12 +210,15 @@ public class StockMovementService {
         Warehouse destination = warehouseRepository.findById(request.getDestinationWarehouseId())
                 .orElseThrow(() -> new IllegalArgumentException("Destination warehouse not found"));
 
-        int quantity = request.getQuantity() == null ? 0 : Math.abs(request.getQuantity());
+        if (request.getQuantity() == null || request.getQuantity() == 0) {
+            throw new IllegalArgumentException("Quantity must be a non-zero whole number.");
+        }
+        int quantity = Math.abs(request.getQuantity());
         User actor = currentUser();
         boolean approve = actor != null && hasAuthority("STOCK_ADJUSTMENT_APPROVE");
 
         List<StockMovement> legs = ledger.transfer(product, source, destination, quantity,
-                request.getReference(), request.getNotes(), request.getNotes(), approve, actor);
+                request.getReference(), reasonOf(request), request.getNotes(), approve, actor);
         return legs.stream().map(this::toDTO).toList();
     }
 
@@ -251,6 +265,16 @@ public class StockMovementService {
                         + " for " + saved.getProduct().getSku()
                         + (note == null || note.isBlank() ? "" : " — " + note));
         return toDTO(saved);
+    }
+
+    /**
+     * The business reason is a distinct field: the anomaly model treats a large
+     * adjustment with no reason as suspicious. Callers that only supplied free
+     * text notes still get a reason, so older clients keep working.
+     */
+    private String reasonOf(CreateStockMovementRequest request) {
+        String reason = request.getReason();
+        return reason == null || reason.isBlank() ? request.getNotes() : reason;
     }
 
     /**

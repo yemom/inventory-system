@@ -110,6 +110,10 @@ public class ChapaPaymentService {
         validateCommand(command);
 
         String tenant = tenantId == null || tenantId.isBlank() ? "default" : tenantId;
+        return TenantContext.callAs(tenant, () -> initializeInTenant(command, actor, tenant));
+    }
+
+    private ChapaInitializationResult initializeInTenant(ChapaInitializeCommand command, User actor, String tenant) {
         BigDecimal amount = normalizedAmount(command.amount());
         String currency = command.currency() == null || command.currency().isBlank()
                 ? CURRENCY_ETB : command.currency().trim().toUpperCase();
@@ -446,6 +450,12 @@ public class ChapaPaymentService {
             throw new ChapaTransactionNotFoundException("A transaction reference is required");
         }
         String tenant = tenantId == null || tenantId.isBlank() ? "default" : tenantId;
+        return TenantContext.callAs(tenant,
+                () -> verifyAndSettleInTenant(txRef, actor, actorName, tenant, source));
+    }
+
+    private ChapaVerificationResult verifyAndSettleInTenant(String txRef, User actor, String actorName,
+                                                             String tenant, String source) {
         String settledBy = actorName == null || actorName.isBlank() ? "system" : actorName;
 
         // ===== PHASE A (short DB tx): authorize + snapshot + attempt bookkeeping =====

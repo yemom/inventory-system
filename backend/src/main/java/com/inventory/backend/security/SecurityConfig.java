@@ -3,6 +3,7 @@ package com.inventory.backend.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.inventory.backend.ratelimit.RateLimitFilter;
 import com.inventory.backend.tenant.TenantFilter;
+import com.inventory.backend.tenant.BranchFilter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -88,7 +89,8 @@ public class SecurityConfig {
         public SecurityFilterChain securityFilterChain(
                         HttpSecurity http,
                         RateLimitFilter rateLimitFilter,
-                        TenantFilter tenantFilter) throws Exception {
+                        TenantFilter tenantFilter,
+                        BranchFilter branchFilter) throws Exception {
 
                 http
 
@@ -183,6 +185,10 @@ public class SecurityConfig {
                                                 tenantFilter,
                                                 UsernamePasswordAuthenticationFilter.class)
 
+                                // Branch selection is checked only after both JWT
+                                // authentication and tenant resolution are complete.
+                                .addFilterAfter(branchFilter, TenantFilter.class)
+
                                 // -------------------------------------------------
                                 // JWT FILTER
                                 // -------------------------------------------------
@@ -205,6 +211,21 @@ public class SecurityConfig {
                         com.inventory.backend.ratelimit.RateLimiterService rateLimiterService,
                         ObjectMapper objectMapper) {
                 return new RateLimitFilter(rateLimiterService, objectMapper);
+        }
+
+        @Bean
+        public BranchFilter branchFilter(org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
+                return new BranchFilter(jdbcTemplate);
+        }
+
+        @Bean
+        public org.springframework.boot.web.servlet.FilterRegistrationBean<BranchFilter> branchFilterRegistration(
+                        BranchFilter branchFilter) {
+                var registration = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(branchFilter);
+                // This filter must execute inside Spring Security, after the JWT
+                // and tenant filters have established their trusted contexts.
+                registration.setEnabled(false);
+                return registration;
         }
 
         @Bean
@@ -322,9 +343,15 @@ public class SecurityConfig {
                 // Request headers
                 configuration.setAllowedHeaders(List.of(
                                 "Authorization",
+                        "X-Branch-Id",
                                 "Content-Type",
                                 "Accept",
-                                "Origin"));
+                                "Origin",
+                                "X-Requested-With",
+                                "X-Chatbot-Token",
+                                "X-Branch-Id",
+                                "X-Tenant-Id",
+                                "X-Idempotency-Key"));
 
                 // Response headers accessible to frontend
                 configuration.setExposedHeaders(List.of(

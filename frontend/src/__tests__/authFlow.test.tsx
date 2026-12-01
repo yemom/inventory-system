@@ -21,6 +21,7 @@ jest.mock('next/navigation', () => ({
 // ── Mock apiClient so login() does not make real HTTP calls ──────────────────
 jest.mock('../lib/api/apiClient', () => ({
   __esModule: true,
+  SESSION_EXPIRED_EVENT: 'stockflow:session-expired',
   default: {
     post: jest.fn(),
     get: jest.fn(),
@@ -35,7 +36,7 @@ import React from 'react';
 import { render, screen, act, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { AuthProvider, useAuth, AuthUser } from '../lib/auth/AuthProvider';
-import apiClient from '../lib/api/apiClient';
+import apiClient, { SESSION_EXPIRED_EVENT } from '../lib/api/apiClient';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -270,5 +271,34 @@ describe('State restoration from localStorage on mount', () => {
     await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('false'));
     expect(screen.getByTestId('role').textContent).toBe('null');
     expect(localStorage.getItem('auth_user')).toBeNull(); // cleared
+  });
+});
+
+describe('session expiry event', () => {
+  it('drops the in-memory user and redirects when the API client reports a 401', async () => {
+    const manager: AuthUser = {
+      id: 42,
+      username: 'manager1',
+      email: 'manager@test.com',
+      fullName: 'Manager One',
+      role: 'MANAGER',
+      permissions: ['USER_READ'],
+    };
+    localStorage.setItem('auth_token', 'expired-token');
+    localStorage.setItem('auth_user', JSON.stringify(manager));
+    localStorage.setItem('stockflow_branch_42', '1');
+
+    renderWithAuth();
+    await waitFor(() => expect(screen.getByTestId('role').textContent).toBe('MANAGER'));
+
+    await act(async () => {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    });
+
+    expect(screen.getByTestId('role').textContent).toBe('null');
+    expect(localStorage.getItem('auth_token')).toBeNull();
+    expect(localStorage.getItem('auth_user')).toBeNull();
+    expect(localStorage.getItem('stockflow_branch_42')).toBeNull();
+    expect(mockPush).toHaveBeenCalledWith('/login');
   });
 });

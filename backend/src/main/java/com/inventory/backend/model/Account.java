@@ -12,19 +12,19 @@ import java.time.LocalDateTime;
         @Index(name = "idx_accounts_category", columnList = "category"),
         @Index(name = "idx_accounts_code", columnList = "code"),
         @Index(name = "idx_accounts_active", columnList = "active")
-})
+}, uniqueConstraints = @UniqueConstraint(name = "uk_accounts_tenant_code", columnNames = {"tenant_id", "code"}))
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Account {
+public class Account extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(nullable = false, length = 50)
     private String code;
 
     @Column(nullable = false, length = 255)

@@ -6,6 +6,7 @@ import com.inventory.backend.repository.ChatConversationRepository;
 import com.inventory.backend.repository.ChatCustomerSessionRepository;
 import com.inventory.backend.repository.ChatMessageRepository;
 import com.inventory.backend.service.AuditLogService;
+import com.inventory.backend.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -78,7 +79,8 @@ public class ChatbotRetentionService {
             // gives them a reason to exist, and a failure partway through
             // must not leave them readable by id.
             messageRepository.deleteByConversationId(conversation.getId());
-            conversationRepository.delete(conversation);
+            conversationRepository.deleteByIdAndTenantId(
+                    conversation.getId(), TenantContext.getCurrentTenantId());
             auditLogService.log(null, "chatbot-retention",
                     "CHAT_CONVERSATION_PURGED", "CHAT_CONVERSATION",
                     String.valueOf(conversation.getId()),

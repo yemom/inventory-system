@@ -55,6 +55,17 @@ export const saleOrderSchema = z.object({
   discount: z.number().nullable().optional(),
   tax: z.number().nullable().optional(),
   paid: z.number().nullable().optional(),
+  amountPaid: z.number().nullable().optional(),
+  amountReceived: z.number().nullable().optional(),
+  changeAmount: z.number().nullable().optional(),
+  subtotal: z.number().nullable().optional(),
+  walkIn: z.boolean().optional(),
+  currency: z.string().nullable().optional(),
+  transactionDate: z.string().nullable().optional(),
+  organizationId: z.string().nullable().optional(),
+  organizationName: z.string().nullable().optional(),
+  branchId: z.string().nullable().optional(),
+  branchName: z.string().nullable().optional(),
 
   status: z.string().nullable().optional(),
   paymentStatus: z.string().nullable().optional(),
@@ -139,6 +150,33 @@ export interface SaleOrderPage {
   size: number;
 }
 
+/** Backend-resolved POS context. The browser renders these values; it never chooses them. */
+export const posContextSchema = z.object({
+  organization: z.object({ id: z.string().nullable().optional(), name: z.string().nullable().optional() }).nullable().optional(),
+  branch: z.object({ id: z.string().nullable().optional(), name: z.string().nullable().optional() }).nullable().optional(),
+  warehouse: z.object({ id: z.string().nullable().optional(), name: z.string().nullable().optional() }).nullable().optional(),
+  cashier: z.object({
+    id: z.number().nullable().optional(),
+    username: z.string().nullable().optional(),
+    name: z.string().nullable().optional(),
+    email: z.string().nullable().optional(),
+  }).nullable().optional(),
+  permissions: z.array(z.string()).optional(),
+  canSell: z.boolean().optional(),
+  canDiscount: z.boolean().optional(),
+  currency: z.string().nullable().optional(),
+  taxRate: z.number().nullable().optional(),
+  taxEnabled: z.boolean().optional(),
+  paymentMethods: z.array(z.string()).optional(),
+  walkInCustomerName: z.string().nullable().optional(),
+  config: z.object({
+    customerOptional: z.boolean().optional(),
+    serverResolvedBranchAndWarehouse: z.boolean().optional(),
+    maxDiscountPercent: z.number().nullable().optional(),
+  }).nullable().optional(),
+});
+
+export type PosContext = z.infer<typeof posContextSchema>;
 export const salesApi = {
   list: async (): Promise<SaleOrder[]> => {
     const orders = await fetchAllPages<unknown>('/sales');
@@ -182,6 +220,12 @@ export const salesApi = {
   get: async (id: string | number): Promise<SaleOrder> => {
     const res = await apiClient.get(`/sales/${id}`);
     return parseOrThrow(saleOrderSchema, res.data?.data ?? res.data, 'sale order');
+  },
+
+  /** Backend-owned POS context: organization, branch, warehouse, cashier, tax and permissions. */
+  posContext: async (): Promise<PosContext> => {
+    const res = await apiClient.get('/sales/pos-context');
+    return parseOrThrow(posContextSchema, res.data?.data ?? res.data, 'POS context');
   },
 
   create: async (data: unknown): Promise<SaleOrder> => {

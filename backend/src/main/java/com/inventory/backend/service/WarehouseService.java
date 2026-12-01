@@ -3,7 +3,9 @@ package com.inventory.backend.service;
 import com.inventory.backend.dto.WarehouseDTO;
 import com.inventory.backend.dto.CreateWarehouseRequest;
 import com.inventory.backend.model.Warehouse;
+import com.inventory.backend.repository.BranchRepository;
 import com.inventory.backend.repository.WarehouseRepository;
+import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,13 +17,17 @@ import java.util.stream.Collectors;
 @Transactional
 public class WarehouseService {
     private final WarehouseRepository warehouseRepository;
+    private final BranchRepository branchRepository;
 
     public List<WarehouseDTO> listWarehouses() {
-        return warehouseRepository.findAll().stream().map(this::toDTO).collect(Collectors.toList());
+        String branchId = BranchContext.getCurrentBranchId();
+        List<Warehouse> warehouses = branchId == null ? warehouseRepository.findAll()
+                : warehouseRepository.findAllByBranch_Id(branchId);
+        return warehouses.stream().map(this::toDTO).collect(Collectors.toList());
     }
 
     public WarehouseDTO getWarehouse(Long id) {
-        return warehouseRepository.findById(id).map(this::toDTO)
+        return findWarehouse(id).map(this::toDTO)
                 .orElseThrow(() -> new IllegalArgumentException("Warehouse not found"));
     }
 
@@ -34,11 +40,14 @@ public class WarehouseService {
         w.setLocation(request.getLocation());
         w.setManagerName(request.getManagerName());
         w.setContactPhone(request.getContactPhone());
+        String branchId = BranchContext.getCurrentBranchId();
+        if (branchId != null) w.setBranch(branchRepository.findById(branchId)
+                .orElseThrow(() -> new IllegalArgumentException("Branch not found")));
         return toDTO(warehouseRepository.save(w));
     }
 
     public WarehouseDTO updateWarehouse(Long id, CreateWarehouseRequest request) {
-        Warehouse w = warehouseRepository.findById(id)
+        Warehouse w = findWarehouse(id)
                 .orElseThrow(() -> new IllegalArgumentException("Warehouse not found"));
         
         if (!w.getName().equals(request.getName()) && warehouseRepository.existsByName(request.getName())) {
@@ -53,7 +62,7 @@ public class WarehouseService {
     }
 
     public void deleteWarehouse(Long id) {
-        Warehouse w = warehouseRepository.findById(id)
+        Warehouse w = findWarehouse(id)
                 .orElseThrow(() -> new IllegalArgumentException("Warehouse not found"));
         w.setActive(false);
         warehouseRepository.save(w);
@@ -66,8 +75,18 @@ public class WarehouseService {
         dto.setLocation(w.getLocation());
         dto.setManagerName(w.getManagerName());
         dto.setContactPhone(w.getContactPhone());
+        if (w.getBranch() != null) {
+            dto.setBranchId(w.getBranch().getId());
+            dto.setBranchName(w.getBranch().getName());
+        }
         dto.setActive(w.isActive());
         dto.setCreatedAt(w.getCreatedAt());
         return dto;
+    }
+
+    private java.util.Optional<Warehouse> findWarehouse(Long id) {
+        String branchId = BranchContext.getCurrentBranchId();
+        return branchId == null ? warehouseRepository.findById(id)
+                : warehouseRepository.findByIdAndBranch_Id(id, branchId);
     }
 }

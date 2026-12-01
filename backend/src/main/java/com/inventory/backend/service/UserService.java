@@ -12,6 +12,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.inventory.backend.tenant.TenantContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -30,6 +32,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final AuditLogService auditLogService;
     private final RoleGrantPolicy roleGrantPolicy;
+    private final JdbcTemplate jdbcTemplate;
 
     public Page<UserDTO> listUsers(String search, Pageable pageable) {
         return listStaff(search, null, null, null, null, null, pageable);
@@ -127,6 +130,7 @@ public class UserService {
         Role role = roleRepo.findByName(requestedRole)
                 .orElseThrow(() -> new IllegalArgumentException("Role not found: " + req.getRoleName()));
         User user = User.builder()
+                .tenantId(TenantContext.getCurrentTenantId())
                 .username(username)
                 .firstName(req.getFirstName())
                 .lastName(req.getLastName())
@@ -337,10 +341,11 @@ public class UserService {
                 .orElseGet(() -> permissionRepo.save(Permission.builder().name(permName).build()));
     }
 
-    public void updateLastLogin(String identifier) {
-        userRepo.findByEmail(identifier)
-                .or(() -> userRepo.findByUsername(identifier))
-                .ifPresent(u -> { u.setLastLoginAt(LocalDateTime.now()); userRepo.save(u); });
+    public void updateLastLogin(User user) {
+        LocalDateTime lastLogin = LocalDateTime.now();
+        jdbcTemplate.update("update users set last_login_at = ? where id = ? and tenant_id = ?",
+                lastLogin, user.getId(), user.getTenantId());
+        user.setLastLoginAt(lastLogin);
     }
 
     private User findById(Long id) {

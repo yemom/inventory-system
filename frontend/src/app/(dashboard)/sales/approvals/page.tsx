@@ -26,6 +26,7 @@ import ErrorState from '@/components/ui/ErrorState';
 import { useToast } from '@/components/ui/ToastProvider';
 import apiClient, { fetchAllPages } from '@/lib/api/apiClient';
 import { extractErrorMessage } from '@/lib/api/response';
+import { approvalEndpoint } from '@/lib/salesApprovals';
 import { formatCurrency } from '@/lib/utils';
 
 const PENDING = 'PENDING';
@@ -88,7 +89,7 @@ export default function SaleApprovalsPage() {
     const key = `${row.id}:${kind}`;
     setWorkingKey(key);
     try {
-      await apiClient.post(`/sales/${row.id}/${kind}-${verdict}`, { note: '' });
+      await apiClient.post(approvalEndpoint(row.id, kind, verdict), { note: '' });
       toast('success',
         verdict === 'approve'
           ? `${kind === 'void' ? 'Void' : 'Refund'} approved. Stock returned to inventory.`

@@ -1,5 +1,8 @@
 package com.inventory.backend.tenant;
 
+import java.util.function.Supplier;
+import java.lang.Runnable;
+
 /**
  * Thread-local tenant context for multi-tenancy support.
  * <p>
@@ -20,7 +23,10 @@ public final class TenantContext {
     }
 
     public static void setCurrentTenantId(String tenantId) {
-        CURRENT_TENANT.set(tenantId);
+        if (tenantId == null || tenantId.isBlank()) {
+            throw new IllegalArgumentException("Tenant ID must not be blank");
+        }
+        CURRENT_TENANT.set(tenantId.trim());
     }
 
     public static String getCurrentTenantId() {
@@ -30,5 +36,26 @@ public final class TenantContext {
 
     public static void clear() {
         CURRENT_TENANT.remove();
+    }
+
+    public static <T> T callAs(String tenantId, Supplier<T> action) {
+        String previous = CURRENT_TENANT.get();
+        setCurrentTenantId(tenantId);
+        try {
+            return action.get();
+        } finally {
+            if (previous == null) {
+                clear();
+            } else {
+                setCurrentTenantId(previous);
+            }
+        }
+    }
+
+    public static void runAs(String tenantId, Runnable action) {
+        callAs(tenantId, () -> {
+            action.run();
+            return null;
+        });
     }
 }

@@ -74,7 +74,7 @@ public class ChapaTransaction {
     private Long customerId;
 
     /** Tenant/organization that owns this transaction. */
-    @Column(name = "tenant_id", nullable = false, length = 100)
+    @Column(name = "tenant_id", nullable = false, updatable = false, length = 100)
     private String tenantId = "default";
 
     /** Branch (warehouse name) the sale belongs to, when known. */

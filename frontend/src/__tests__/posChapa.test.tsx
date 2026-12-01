@@ -42,6 +42,15 @@ function renderPos() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  (salesApi.posContext as jest.Mock).mockResolvedValue({
+    organization: { id: 'default', name: 'Default Organization' },
+    branch: { id: 'default-main', name: 'Main Branch' },
+    warehouse: { id: '1', name: 'Main' },
+    cashier: { id: 1, name: 'Cashier', username: 'cashier1' },
+    currency: 'ETB', taxRate: 0.15, taxEnabled: true,
+    paymentMethods: ['CASH', 'BANK', 'CHAPA'],
+    walkInCustomerName: 'Walk-in Customer',
+  });
   chapaEnabledValue = true;
   mockedWarehouses.mockResolvedValue([{ id: 1, name: 'Main', active: true }] as any);
   mockedCreate.mockResolvedValue({ id: 77, orderNumber: 'SO-000077', finalAmount: 100, items: [] } as any);
@@ -56,7 +65,6 @@ test('Chapa payment option displayed when enabled', async () => {
   // existing manual methods remain
   expect(screen.getByText('Cash')).toBeInTheDocument();
   expect(screen.getByText('Bank')).toBeInTheDocument();
-  expect(screen.getByText('Mobile')).toBeInTheDocument();
 });
 
 test('Chapa payment option unavailable when disabled', async () => {
@@ -66,6 +74,5 @@ test('Chapa payment option unavailable when disabled', async () => {
   expect(screen.queryByText('Chapa')).not.toBeInTheDocument();
   // manual methods still available
   expect(screen.getByText('Bank')).toBeInTheDocument();
-  expect(screen.getByText('Mobile')).toBeInTheDocument();
 });
 

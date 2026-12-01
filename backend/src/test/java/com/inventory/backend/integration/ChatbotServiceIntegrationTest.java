@@ -20,6 +20,8 @@ import com.inventory.backend.security.CustomUserDetails;
 import com.inventory.backend.security.RolePermissionCatalog;
 import com.inventory.backend.service.ProductService;
 import com.inventory.backend.service.ReportService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,6 +62,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * authorisation and not about a test double.
  */
 class ChatbotServiceIntegrationTest extends BaseIntegrationTest {
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private static final long SEED = 20260913L;
 
@@ -581,31 +586,43 @@ class ChatbotServiceIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("the retention purge deletes expired conversations and keeps live ones")
     void retentionPurgesExpiredOnly() {
-        ChatConversation expired = conversationRepository.save(ChatConversation.builder()
+        ChatConversation expired = conversationRepository.saveAndFlush(ChatConversation.builder()
                 .actorType(ChatConversation.ActorType.STAFF)
                 .actorId(999999L)
                 .title("Expired")
                 .expiresAt(LocalDate.now().minusDays(1).atStartOfDay())
                 .build());
-        messageRepository.save(ChatMessage.builder()
+        expired = conversationRepository.findById(expired.getId()).orElseThrow();
+        assertTrue(entityManager.contains(expired), "expired conversation must be managed before adding messages");
+        messageRepository.saveAndFlush(ChatMessage.builder()
                 .conversation(expired)
                 .role(ChatMessage.Role.USER)
                 .content("old question")
                 .build());
+        Long expiredId = expired.getId();
 
-        ChatConversation live = conversationRepository.save(ChatConversation.builder()
+        ChatConversation live = conversationRepository.saveAndFlush(ChatConversation.builder()
                 .actorType(ChatConversation.ActorType.STAFF)
                 .actorId(888888L)
                 .title("Live")
                 .expiresAt(LocalDate.now().plusDays(30).atStartOfDay())
                 .build());
-        messageRepository.save(ChatMessage.builder()
+        live = conversationRepository.findById(live.getId()).orElseThrow();
+        assertTrue(entityManager.contains(live), "live conversation must be managed before adding messages");
+        messageRepository.saveAndFlush(ChatMessage.builder()
                 .conversation(live)
                 .role(ChatMessage.Role.USER)
                 .content("current question")
                 .build());
 
         retentionService.purgeExpired();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(auditLogRepository.findTop100ByOrderByTimestampDesc().stream()
+                        .anyMatch(log -> "CHAT_CONVERSATION_PURGED".equals(log.getAction())
+                                && String.valueOf(expiredId).equals(log.getEntityId())),
+                "expired conversation should be selected and audited by the purge");
 
         assertTrue(conversationRepository.findById(expired.getId()).isEmpty(),
                 "past its retention date a conversation is deleted, not hidden");

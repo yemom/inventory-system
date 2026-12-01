@@ -12,6 +12,7 @@ import com.inventory.backend.repository.RoleRepository;
 import com.inventory.backend.repository.SaleOrderRepository;
 import com.inventory.backend.repository.UserRepository;
 import com.inventory.backend.repository.WarehouseRepository;
+import com.inventory.backend.tenant.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,11 +76,11 @@ class ChapaIdempotencyAuthorizationIntegrationTest extends BaseIntegrationTest {
 
     private User user(String username, String tenant, Warehouse warehouse, String branch) {
         String wname = warehouse == null ? null : warehouse.getName();
-        return userRepository.save(User.builder()
+        return TenantContext.callAs(tenant, () -> userRepository.save(User.builder()
                 .username(username + System.nanoTime()).firstName("T").lastName("U")
                 .email(username + System.nanoTime() + "@example.com").passwordHash("x").role(role)
                 .status(UserStatus.ACTIVE).tenantId(tenant)
-                .warehouse(wname).branch(branch).build());
+                .warehouse(wname).branch(branch).build()));
     }
 
     private SaleOrder sale(User createdBy, Warehouse warehouse, String tenantSuffix) {
@@ -128,12 +129,14 @@ class ChapaIdempotencyAuthorizationIntegrationTest extends BaseIntegrationTest {
     @Test
     void anotherTenant_cannotRetrieve_noDisclosure() {
         String key = "k1-tenant-" + System.nanoTime();
-        User owner = user("owner", "tenantA", mainBranch, null);
-        SaleOrder sale = sale(owner, mainBranch, "A");
+        Warehouse tenantWarehouse = TenantContext.callAs("tenantA", () -> warehouseRepository.save(
+                Warehouse.builder().name("Tenant-A-" + System.nanoTime()).build()));
+        User owner = user("owner", "tenantA", tenantWarehouse, null);
+        SaleOrder sale = TenantContext.callAs("tenantA", () -> sale(owner, tenantWarehouse, "A"));
         ChapaInitializationResult first = chapaPaymentService.initialize(cmd(sale.getId(), "100.00", "ETB", key), owner, "tenantA");
         // attacker in tenantB, same key
         User attacker = user("attacker", "tenantB", mainBranch, null);
-        ChapaAccessDeniedException e = assertThrows(ChapaAccessDeniedException.class,
+        ChapaException e = assertThrows(ChapaException.class,
                 () -> chapaPaymentService.initialize(cmd(sale.getId(), "100.00", "ETB", key), attacker, "tenantB"));
         // no checkout URL or transaction details in the error
         assertFalse(e.getMessage().contains("checkout"));
@@ -211,8 +214,10 @@ class ChapaIdempotencyAuthorizationIntegrationTest extends BaseIntegrationTest {
     @Test
     void unauthorizedUser_neverGetsCheckoutUrl() {
         String key = "k1-authz-" + System.nanoTime();
-        User owner = user("owner", "tenantA", mainBranch, null);
-        SaleOrder sale = sale(owner, mainBranch, "A");
+        Warehouse tenantWarehouse = TenantContext.callAs("tenantA", () -> warehouseRepository.save(
+                Warehouse.builder().name("Tenant-A-" + System.nanoTime()).build()));
+        User owner = user("owner", "tenantA", tenantWarehouse, null);
+        SaleOrder sale = TenantContext.callAs("tenantA", () -> sale(owner, tenantWarehouse, "A"));
         chapaPaymentService.initialize(cmd(sale.getId(), "100.00", "ETB", key), owner, "tenantA");
         User otherTenant = user("other", "tenantB", mainBranch, null);
         try {
@@ -222,7 +227,7 @@ class ChapaIdempotencyAuthorizationIntegrationTest extends BaseIntegrationTest {
             // no checkout URL leaked
         }
         // cross-tenant actor cannot even initialize
-        assertThrows(ChapaAccessDeniedException.class,
+        assertThrows(ChapaException.class,
                 () -> chapaPaymentService.initialize(cmd(sale.getId(), "100.00", "ETB", "fresh-key"), otherTenant, "tenantB"));
     }
 }

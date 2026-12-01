@@ -92,15 +92,14 @@ class PayrollCalculationUnitTest {
                 .pensionEligible(false)
                 .active(true)
                 .build();
-        when(periodRepository.existsByYearAndMonth(year, month)).thenReturn(false);
         when(profileRepository.findByActiveTrue()).thenReturn(List.of(profile));
         when(taxRuleRepository.findByActiveTrueOrderByTypeAscEffectiveFromDesc()).thenReturn(List.of(
                 bracket("EMPLOYMENT_BRACKET_1", "0.10", "INFINITY", "ACCOUNTANT_REVIEW_REQUIRED")));
-        when(periodRepository.saveAndFlush(any(PayrollPeriod.class))).thenAnswer(invocation -> {
-            PayrollPeriod period = invocation.getArgument(0);
-            period.setId(10L);
-            return period;
-        });
+        PayrollPeriod insertedPeriod = PayrollPeriod.builder().id(10L).year(year).month(month)
+                .status("DRAFT").ruleVersion("2026-10; awaiting-accountant-verification").build();
+        when(periodRepository.findByYearAndMonth(year, month))
+                .thenReturn(Optional.empty(), Optional.of(insertedPeriod));
+        when(periodRepository.insertDraftIfAbsent(anyString(), eq(year), eq(month), anyString())).thenReturn(1);
         when(itemRepository.findByPayrollPeriodId(10L)).thenReturn(List.of());
 
         PayrollDTO.Period period = payrollService.createPeriod(year, month);
@@ -108,7 +107,34 @@ class PayrollCalculationUnitTest {
         assertEquals("DRAFT", period.status());
         assertTrue(period.items().isEmpty());
         assertTrue(period.ruleVersion().contains("awaiting-accountant-verification"));
+        verify(periodRepository).insertDraftIfAbsent(anyString(), eq(year), eq(month), anyString());
         verify(itemRepository, never()).save(any());
+    }
+
+    @Test
+    void repeatedPeriodCreationReturnsTheExistingTenantPeriod() {
+        PayrollPeriod existing = PayrollPeriod.builder()
+                .id(42L).year(2026).month(10).status("DRAFT").build();
+        when(periodRepository.findByYearAndMonth(2026, 10)).thenReturn(Optional.of(existing));
+        when(itemRepository.findByPayrollPeriodId(42L)).thenReturn(List.of());
+
+        PayrollDTO.Period result = payrollService.createPeriod(2026, 10);
+
+        assertEquals(42L, result.id());
+        verify(periodRepository, never()).insertDraftIfAbsent(anyString(), anyInt(), anyInt(), anyString());
+    }
+
+    @Test
+    void closedPeriodIsNotSilentlyReturnedAsARepeatCreate() {
+        PayrollPeriod existing = PayrollPeriod.builder()
+                .id(43L).year(2026).month(10).status("PAID").build();
+        when(periodRepository.findByYearAndMonth(2026, 10)).thenReturn(Optional.of(existing));
+
+        var error = assertThrows(com.inventory.backend.exception.BusinessRuleViolationException.class,
+                () -> payrollService.createPeriod(2026, 10));
+
+        assertEquals("PAYROLL_PERIOD_CLOSED", error.getCode());
+        verify(periodRepository, never()).insertDraftIfAbsent(anyString(), anyInt(), anyInt(), anyString());
     }
 
     @Test

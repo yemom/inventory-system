@@ -27,49 +27,120 @@ import axios, { AxiosRequestConfig } from 'axios';
  * `localhost` in the browser means *the browser's own machine*. Deriving from
  * `location.hostname` reaches the same server in every one of those cases.
  */
-const DEFAULT_API_PORT = '8081';
-
-function derivedBrowserBaseUrl(): string {
-  if (typeof window === 'undefined') {
-    return `http://localhost:${DEFAULT_API_PORT}/api/v1`;
+/**
+ * A missing/invalid production API configuration is a deployment fault, not
+ * something an API service should paper over with a local fallback. Failing
+ * loudly here means the build or the first request names the problem, instead
+ * of the browser silently talking to `localhost`.
+ */
+export class ApiConfigurationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ApiConfigurationError';
   }
-  const { protocol, hostname } = window.location;
-  return `${protocol}//${hostname}:${DEFAULT_API_PORT}/api/v1`;
 }
 
-/**
- * Reads an env var, treating an empty string as absent.
- *
- * <p>`??` only catches null and undefined, so an env var that is present but
- * blank — `NEXT_PUBLIC_API_BASE_URL=` in a compose file or shell export — would
- * win and produce requests against the empty string. Every request would then
- * fail with an error that names no host at all.
- */
+const DEFAULT_API_PORT = '8081';
+const DEFAULT_LOCAL_API_BASE_URL = `http://localhost:${DEFAULT_API_PORT}/api/v1`;
+const PRODUCTION_API_VARIABLE = 'NEXT_PUBLIC_API_BASE_URL';
+
+/** Reads an env var, treating an empty string as absent. */
 function envUrl(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed ? trimmed : undefined;
 }
 
-const PUBLIC_API_BASE_URL =
-  envUrl(process.env.NEXT_PUBLIC_API_BASE_URL) ?? derivedBrowserBaseUrl();
+function stripTrailingSlash(value: string): string {
+  return value.replace(/\/+$/, '');
+}
 
-const SERVER_API_BASE_URL =
-  envUrl(process.env.API_INTERNAL_BASE_URL) ?? PUBLIC_API_BASE_URL;
+function validateAbsoluteUrl(raw: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new ApiConfigurationError(
+      `${PRODUCTION_API_VARIABLE} is not a valid absolute URL: "${raw}". ` +
+        'Set it to the production API base, for example https://inventory-system-vxcz.onrender.com/api/v1.',
+    );
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new ApiConfigurationError(
+      `${PRODUCTION_API_VARIABLE} must use http or https (received "${parsed.protocol}").`,
+    );
+  }
+  return stripTrailingSlash(parsed.toString());
+}
 
-export const getApiBaseUrl = (): string =>
-  typeof window === 'undefined' ? SERVER_API_BASE_URL : PUBLIC_API_BASE_URL;
+/** Local development only: derive the API host from the page origin. */
+function derivedBrowserBaseUrl(): string {
+  if (typeof window === 'undefined') {
+    return DEFAULT_LOCAL_API_BASE_URL;
+  }
+  const { protocol, hostname } = window.location;
+  return `${protocol}//${hostname}:${DEFAULT_API_PORT}/api/v1`;
+}
 
-/**
- * ------------------------------------------------------------
- * Session expiry notification
- * ------------------------------------------------------------
- * On a 401 the axios interceptor clears the stored token/user and
- * broadcasts this event. AuthProvider listens for it and clears the
- * in-app user state, which makes the dashboard layout soft-redirect
- * to /login. Using an event + router navigation (instead of
- * window.location) avoids aborting the in-flight request, which
- * surfaced as a confusing "AxiosError: Network Error".
- */
+const LOCAL_HOST_PATTERN = /(^|\/\/)(localhost|127\.0\.0\.1|0\.0\.0\.0|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/i;
+
+function assertNotLocalUrl(url: string): void {
+  if (LOCAL_HOST_PATTERN.test(url)) {
+    throw new ApiConfigurationError(
+      `${PRODUCTION_API_VARIABLE} points at a local/private address in a production build: "${url}". ` +
+        'The deployed frontend must call the production Render API, not localhost. ' +
+        'Set NEXT_PUBLIC_API_BASE_URL=https://inventory-system-vxcz.onrender.com/api/v1 at build time and redeploy.',
+    );
+  }
+}
+
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+
+/** Resolve the single public/browser API base URL. */
+function resolvePublicApiBaseUrl(): string {
+  const configured = envUrl(process.env[PRODUCTION_API_VARIABLE]);
+  if (configured) return validateAbsoluteUrl(configured);
+  if (IS_PRODUCTION) {
+    // Production build time (SSR): do not bake in a fake local URL. The browser
+    // will refuse to run without the real value; getApiBaseUrl() reports why.
+    return '';
+  }
+  // Local development / automated tests: derive from the page origin.
+  return derivedBrowserBaseUrl();
+}
+
+const PUBLIC_API_BASE_URL = resolvePublicApiBaseUrl();
+
+/** Server-side-only base URL, never sent to the browser. */
+function resolveServerApiBaseUrl(): string {
+  const internal = envUrl(process.env.API_INTERNAL_BASE_URL);
+  if (!internal) return PUBLIC_API_BASE_URL;
+  return validateAbsoluteUrl(internal);
+}
+
+const SERVER_API_BASE_URL = resolveServerApiBaseUrl();
+
+/** Validate production configuration on the browser, where it actually matters. */
+function assertProductionBrowserConfiguration(): void {
+  if (!IS_PRODUCTION || typeof window === 'undefined') return;
+  if (!PUBLIC_API_BASE_URL) {
+    throw new ApiConfigurationError(
+      `${PRODUCTION_API_VARIABLE} is missing in the deployed frontend. ` +
+        'Set it to https://inventory-system-vxcz.onrender.com/api/v1 at build time and redeploy. ' +
+        'NEXT_PUBLIC_* variables are inlined at build time, so changing the value requires a new deployment.',
+    );
+  }
+  // A local production-like build (Docker Compose) is served over plain http;
+  // a deployed frontend is https and must never be configured with a local API.
+  if (window.location.protocol === 'https:') {
+    assertNotLocalUrl(PUBLIC_API_BASE_URL);
+  }
+}
+
+export const getApiBaseUrl = (): string => {
+  if (typeof window === 'undefined') return SERVER_API_BASE_URL;
+  assertProductionBrowserConfiguration();
+  return PUBLIC_API_BASE_URL;
+};
 export const SESSION_EXPIRED_EVENT = 'stockflow:session-expired';
 
 /**
@@ -113,6 +184,13 @@ apiClient.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('auth_token');
     if (token) config.headers.Authorization = `Bearer ${token}`;
+    try {
+      const user = JSON.parse(localStorage.getItem('auth_user') ?? 'null') as { id?: number } | null;
+      const branchId = user?.id == null ? null : localStorage.getItem(`stockflow_branch_${user.id}`);
+      if (branchId) config.headers['X-Branch-Id'] = branchId;
+    } catch {
+      // A malformed local profile must not prevent normal API requests.
+    }
   }
   return config;
 });

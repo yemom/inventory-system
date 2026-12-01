@@ -111,37 +111,33 @@ class SaleWarehouseSelectionIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("a sale with no warehouse is refused as 409, never as a 500")
-    void missingWarehouseIsAConflictNotAServerError() throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/sales")
+    @DisplayName("a sale with no warehouse uses the backend-resolved default selling warehouse")
+    void missingWarehouseUsesResolvedDefault() throws Exception {
+        mockMvc.perform(post("/api/v1/sales")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(saleBody(null)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("a sale naming a warehouse that does not match the resolved selling warehouse is rejected")
+    void warehouseMismatchIsRejected() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/sales")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(saleBody(999999L)))
                 .andExpect(status().isConflict())
                 .andReturn();
 
         var body = json.readTree(result.getResponse()
                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
-
-        // The code is what a client branches on; the message is what a person
-        // reads. Both have to be actionable, and neither may carry internals.
-        assertEquals("WAREHOUSE_REQUIRED", body.path("code").asText(),
-                "a machine-readable code so the till can offer the picker");
-        assertTrue(body.path("message").asText().toLowerCase().contains("warehouse"),
-                "the message must name the missing input");
-        assertTrue(!body.path("message").asText().contains("Exception"),
-                "no stack trace or internal type may reach the caller");
+        assertEquals("WAREHOUSE_MISMATCH", body.path("code").asText());
+        assertTrue(body.path("message").asText().toLowerCase().contains("warehouse"));
+        assertTrue(!body.path("message").asText().contains("Exception"));
     }
 
-    @Test
-    @DisplayName("a sale naming a warehouse that does not exist is a 400, not a 500")
-    void unknownWarehouseIsABadRequest() throws Exception {
-        mockMvc.perform(post("/api/v1/sales")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(saleBody(999999L)))
-                .andExpect(status().isBadRequest());
-    }
+
 
     private String saleBody(Long warehouseId) throws Exception {
         CreateSaleOrderItem item = new CreateSaleOrderItem();

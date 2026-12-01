@@ -45,7 +45,9 @@ export const paymentsApi = {
    * would make a ledger that silently disagrees with the reports behind it.
    */
   list: async (params: Record<string, unknown> = {}): Promise<any[]> => {
-    return fetchAllPages('/payments', { params });
+    // fetchAllPages adds page/size itself; nesting the caller's filters one
+    // level down produced `params[from]=...` and silently dropped them.
+    return fetchAllPages('/payments', params);
   },
 
   /** Money received from a customer against a sale order. */

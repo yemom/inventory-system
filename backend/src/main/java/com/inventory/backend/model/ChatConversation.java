@@ -40,7 +40,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ChatConversation {
+public class ChatConversation extends TenantScopedEntity {
 
     /** Who this conversation belongs to. */
     public enum ActorType {

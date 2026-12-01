@@ -1,20 +1,18 @@
 /**
- * The API address must be reachable from whatever machine is running the
- * browser.
+ * API base URL resolution.
  *
- * This was a real production failure: the bundle had
- * `http://localhost:8081/api/v1` compiled into it, a colleague opened the app
- * from their own machine, and every single request failed with
- * `net::ERR_CONNECTION_REFUSED`. Nothing on screen explained why — the page
- * rendered perfectly, and `localhost` in a browser means *that browser's own
- * machine*, not the server.
- *
- * So the rule under test: when nothing is configured, the address is derived
- * from the page's origin, which reaches the same server from any machine on
- * that host.
+ * Production MUST read NEXT_PUBLIC_API_BASE_URL. It must never silently fall
+ * back to localhost, and a missing/invalid production value must fail loudly
+ * with a diagnostic that names the variable and the required redeployment.
+ * Development keeps its intended local backend, derived from the page origin
+ * so the browser reaches the same host on localhost or on a LAN address.
  */
 describe('API base URL resolution', () => {
   const originalLocation = window.location;
+  const originalNodeEnv = process.env.NODE_ENV;
+  const setNodeEnv = (value: string) => Object.defineProperty(process.env, 'NODE_ENV', { value, configurable: true, writable: true });
+  const originalApiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+  const originalInternal = process.env.API_INTERNAL_BASE_URL;
 
   afterEach(() => {
     jest.resetModules();
@@ -22,10 +20,13 @@ describe('API base URL resolution', () => {
       configurable: true,
       value: originalLocation,
     });
-    delete process.env.NEXT_PUBLIC_API_BASE_URL;
+    setNodeEnv(originalNodeEnv);
+    if (originalApiBase === undefined) delete process.env.NEXT_PUBLIC_API_BASE_URL;
+    else process.env.NEXT_PUBLIC_API_BASE_URL = originalApiBase;
+    if (originalInternal === undefined) delete process.env.API_INTERNAL_BASE_URL;
+    else process.env.API_INTERNAL_BASE_URL = originalInternal;
   });
 
-  /** Pretend the page is served from `origin`. */
   function serveFrom(origin: string) {
     const url = new URL(origin);
     Object.defineProperty(window, 'location', {
@@ -40,53 +41,76 @@ describe('API base URL resolution', () => {
     return getApiBaseUrl();
   }
 
-  it('derives the API host from the page origin when nothing is configured', async () => {
+  it('uses the configured production URL verbatim', async () => {
+    setNodeEnv('production');
+    process.env.NEXT_PUBLIC_API_BASE_URL = 'https://inventory-system-vxcz.onrender.com/api/v1';
+    serveFrom('https://yemom-inventory-system.vercel.app');
+
+    expect(await resolveBrowserUrl()).toBe(
+      'https://inventory-system-vxcz.onrender.com/api/v1',
+    );
+  });
+
+  it('refuses a localhost URL in a production build', async () => {
+    setNodeEnv('production');
+    process.env.NEXT_PUBLIC_API_BASE_URL = 'http://localhost:8081/api/v1';
+    serveFrom('https://yemom-inventory-system.vercel.app');
+
+    await expect(resolveBrowserUrl()).rejects.toThrow(/localhost|local\/private/i);
+  });
+
+  it('reports a missing production configuration clearly', async () => {
+    setNodeEnv('production');
+    delete process.env.NEXT_PUBLIC_API_BASE_URL;
+    serveFrom('https://yemom-inventory-system.vercel.app');
+
+    await expect(resolveBrowserUrl()).rejects.toThrow(/NEXT_PUBLIC_API_BASE_URL/);
+  });
+
+  it('reports a relative/invalid production configuration clearly', async () => {
+    setNodeEnv('production');
+    process.env.NEXT_PUBLIC_API_BASE_URL = '/api/v1';
+    serveFrom('https://yemom-inventory-system.vercel.app');
+
+    await expect(resolveBrowserUrl()).rejects.toThrow(/absolute URL/i);
+  });
+
+  it('derives the local API host from the page origin in development', async () => {
+    setNodeEnv('development');
     delete process.env.NEXT_PUBLIC_API_BASE_URL;
     serveFrom('http://192.168.137.1:3000/products');
 
-    // The bug: this used to be http://localhost:8081/api/v1, which is a
-    // different machine entirely.
     expect(await resolveBrowserUrl()).toBe('http://192.168.137.1:8081/api/v1');
+    expect(await resolveBrowserUrl()).not.toContain('localhost');
   });
 
-  it('works from localhost too, without special-casing it', async () => {
+  it('uses localhost when the dev page is on localhost', async () => {
+    setNodeEnv('development');
     delete process.env.NEXT_PUBLIC_API_BASE_URL;
     serveFrom('http://localhost:3000/dashboard');
 
     expect(await resolveBrowserUrl()).toBe('http://localhost:8081/api/v1');
   });
 
-  it('keeps the protocol of the page it was served from', async () => {
-    delete process.env.NEXT_PUBLIC_API_BASE_URL;
-    serveFrom('https://stockflow.example.com');
-
-    // An https page may not call an http API: the browser blocks it as mixed
-    // content, so the protocol has to follow the page.
-    expect(await resolveBrowserUrl()).toBe('https://stockflow.example.com:8081/api/v1');
-  });
-
-  it('lets an explicit URL win over the derived one', async () => {
-    // Production must be able to name a different API host from the frontend.
-    process.env.NEXT_PUBLIC_API_BASE_URL = 'https://api.stockflow.example.com/api/v1';
-    serveFrom('http://192.168.137.1:3000');
-
-    expect(await resolveBrowserUrl()).toBe('https://api.stockflow.example.com/api/v1');
-  });
-
-  it('never returns a bare localhost to a browser on another machine', async () => {
-    delete process.env.NEXT_PUBLIC_API_BASE_URL;
-    serveFrom('http://192.168.137.1:3000');
-
-    const resolved = await resolveBrowserUrl();
-    expect(resolved).not.toContain('localhost');
-  });
-
-  it('ignores an env var that is present but empty', async () => {
-    // `NEXT_PUBLIC_API_BASE_URL=` in a compose file sets an empty string, which
-    // `??` does not catch: it would win and send every request to "".
+  it('ignores an empty env var', async () => {
+    setNodeEnv('development');
     process.env.NEXT_PUBLIC_API_BASE_URL = '';
-    serveFrom('http://192.168.137.1:3000');
+    serveFrom('http://localhost:3000');
 
-    expect(await resolveBrowserUrl()).toBe('http://192.168.137.1:8081/api/v1');
+    expect(await resolveBrowserUrl()).toBe('http://localhost:8081/api/v1');
+  });
+
+  it('uses the server-side internal URL for server requests', async () => {
+    setNodeEnv('development');
+    process.env.NEXT_PUBLIC_API_BASE_URL = 'http://localhost:8081/api/v1';
+    process.env.API_INTERNAL_BASE_URL = 'http://backend:8080/api/v1';
+    jest.resetModules();
+    // Simulate a server-side module load (no browser window).
+    const originalWindow = global.window;
+    // @ts-expect-error deliberately undefined for this assertion
+    delete global.window;
+    const { getApiBaseUrl } = await import('@/lib/api/apiClient');
+    expect(getApiBaseUrl()).toBe('http://backend:8080/api/v1');
+    global.window = originalWindow;
   });
 });

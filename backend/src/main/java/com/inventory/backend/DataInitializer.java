@@ -6,12 +6,16 @@ import com.inventory.backend.model.Role;
 import com.inventory.backend.model.User;
 import com.inventory.backend.model.UserStatus;
 import com.inventory.backend.model.Warehouse;
+import com.inventory.backend.model.Organization;
+import com.inventory.backend.model.Branch;
 import com.inventory.backend.security.RolePermissionCatalog;
 import com.inventory.backend.repository.CategoryRepository;
 import com.inventory.backend.repository.PermissionRepository;
 import com.inventory.backend.repository.RoleRepository;
 import com.inventory.backend.repository.UserRepository;
 import com.inventory.backend.repository.WarehouseRepository;
+import com.inventory.backend.repository.OrganizationRepository;
+import com.inventory.backend.repository.BranchRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,6 +36,8 @@ public class DataInitializer implements CommandLineRunner {
     private final UserRepository userRepository;
     private final PermissionRepository permissionRepository;
     private final WarehouseRepository warehouseRepository;
+    private final OrganizationRepository organizationRepository;
+    private final BranchRepository branchRepository;
     private final CategoryRepository categoryRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -50,6 +56,9 @@ public class DataInitializer implements CommandLineRunner {
 
     @Value("${app.super-admin.first-name:${SUPER_ADMIN_FIRST_NAME:Super}}")
     private String superAdminFirstName;
+
+    @Value("${app.super-admin.refresh-password:false}")
+    private boolean refreshAdminPassword;
 
     @Value("${app.super-admin.last-name:${SUPER_ADMIN_LAST_NAME:Admin}}")
     private String superAdminLastName;
@@ -85,6 +94,23 @@ public class DataInitializer implements CommandLineRunner {
         // the assignable set, so no new account is ever created with it.
         ensureRole(RolePermissionCatalog.STOREKEEPER, allPermissions);
 
+        Organization defaultOrganization = organizationRepository.findById("default").orElseGet(() -> {
+            Organization organization = new Organization();
+            organization.setTenantId("default");
+            organization.setName("Default Organization");
+            organization.setSlug("default");
+            return organizationRepository.save(organization);
+        });
+        Branch defaultBranch = branchRepository.findById("default-main").orElseGet(() -> {
+            Branch branch = new Branch();
+            branch.setId("default-main");
+            branch.setTenantId("default");
+            branch.setOrganization(defaultOrganization);
+            branch.setCode("MAIN");
+            branch.setName("Main Branch");
+            return branchRepository.save(branch);
+        });
+
         // 2b. At least one warehouse.
         //
         // Sales and purchases now name the warehouse the goods come from or go
@@ -97,9 +123,27 @@ public class DataInitializer implements CommandLineRunner {
             main.setName("Main Warehouse");
             main.setLocation("Head office");
             main.setActive(true);
+            main.setBranch(defaultBranch);
             warehouseRepository.save(main);
             log.info("  Created the default warehouse 'Main Warehouse'. "
                     + "Stock movements will be attributed to it until another is added.");
+        }
+        for (Warehouse warehouse : warehouseRepository.findAll()) {
+            if (warehouse.getBranch() == null) {
+                warehouse.setBranch(defaultBranch);
+                warehouseRepository.save(warehouse);
+            }
+        }
+
+        // Configure a default selling warehouse for the default branch when one is unambiguous.
+        if (defaultBranch.getDefaultSellingWarehouse() == null) {
+            java.util.List<Warehouse> branchWarehouses = warehouseRepository.findByBranch_IdAndActiveTrueOrderByIdAsc(defaultBranch.getId());
+            branchWarehouses = branchWarehouses.stream().filter(w -> !w.isDeleted() && w.isSellingEnabled()).toList();
+            if (branchWarehouses.size() == 1) {
+                defaultBranch.setDefaultSellingWarehouse(branchWarehouses.get(0));
+                branchRepository.save(defaultBranch);
+                log.info("  Set default selling warehouse '{}' for branch '{}'.", branchWarehouses.get(0).getName(), defaultBranch.getName());
+            }
         }
 
         // 2c. A default category, so a product can be created on a fresh install
@@ -117,11 +161,16 @@ public class DataInitializer implements CommandLineRunner {
         if (existingAdmin.isPresent()) {
             User u = existingAdmin.get();
 
-            // The password IS refreshed on every start: that is how an operator
-            // rotates the bootstrap credential, and it is why the value is never
-            // written to the log.
-            u.setPasswordHash(passwordEncoder.encode(superAdminPassword));
+            // NOTE: the password is NOT modified automatically for an existing
+            // administrator. Rotating the bootstrap credential is a deliberate
+            // act (set app.super-admin.refresh-password=true explicitly).
+            if (refreshAdminPassword) {
+                u.setPasswordHash(passwordEncoder.encode(superAdminPassword));
+                log.info("  Refreshed Super Admin password for '{}' ({}).", superAdminUsername, u.getEmail());
+            }
             u.setStatus(UserStatus.ACTIVE);
+            if (u.getBranchEntity() == null) { u.setBranchEntity(defaultBranch); }
+            if (u.getTenantId() == null || u.getTenantId().isBlank()) { u.setTenantId(defaultOrganization.getTenantId()); }
 
             // The email is NOT overwritten once set. It used to be, which meant
             // any process starting the app without SUPER_ADMIN_EMAIL silently
@@ -150,6 +199,8 @@ public class DataInitializer implements CommandLineRunner {
                     .passwordHash(passwordEncoder.encode(superAdminPassword))
                     .role(adminRole)
                     .status(UserStatus.ACTIVE)
+                    .branchEntity(defaultBranch)
+                    .tenantId(defaultOrganization.getTenantId())
                     .build();
             userRepository.save(u);
             log.info("  Created initial Super Admin: {} ({})", superAdminUsername, superAdminEmail);

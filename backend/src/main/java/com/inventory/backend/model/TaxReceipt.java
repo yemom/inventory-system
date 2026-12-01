@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "tax_receipts")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class TaxReceipt {
+public class TaxReceipt extends TenantScopedEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String receiptName;

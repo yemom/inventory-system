@@ -29,7 +29,7 @@ import java.time.LocalDateTime;
                 @Index(name = "idx_ai_query_log_created", columnList = "created_at")
         })
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class AiQueryLog {
+public class AiQueryLog extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
