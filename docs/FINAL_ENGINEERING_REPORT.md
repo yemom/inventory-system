@@ -99,8 +99,7 @@ Cash tender/change are validated server-side.
 - Frontend: 30 suites / 279 Jest tests pass; type-check passes; lint has 0
   errors; a production build with the Render API URL succeeds and the bundle
   contains no localhost API URL.
-- Chrome Playwright E2E: see the final response/E2E log; executed against an
-  isolated loopback database, never production.
+- Chrome Playwright E2E: 5/5 pass against an isolated loopback PostgreSQL (auth flows + create inventory, sell through POS, verify persisted branch, warehouse, order number and stock deduction, then clean up). Never production.
 - No test was disabled or weakened to hide a failure; tests whose contract was
   intentionally changed were updated to assert the new, stricter behavior.
 
