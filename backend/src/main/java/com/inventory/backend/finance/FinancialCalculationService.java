@@ -2,6 +2,7 @@ package com.inventory.backend.finance;
 
 import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
+import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -182,7 +183,8 @@ public class FinancialCalculationService {
         }
 
         long paymentCount = paymentRepository.search(start, end, null, null,
-                Payment.STATUS_COMPLETED, org.springframework.data.domain.Pageable.unpaged()).getTotalElements();
+                Payment.STATUS_COMPLETED, BranchContext.getCurrentBranchId(),
+                org.springframework.data.domain.Pageable.unpaged()).getTotalElements();
 
         boolean insufficient = sales.isEmpty() && salesReturns.isEmpty()
                 && expenses.isEmpty() && purchaseReceived.signum() == 0;

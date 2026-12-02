@@ -30,6 +30,14 @@ import StatCard from '@/components/ui/StatCard';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { usersApi } from '@/lib/api/usersApi';
+import apiClient from '@/lib/api/apiClient';
+
+interface BranchOption {
+  id: string;
+  code: string;
+  name: string;
+  active: boolean;
+}
 
 type StaffStatus = 'ACTIVE' | 'INACTIVE';
 
@@ -48,6 +56,7 @@ interface StaffMember {
   employeeId?: string;
   jobTitle?: string;
   department?: string;
+  branchId?: string;
   branch?: string;
   warehouse?: string;
   dateJoined?: string;
@@ -112,6 +121,7 @@ const emptyForm = {
   department: '',
   roleName: 'CASHIER',  // replaced on openCreate with an assignable role
   dateJoined: new Date().toISOString().slice(0, 10),
+  branchId: '',
   branch: '',
   warehouse: '',
   username: '',
@@ -127,6 +137,7 @@ export default function StaffManagementPage() {
   const { hasPermission, user } = useAuth();
   const { toast } = useToast();
   const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [branchOptions, setBranchOptions] = useState<BranchOption[]>([]);
   const [stats, setStats] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
@@ -209,6 +220,19 @@ export default function StaffManagementPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, filters]);
 
+  useEffect(() => {
+    if (!hasPermission('SETTINGS_VIEW') && user?.role !== 'SUPER_ADMIN') return;
+    let mounted = true;
+    void apiClient.get<BranchOption[]>('/organizations/branches').then(({ data }) => {
+      if (mounted && Array.isArray(data)) {
+        setBranchOptions(data.filter((b) => b.active));
+      }
+    }).catch(() => {
+      if (mounted) setBranchOptions([]);
+    });
+    return () => { mounted = false; };
+  }, [hasPermission, user?.role]);
+
   const updateFilter = (name: string, value: string) => {
     setPage(0);
     setFilters(prev => ({ ...prev, [name]: value }));
@@ -238,6 +262,7 @@ export default function StaffManagementPage() {
       department: member.department || '',
       roleName: member.role || 'CASHIER',
       dateJoined: member.dateJoined || '',
+      branchId: member.branchId || '',
       branch: member.branch || '',
       warehouse: member.warehouse || '',
       username: member.username || '',
@@ -547,7 +572,20 @@ export default function StaffManagementPage() {
               options={roleOptions}
             />
               <Input label="Date Joined *" type="date" value={form.dateJoined} onChange={e => setForm({ ...form, dateJoined: e.target.value })} />
-              <Input label="Branch" value={form.branch} onChange={e => setForm({ ...form, branch: e.target.value })} />
+              {branchOptions.length > 0 ? (
+                <Select
+                  label="Branch"
+                  placeholder="Select branch"
+                  value={form.branchId}
+                  onChange={e => {
+                    const selected = branchOptions.find(b => b.id === e.target.value);
+                    setForm({ ...form, branchId: e.target.value, branch: selected?.name || '' });
+                  }}
+                  options={branchOptions.map(b => ({ label: `${b.name} (${b.code})`, value: b.id }))}
+                />
+              ) : (
+                <Input label="Branch" value={form.branch} onChange={e => setForm({ ...form, branch: e.target.value })} />
+              )}
               <Input label="Warehouse" value={form.warehouse} onChange={e => setForm({ ...form, warehouse: e.target.value })} />
             </div>
           </section>

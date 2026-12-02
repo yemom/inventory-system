@@ -49,6 +49,13 @@ public class PurchaseOrder extends TenantScopedEntity {
     @JoinColumn(name = "warehouse_id")
     private Warehouse warehouse;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
+
+    @Column(name = "review_note", length = 500)
+    private String reviewNote;
+
     @Column(precision = 15, scale = 2)
     private BigDecimal totalAmount;
 
@@ -91,6 +98,13 @@ public class PurchaseOrder extends TenantScopedEntity {
     /** Discount agreed with the supplier, at order level. */
     @Column(name = "discount", precision = 15, scale = 2)
     private BigDecimal discount;
+
+    @Builder.Default
+    @Column(name = "landed_cost_total", nullable = false, precision = 15, scale = 2)
+    private BigDecimal landedCostTotal = BigDecimal.ZERO;
+
+    @Column(name = "requisition_id")
+    private Long requisitionId;
 
     @Column(name = "currency", length = 3)
     private String currency = "ETB";

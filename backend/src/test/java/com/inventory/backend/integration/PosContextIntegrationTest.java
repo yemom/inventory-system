@@ -202,6 +202,32 @@ class PosContextIntegrationTest extends BaseIntegrationTest {
         assertEquals(0, qtyInSecondary);
     }
 
+    @Test
+    @DisplayName("administrator can configure branch default selling warehouse via REST API")
+    void adminCanConfigureDefaultSellingWarehouse() throws Exception {
+        Warehouse secondary = warehouseRepository.saveAndFlush(Warehouse.builder()
+                .name("Configure Target Warehouse")
+                .location("Zone 2")
+                .branch(defaultBranch)
+                .active(true)
+                .sellingEnabled(true)
+                .isDeleted(false)
+                .build());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/v1/organizations/branches/{branchId}/default-selling-warehouse", "default-main")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("warehouseId", secondary.getId()))))
+                .andExpect(status().isOk());
+
+        var body = json.readTree(mockMvc.perform(get("/api/v1/sales/pos-context")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .path("data");
+        assertEquals(secondary.getId().longValue(), body.path("warehouse").path("id").asLong());
+    }
+
     private int extractProductQuantity(com.fasterxml.jackson.databind.JsonNode root, Long productId) {
         var content = root.path("data").path("content");
         for (var node : content) {

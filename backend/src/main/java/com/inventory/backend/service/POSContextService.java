@@ -140,7 +140,14 @@ public class POSContextService {
     /** Backend-owned branch resolution. Never trusts a branch id from the caller. */
     @Transactional(readOnly = true)
     public Branch resolveBranch(User user, String tenantId) {
-        Branch branch = user.getBranchEntity();
+        Branch branch = null;
+        String contextBranchId = com.inventory.backend.tenant.BranchContext.getCurrentBranchId();
+        if (contextBranchId != null) {
+            branch = findBranch(tenantId, contextBranchId);
+        }
+        if (branch == null) {
+            branch = user.getBranchEntity();
+        }
         if (branch == null) {
             // Fall back to a branch matching the legacy free-text branch name, without guessing.
             String legacy = trimToNull(user.getBranch());

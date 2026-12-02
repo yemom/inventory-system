@@ -1,10 +1,23 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useAuth } from '@/lib/auth/AuthProvider';
+import apiClient from '@/lib/api/apiClient';
+import { warehousesApi, Warehouse } from '@/lib/api/warehousesApi';
+
+interface BranchRow {
+  id: string;
+  code: string;
+  name: string;
+  active: boolean;
+  sellingEnabled?: boolean;
+  defaultSellingWarehouseId?: number | null;
+}
 
 const STORAGE_KEY = 'stockflow_display_settings';
 
@@ -37,13 +50,78 @@ function loadSettings(): DisplaySettings {
 
 export default function SettingsPage() {
   const { toast } = useToast();
+  const { hasPermission, user } = useAuth();
+  const canViewBranches = hasPermission('SETTINGS_VIEW') || user?.role === 'SUPER_ADMIN';
+  const canManageBranches = hasPermission('SYSTEM_SETTINGS_MANAGE') || user?.role === 'SUPER_ADMIN';
   const [form, setForm] = useState<DisplaySettings>(defaults);
   const [loaded, setLoaded] = useState(false);
+  const [branches, setBranches] = useState<BranchRow[]>([]);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [savingBranchId, setSavingBranchId] = useState<string | null>(null);
+  const [strictMakerChecker, setStrictMakerChecker] = useState<boolean>(false);
+  const [savingSecurity, setSavingSecurity] = useState(false);
+
+  const loadOrganizationSettings = useCallback(async () => {
+    if (!canViewBranches) return;
+    try {
+      const [orgRes, branchRes, warehouseRows] = await Promise.all([
+        apiClient.get<{ strictMakerChecker?: boolean }>('/organizations/current'),
+        apiClient.get<BranchRow[]>('/organizations/branches'),
+        warehousesApi.list(),
+      ]);
+      setStrictMakerChecker(Boolean(orgRes.data?.strictMakerChecker));
+      setBranches(Array.isArray(branchRes.data) ? branchRes.data : []);
+      setWarehouses(Array.isArray(warehouseRows) ? warehouseRows : []);
+    } catch {
+      // Keep page functional even if user lacks warehouse/branch list permissions.
+    }
+  }, [canViewBranches]);
 
   useEffect(() => {
     setForm(loadSettings());
     setLoaded(true);
-  }, []);
+    void loadOrganizationSettings();
+  }, [loadOrganizationSettings]);
+
+  const handleDefaultWarehouseChange = async (branchId: string, warehouseIdValue: string) => {
+    if (!warehouseIdValue) return;
+    const warehouseId = Number(warehouseIdValue);
+    if (!Number.isFinite(warehouseId)) return;
+    setSavingBranchId(branchId);
+    try {
+      const { data } = await apiClient.put<BranchRow>(
+        `/organizations/branches/${encodeURIComponent(branchId)}/default-selling-warehouse`,
+        { warehouseId },
+      );
+      setBranches((prev) =>
+        prev.map((branch) => (branch.id === branchId ? { ...branch, ...data } : branch)),
+      );
+      toast('success', 'Default selling warehouse updated');
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast('error', message || 'Failed to update default selling warehouse');
+    } finally {
+      setSavingBranchId(null);
+    }
+  };
+
+  const handleToggleStrictMakerChecker = async () => {
+    setSavingSecurity(true);
+    try {
+      const next = !strictMakerChecker;
+      const { data } = await apiClient.put<{ strictMakerChecker?: boolean }>(
+        '/organizations/current/maker-checker',
+        { strictMakerChecker: next },
+      );
+      setStrictMakerChecker(Boolean(data?.strictMakerChecker ?? next));
+      toast('success', `Strict Maker-Checker ${next ? 'enabled' : 'disabled'}`);
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast('error', message || 'Failed to update security setting');
+    } finally {
+      setSavingSecurity(false);
+    }
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,6 +193,92 @@ export default function SettingsPage() {
             </form>
           </CardContent>
         </Card>
+
+        {canViewBranches && (
+          <Card>
+            <CardHeader>
+              <h3 className="font-semibold text-gray-800 dark:text-gray-200">
+                Branches &amp; POS Default Selling Warehouse
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Configure which active warehouse fulfills POS sales for each branch. Staff assigned to a branch
+                automatically sell from its configured default selling warehouse.
+              </p>
+            </CardHeader>
+            <CardContent>
+              {branches.length === 0 ? (
+                <p className="text-sm text-gray-500">No branches configured.</p>
+              ) : (
+                <div className="space-y-4">
+                  {branches.map((branch) => {
+                    const candidates = warehouses.filter(
+                      (w) => w.active && (!w.branchId || w.branchId === branch.id),
+                    );
+                    return (
+                      <div
+                        key={branch.id}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-700 p-4"
+                      >
+                        <div>
+                          <p className="font-medium text-gray-900 dark:text-gray-100">
+                            {branch.name}{' '}
+                            <span className="font-mono text-xs text-gray-400">({branch.code})</span>
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {branch.active ? 'Active branch' : 'Inactive branch'}
+                          </p>
+                        </div>
+                        <div className="w-full sm:w-72">
+                          <Select
+                            label="Default Selling Warehouse"
+                            placeholder="Select warehouse"
+                            value={branch.defaultSellingWarehouseId ? String(branch.defaultSellingWarehouseId) : ''}
+                            disabled={!canManageBranches || savingBranchId === branch.id}
+                            onChange={(e) => void handleDefaultWarehouseChange(branch.id, e.target.value)}
+                            options={candidates.map((w) => ({ label: w.name, value: String(w.id) }))}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {canViewBranches && (
+          <Card>
+            <CardHeader>
+              <h3 className="font-semibold text-gray-800 dark:text-gray-200">
+                Organization Security &amp; Maker-Checker
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                When Strict Maker-Checker is enabled, even Super Admins cannot self-approve financial or
+                operational submissions they created.
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                    Strict Maker-Checker Enforcement
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Current status: {strictMakerChecker ? 'Enabled' : 'Standard (non-Super Admin enforced)'}
+                  </p>
+                </div>
+                <Button
+                  variant={strictMakerChecker ? 'secondary' : 'primary'}
+                  disabled={!canManageBranches || savingSecurity}
+                  onClick={() => void handleToggleStrictMakerChecker()}
+                >
+                  {strictMakerChecker ? 'Disable Strict Mode' : 'Enable Strict Mode'}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );

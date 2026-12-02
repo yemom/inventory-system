@@ -58,6 +58,10 @@ public class ReturnOrder extends TenantScopedEntity {
     @JoinColumn(name = "warehouse_id")
     private Warehouse warehouse;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
+
     /** Net total of the returned goods, excluding tax. */
     @Column(name = "total_amount", precision = 15, scale = 2)
     private BigDecimal totalAmount;

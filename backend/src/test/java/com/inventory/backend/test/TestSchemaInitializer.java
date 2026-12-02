@@ -4,6 +4,8 @@ import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.Profiles;
+import org.springframework.util.PlaceholderResolutionException;
 
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -25,8 +27,17 @@ public class TestSchemaInitializer implements ApplicationContextInitializer<Conf
     @Override
     public void initialize(ConfigurableApplicationContext applicationContext) {
         ConfigurableEnvironment environment = applicationContext.getEnvironment();
-        String url = environment.getProperty("spring.datasource.url");
-        if (url == null) {
+        String url;
+        try {
+            url = environment.getProperty("spring.datasource.url");
+        } catch (PlaceholderResolutionException ex) {
+            throw missingTestDatabaseException(ex);
+        }
+
+        if ((url == null || url.isBlank()) && environment.acceptsProfiles(Profiles.of("test"))) {
+            throw missingTestDatabaseException(null);
+        }
+        if (url == null || url.isBlank()) {
             return;
         }
 
@@ -40,5 +51,14 @@ public class TestSchemaInitializer implements ApplicationContextInitializer<Conf
                         "spring.jpa.properties.hibernate.default_schema", schema,
                         "spring.jpa.properties.hibernate.hbm2ddl.create_namespaces", "true"
                 )));
+    }
+
+    private static IllegalStateException missingTestDatabaseException(Throwable cause) {
+        return new IllegalStateException(
+                "TEST_DATABASE_URL (along with TEST_DATABASE_USERNAME and TEST_DATABASE_PASSWORD) is required "
+                        + "when running Spring profile 'test'. No fallback is configured so integration tests never touch "
+                        + "dev, staging, or production databases. Run ./scripts/test-backend.ps1 from the repo root "
+                        + "or export TEST_DATABASE_* first (see docs/testing.md).",
+                cause);
     }
 }

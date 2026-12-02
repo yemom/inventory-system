@@ -7,6 +7,7 @@ import com.inventory.backend.model.Role;
 import com.inventory.backend.model.User;
 import com.inventory.backend.model.UserStatus;
 import com.inventory.backend.model.Permission;
+import com.inventory.backend.repository.BranchRepository;
 import com.inventory.backend.repository.PermissionRepository;
 import com.inventory.backend.repository.RoleRepository;
 import com.inventory.backend.repository.UserRepository;
@@ -40,6 +41,9 @@ class UserServiceTest {
     private RoleRepository roleRepository;
 
     @Mock
+    private BranchRepository branchRepository;
+
+    @Mock
     private PermissionRepository permissionRepository;
 
     @Mock
@@ -71,8 +75,8 @@ class UserServiceTest {
                 .id(99L).username("manager_actor").email("manager_actor@stockflow.test")
                 .role(managerRole).status(UserStatus.ACTIVE).build();
 
-        userService = new UserService(userRepository, roleRepository, permissionRepository, passwordEncoder,
-                new AuditLogService(auditLogRepository), new RoleGrantPolicy(), jdbcTemplate);
+        userService = new UserService(userRepository, roleRepository, branchRepository, permissionRepository,
+                passwordEncoder, new AuditLogService(auditLogRepository), new RoleGrantPolicy(), jdbcTemplate);
 
         cashierRole = Role.builder().id(1L).name("CASHIER").description("Cashier Role").build();
         testUser = User.builder()

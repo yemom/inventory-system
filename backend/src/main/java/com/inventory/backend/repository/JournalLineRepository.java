@@ -41,5 +41,14 @@ public interface JournalLineRepository extends JpaRepository<JournalLine, Long> 
             @Param("accountId") Long accountId,
             @Param("date") LocalDate date);
 
+    @Query("SELECT COALESCE(SUM(jl.debit), 0) - COALESCE(SUM(jl.credit), 0) " +
+           "FROM JournalLine jl JOIN jl.journalEntry je " +
+           "WHERE jl.account.id = :accountId AND je.status = 'POSTED' " +
+           "AND je.entryDate BETWEEN :start AND :end")
+    BigDecimal computeNetBalanceBetween(
+            @Param("accountId") Long accountId,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end);
+
     boolean existsByAccountId(Long accountId);
 }

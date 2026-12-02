@@ -19,6 +19,7 @@ public class CreateUserRequest {
     @NotBlank private String employeeId;
     private String jobTitle;
     private String department;
+    private String branchId;
     private String branch;
     private String warehouse;
     @NotNull private LocalDate dateJoined;

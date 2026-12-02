@@ -6,6 +6,7 @@ import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
 import com.inventory.backend.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class PayrollService {
     private final TaxRuleRepository ruleRepository;
     private final PaymentRepository paymentRepository;
     private final AuditLogService auditLogService;
+    private final ObjectProvider<AccountingService> accountingServiceProvider;
 
     @Transactional(readOnly = true)
     public List<PayrollDTO.Profile> profiles() {
@@ -115,7 +117,7 @@ public class PayrollService {
 
     @Transactional
     public PayrollDTO.Period finalizePeriod(Long id) {
-        PayrollPeriod period = periodRepository.findById(id)
+        PayrollPeriod period = periodRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Payroll period not found: id=" + id));
         if ("FINALIZED".equals(period.getStatus()) || "PAID".equals(period.getStatus())) {
             throw new IllegalArgumentException("This payroll period is already " + period.getStatus().toLowerCase() + ".");
@@ -154,13 +156,17 @@ public class PayrollService {
         period.setFinalizedBy(currentUser());
         period.setRuleVersion(ruleVersion(month));
         periodRepository.save(period);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPayrollAccrualJournal(period, currentUser());
+        }
         audit("PAYROLL_FINALIZED", "PAYROLL_PERIOD", id, period.getYear() + "-" + period.getMonth());
         return period(period, true);
     }
 
     @Transactional
     public PayrollDTO.Period payPeriod(Long id) {
-        PayrollPeriod period = periodRepository.findById(id)
+        PayrollPeriod period = periodRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Payroll period not found: id=" + id));
         if ("PAID".equals(period.getStatus())) {
             throw new IllegalArgumentException("This payroll period has already been paid.");
@@ -189,6 +195,10 @@ public class PayrollService {
         period.setPaidAt(LocalDateTime.now());
         period.setPaidBy(actor);
         periodRepository.save(period);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPayrollDisbursementJournal(period, actor);
+        }
 
         audit("PAYROLL_PAID", "PAYROLL_PERIOD", id, period.getYear() + "-" + period.getMonth());
         return period(period, true);

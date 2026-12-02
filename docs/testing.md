@@ -8,9 +8,16 @@ profile requires `TEST_DATABASE_URL`, `TEST_DATABASE_USERNAME`, and
 variables at development, staging, or production data. GitHub Actions provides
 an ephemeral PostgreSQL 16 service for each job.
 
-From `backend/`, run the normal Maven wrapper commands with the three test-only
-variables set in the shell. The suite includes a Flyway migration check that
-creates and drops temporary databases, so the test database user must have
+From the repository root, you can run the full backend test suite against an
+isolated, automatically cleaned-up PostgreSQL 16 container via:
+
+```powershell
+.\scripts\test-backend.ps1
+```
+
+Or from `backend/`, run the normal Maven wrapper commands with the three
+test-only variables set in the shell. The suite includes a Flyway migration check
+that creates and drops temporary databases, so the test database user must have
 permission to create databases.
 
 ## Google Chrome end-to-end tests

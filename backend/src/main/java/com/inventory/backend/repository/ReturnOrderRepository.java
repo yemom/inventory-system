@@ -24,11 +24,29 @@ public interface ReturnOrderRepository extends JpaRepository<ReturnOrder, Long> 
             LEFT JOIN FETCH r.supplier
             WHERE (CAST(:type AS java.lang.String) IS NULL OR r.returnType = :type)
               AND (CAST(:status AS java.lang.String) IS NULL OR r.status = :status)
+              AND (CAST(:branchId AS string) IS NULL OR r.branch.id = CAST(:branchId AS string))
             ORDER BY r.createdAt DESC
             """)
     Page<ReturnOrder> search(@Param("type") String type,
                              @Param("status") String status,
+                             @Param("branchId") String branchId,
                              Pageable pageable);
+
+    @Query("""
+            SELECT DISTINCT r FROM ReturnOrder r
+            LEFT JOIN FETCH r.items i
+            LEFT JOIN FETCH i.product
+            LEFT JOIN FETCH r.customer
+            LEFT JOIN FETCH r.supplier
+            WHERE r.status = :status
+              AND (CAST(:branchId AS string) IS NULL OR r.branch.id = CAST(:branchId AS string))
+            ORDER BY r.createdAt ASC
+            """)
+    Page<ReturnOrder> findPendingInBranch(@Param("status") String status,
+                                          @Param("branchId") String branchId,
+                                          Pageable pageable);
+
+    Optional<ReturnOrder> findByIdAndBranch_Id(Long id, String branchId);
 
     /** Approved sales returns in a period — the figure that reduces net sales. */
     @Query("""

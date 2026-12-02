@@ -40,8 +40,12 @@ public class CustomUserDetailsService implements UserDetailsService {
         if (tenantId == null || tenantId.isBlank()) {
             throw new UsernameNotFoundException("No user found for identifier: " + identifier);
         }
+        String priorTenant = TenantContext.getCurrentTenantId();
         return TenantContext.callAs(tenantId, () -> {
             TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+            if (!tenantId.equals(priorTenant)) {
+                transaction.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            }
             transaction.setReadOnly(true);
             return transaction.execute(status -> {
                 User user = userRepository.findByEmail(identifier)

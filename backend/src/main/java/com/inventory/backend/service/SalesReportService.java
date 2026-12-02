@@ -161,7 +161,9 @@ public class SalesReportService {
         if (ids.isEmpty()) {
             return List.of();
         }
+        String branchId = com.inventory.backend.tenant.BranchContext.getCurrentBranchId();
         return saleOrderRepository.findByIdsWithItems(ids).stream()
+                .filter(s -> branchId == null || (s.getBranch() != null && branchId.equals(s.getBranch().getId())))
                 .sorted(Comparator.comparing(SaleOrder::getCreatedAt,
                         Comparator.nullsLast(Comparator.reverseOrder())))
                 .collect(Collectors.toList());

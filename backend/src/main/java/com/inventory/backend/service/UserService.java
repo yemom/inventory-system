@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 public class UserService {
     private final UserRepository userRepo;
     private final RoleRepository roleRepo;
+    private final BranchRepository branchRepo;
     private final PermissionRepository permissionRepo;
     private final PasswordEncoder passwordEncoder;
     private final AuditLogService auditLogService;
@@ -129,6 +130,8 @@ public class UserService {
         }
         Role role = roleRepo.findByName(requestedRole)
                 .orElseThrow(() -> new IllegalArgumentException("Role not found: " + req.getRoleName()));
+        Branch assignedBranch = resolveBranchEntity(req.getBranchId());
+        String branchLabel = assignedBranch != null ? assignedBranch.getName() : req.getBranch();
         User user = User.builder()
                 .tenantId(TenantContext.getCurrentTenantId())
                 .username(username)
@@ -143,7 +146,8 @@ public class UserService {
                 .employeeId(req.getEmployeeId())
                 .jobTitle(req.getJobTitle())
                 .department(req.getDepartment())
-                .branch(req.getBranch())
+                .branchEntity(assignedBranch)
+                .branch(branchLabel)
                 .warehouse(req.getWarehouse())
                 .dateJoined(req.getDateJoined())
                 .passwordHash(passwordEncoder.encode(req.getPassword()))
@@ -181,7 +185,14 @@ public class UserService {
         if (req.getEmployeeId() != null) user.setEmployeeId(req.getEmployeeId());
         if (req.getJobTitle() != null) user.setJobTitle(req.getJobTitle());
         if (req.getDepartment() != null) user.setDepartment(req.getDepartment());
-        if (req.getBranch() != null) user.setBranch(req.getBranch());
+        String previousBranch = user.getBranchEntity() != null ? user.getBranchEntity().getId() : user.getBranch();
+        if (req.getBranchId() != null) {
+            Branch assignedBranch = resolveBranchEntity(req.getBranchId());
+            user.setBranchEntity(assignedBranch);
+            user.setBranch(assignedBranch != null ? assignedBranch.getName() : req.getBranch());
+        } else if (req.getBranch() != null) {
+            user.setBranch(req.getBranch());
+        }
         if (req.getWarehouse() != null) user.setWarehouse(req.getWarehouse());
         if (req.getDateJoined() != null) user.setDateJoined(req.getDateJoined());
         if (req.getStatus() != null) user.setStatus(requireStatus(req.getStatus()));
@@ -197,8 +208,15 @@ public class UserService {
         }
         User saved = userRepo.save(user);
         String newRole = saved.getRole() != null ? saved.getRole().getName() : null;
-        log(actor, previousRole != null && !previousRole.equals(newRole) ? "STAFF_ROLE_UPDATED" : "STAFF_UPDATED",
-                saved, "Updated staff member " + saved.getEmployeeId());
+        String newBranch = saved.getBranchEntity() != null ? saved.getBranchEntity().getId() : saved.getBranch();
+        String action = previousRole != null && !previousRole.equals(newRole)
+                ? "STAFF_ROLE_UPDATED"
+                : (!java.util.Objects.equals(previousBranch, newBranch) ? "STAFF_BRANCH_UPDATED" : "STAFF_UPDATED");
+        auditLogService.logChange(actor != null ? actor.getId() : null,
+                actor != null ? actor.getUsername() : "system",
+                action, "USER", String.valueOf(saved.getId()),
+                "role=" + previousRole + ", branch=" + previousBranch,
+                "role=" + newRole + ", branch=" + newBranch, "SUCCESS");
         return toDTO(saved);
     }
 
@@ -348,6 +366,13 @@ public class UserService {
         user.setLastLoginAt(lastLogin);
     }
 
+    private Branch resolveBranchEntity(String branchId) {
+        if (!StringUtils.hasText(branchId)) return null;
+        String tenantId = TenantContext.getCurrentTenantId();
+        return branchRepo.findByIdAndTenantId(branchId.trim(), tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Branch not found: " + branchId));
+    }
+
     private User findById(Long id) {
         return userRepo.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("User not found: " + id));
@@ -361,7 +386,9 @@ public class UserService {
                 .fullName(u.getFullName()).email(u.getEmail()).phone(u.getPhone())
                 .gender(u.getGender()).dateOfBirth(u.getDateOfBirth()).address(u.getAddress())
                 .profilePhotoUrl(u.getProfilePhotoUrl()).employeeId(u.getEmployeeId())
-                .jobTitle(u.getJobTitle()).department(u.getDepartment()).branch(u.getBranch())
+                .jobTitle(u.getJobTitle()).department(u.getDepartment())
+                .branchId(u.getBranchEntity() != null ? u.getBranchEntity().getId() : null)
+                .branch(u.getBranchEntity() != null ? u.getBranchEntity().getName() : u.getBranch())
                 .warehouse(u.getWarehouse()).dateJoined(u.getDateJoined())
                 .role(u.getRole() != null ? u.getRole().getName() : "UNASSIGNED")
                 .permissions(permissions.stream().map(Permission::getName).sorted().collect(Collectors.toList()))

@@ -1,6 +1,8 @@
 package com.inventory.backend.repository;
 
 import com.inventory.backend.model.PayrollPeriod;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +14,10 @@ public interface PayrollPeriodRepository extends JpaRepository<PayrollPeriod, Lo
     boolean existsByYearAndMonth(int year, int month);
     Optional<PayrollPeriod> findByYearAndMonth(int year, int month);
     List<PayrollPeriod> findAllByOrderByYearDescMonthDesc();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM PayrollPeriod p WHERE p.id = :id")
+    Optional<PayrollPeriod> findByIdForUpdate(@Param("id") Long id);
 
     /**
      * Atomically reserves one tenant/year/month payroll period. PostgreSQL's

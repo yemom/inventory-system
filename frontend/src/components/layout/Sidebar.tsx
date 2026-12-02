@@ -96,6 +96,10 @@ const navItems: NavItem[] = [
       { label: 'Trial Balance', href: '/accountant/trial-balance', anyOf: ['ACCOUNTING_VIEW', 'ACCOUNTING_REPORTS_VIEW'] },
       { label: 'Accountant P&L', href: '/accountant/profit-loss', anyOf: ['ACCOUNTING_REPORTS_VIEW', 'PROFIT_LOSS_READ'] },
       { label: 'Balance Sheet', href: '/accountant/balance-sheet', anyOf: ['ACCOUNTING_REPORTS_VIEW'] },
+      { label: 'Cash Flow', href: '/accountant/cash-flow', anyOf: ['ACCOUNTING_REPORTS_VIEW', 'FINANCIAL_REPORT_VIEW'] },
+      { label: 'Fiscal Periods', href: '/accountant/periods', anyOf: ['ACCOUNTING_VIEW', 'ACCOUNTING_PERIOD_CLOSE'] },
+      { label: 'Bank & Cash', href: '/accountant/banking', anyOf: ['ACCOUNTING_VIEW', 'BANK_ACCOUNT_MANAGE', 'ACCOUNTING_RECONCILE'] },
+      { label: 'AR/AP Aging & Credit Notes', href: '/accountant/credit-notes', anyOf: ['ACCOUNTING_VIEW', 'RECEIVABLE_READ', 'PAYABLE_READ'] },
       { label: 'Reconciliation', href: '/accountant/reconciliation', anyOf: ['ACCOUNTING_RECONCILE', 'ACCOUNTING_VIEW'] },
       { label: 'Tax & Compliance', href: '/accountant/tax-compliance', anyOf: ['TAX_DASHBOARD_VIEW', 'ACCOUNTING_VIEW'] },
       { label: 'Payroll Accounting', href: '/accountant/payroll', anyOf: ['PAYROLL_SUMMARY_VIEW', 'ACCOUNTING_VIEW'] },
@@ -143,6 +147,12 @@ const navItems: NavItem[] = [
     ],
   },
   { label: 'Staff Management', href: '/staff', icon: <Shield size={18} />, anyOf: ['STAFF_VIEW', 'USER_READ'] },
+  {
+    label: 'Approvals Center',
+    href: '/approvals',
+    icon: <Shield size={18} />,
+    anyOf: ['SALE_VOID_APPROVE', 'SALE_REFUND_APPROVE', 'STOCK_ADJUSTMENT_APPROVE', 'EXPENSE_APPROVE', 'RETURN_APPROVE', 'PURCHASE_APPROVE', 'AUDIT_LOG_VIEW'],
+  },
   { label: 'Audit Logs', href: '/audit-logs', icon: <Activity size={18} />, anyOf: ['AUDIT_LOG_VIEW'] },
   { label: 'Settings', href: '/settings', icon: <Settings size={18} />, anyOf: ['SYSTEM_SETTINGS_MANAGE', 'SETTINGS_VIEW'] },
 ];

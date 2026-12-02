@@ -91,6 +91,11 @@ public class Payment extends TenantScopedEntity {
     @JoinColumn(name = "purchase_order_id")
     private PurchaseOrder purchaseOrder;
 
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
+
     @Column(precision = 15, scale = 2)
     private BigDecimal amount;
 
@@ -137,6 +142,13 @@ public class Payment extends TenantScopedEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_id")
     private User createdByUser;
+
+    @Builder.Default
+    @Column(name = "journal_synced", nullable = false)
+    private boolean journalSynced = false;
+
+    @Column(name = "bank_account_id")
+    private Long bankAccountId;
 
     @CreationTimestamp
     private LocalDateTime createdAt;

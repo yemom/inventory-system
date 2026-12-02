@@ -3,7 +3,9 @@ package com.inventory.backend.service;
 import com.inventory.backend.dto.ReturnOrderDTO;
 import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
+import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -44,6 +46,8 @@ public class ReturnService {
     private final WarehouseStockService warehouseStockService;
     private final UserRepository userRepository;
     private final AuditLogService auditLogService;
+    private final ApprovalService approvalService;
+    private final ObjectProvider<AccountingService> accountingServiceProvider;
 
     /**
      * Raises a sales return against an existing sale.
@@ -57,6 +61,10 @@ public class ReturnService {
                                          String reason, String notes) {
         SaleOrder sale = saleOrderRepository.findByIdWithDetails(saleOrderId)
                 .orElseThrow(() -> new IllegalArgumentException("Sale not found: id=" + saleOrderId));
+        String branchId = BranchContext.getCurrentBranchId();
+        if (branchId != null && (sale.getBranch() == null || !branchId.equals(sale.getBranch().getId()))) {
+            throw new IllegalArgumentException("Sale not found: id=" + saleOrderId);
+        }
         if ("CANCELLED".equals(sale.getStatus())) {
             throw new IllegalArgumentException("A cancelled sale cannot have goods returned against it.");
         }
@@ -109,6 +117,8 @@ public class ReturnService {
 
         ret.setTotalAmount(total);
         ReturnOrder saved = returnOrderRepository.save(ret);
+        approvalService.recordSubmission("RETURN", String.valueOf(saved.getId()),
+                saved.getReturnNumber(), saved.getTotalAmount(), saved.getBranch(), actor, reason);
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -124,6 +134,12 @@ public class ReturnService {
         PurchaseOrder order = purchaseOrderRepository.findById(purchaseOrderId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Purchase not found: id=" + purchaseOrderId));
+        String branchId = BranchContext.getCurrentBranchId();
+        Branch poBranch = order.getBranch() != null ? order.getBranch()
+                : (order.getWarehouse() != null ? order.getWarehouse().getBranch() : null);
+        if (branchId != null && (poBranch == null || !branchId.equals(poBranch.getId()))) {
+            throw new IllegalArgumentException("Purchase not found: id=" + purchaseOrderId);
+        }
         if (lines == null || lines.isEmpty()) {
             throw new IllegalArgumentException("A return must contain at least one line.");
         }
@@ -172,6 +188,8 @@ public class ReturnService {
 
         ret.setTotalAmount(total);
         ReturnOrder saved = returnOrderRepository.save(ret);
+        approvalService.recordSubmission("RETURN", String.valueOf(saved.getId()),
+                saved.getReturnNumber(), saved.getTotalAmount(), saved.getBranch(), actor, reason);
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -200,7 +218,7 @@ public class ReturnService {
      */
     @Transactional
     public ReturnOrderDTO approve(Long id, String note) {
-        ReturnOrder ret = returnOrderRepository.findById(id)
+        ReturnOrder ret = findReturnInSelectedBranch(id)
                 .orElseThrow(() -> new IllegalArgumentException("Return not found: id=" + id));
         if (!ReturnOrder.STATUS_PENDING.equals(ret.getStatus())) {
             throw new IllegalArgumentException(
@@ -208,6 +226,7 @@ public class ReturnService {
         }
 
         User actor = currentUser();
+        approvalService.enforceMakerChecker(ret.getRequestedBy(), actor, "RETURN");
         Warehouse warehouse = ret.getWarehouse() != null
                 ? ret.getWarehouse() : warehouseStockService.resolveDefaultWarehouse(null);
         String group = StockLedgerService.newGroup("RET-" + ret.getId());
@@ -263,6 +282,11 @@ public class ReturnService {
         ret.setApprovedAt(LocalDateTime.now());
         ret.setReviewNote(note);
         ReturnOrder saved = returnOrderRepository.save(ret);
+        approvalService.recordDecision("RETURN", String.valueOf(saved.getId()), true, actor, note);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postReturnJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -274,12 +298,13 @@ public class ReturnService {
     /** Refuses a return. No stock moves and no money changes. */
     @Transactional
     public ReturnOrderDTO reject(Long id, String note) {
-        ReturnOrder ret = returnOrderRepository.findById(id)
+        ReturnOrder ret = findReturnInSelectedBranch(id)
                 .orElseThrow(() -> new IllegalArgumentException("Return not found: id=" + id));
         if (!ReturnOrder.STATUS_PENDING.equals(ret.getStatus())) {
             throw new IllegalArgumentException("Only a pending return can be rejected.");
         }
         User actor = currentUser();
+        approvalService.enforceMakerChecker(ret.getRequestedBy(), actor, "RETURN");
         ret.setStatus(ReturnOrder.STATUS_REJECTED);
         ret.setApprovedBy(actor);
         ret.setApprovedAt(LocalDateTime.now());
@@ -297,6 +322,7 @@ public class ReturnService {
             }
         }
         ReturnOrder saved = returnOrderRepository.save(ret);
+        approvalService.recordDecision("RETURN", String.valueOf(saved.getId()), false, actor, note);
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
                 "RETURN_REJECTED", "RETURN", String.valueOf(saved.getId()),
@@ -306,13 +332,21 @@ public class ReturnService {
 
     @Transactional(readOnly = true)
     public Page<ReturnOrderDTO> search(String type, String status, Pageable pageable) {
-        return returnOrderRepository.search(type, status, pageable).map(ReturnOrderDTO::from);
+        return returnOrderRepository.search(type, status, BranchContext.getCurrentBranchId(), pageable)
+                .map(ReturnOrderDTO::from);
     }
 
     @Transactional(readOnly = true)
     public Page<ReturnOrderDTO> pending(Pageable pageable) {
-        return returnOrderRepository.findByStatusOrderByCreatedAtAsc(
-                ReturnOrder.STATUS_PENDING, pageable).map(ReturnOrderDTO::from);
+        return returnOrderRepository.findPendingInBranch(
+                ReturnOrder.STATUS_PENDING, BranchContext.getCurrentBranchId(), pageable)
+                .map(ReturnOrderDTO::from);
+    }
+
+    private java.util.Optional<ReturnOrder> findReturnInSelectedBranch(Long id) {
+        String branchId = BranchContext.getCurrentBranchId();
+        return branchId == null ? returnOrderRepository.findById(id)
+                : returnOrderRepository.findByIdAndBranch_Id(id, branchId);
     }
 
     private ReturnOrder newReturn(String type, String originalReference, String partyName,
@@ -326,6 +360,7 @@ public class ReturnService {
                 .customer(customer)
                 .supplier(supplier)
                 .warehouse(warehouse)
+                .branch(warehouse != null ? warehouse.getBranch() : null)
                 .status(ReturnOrder.STATUS_PENDING)
                 .reason(reason)
                 .notes(notes)

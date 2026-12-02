@@ -2,7 +2,10 @@ package com.inventory.backend.service;
 
 import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
+import com.inventory.backend.tenant.BranchContext;
+import com.inventory.backend.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -46,7 +49,10 @@ public class FinanceService {
     private final CustomerRepository customerRepository;
     private final SupplierRepository supplierRepository;
     private final UserRepository userRepository;
+    private final BranchRepository branchRepository;
     private final AuditLogService auditLogService;
+    private final ApprovalService approvalService;
+    private final ObjectProvider<AccountingService> accountingServiceProvider;
 
     // ── Payments ──────────────────────────────────────────────────────────────
 
@@ -70,6 +76,10 @@ public class FinanceService {
         }
         SaleOrder sale = saleOrderRepository.findByIdForUpdate(saleOrderId)
                 .orElseThrow(() -> new IllegalArgumentException("Sale not found: id=" + saleOrderId));
+        String selectedBranchId = BranchContext.getCurrentBranchId();
+        if (selectedBranchId != null && (sale.getBranch() == null || !selectedBranchId.equals(sale.getBranch().getId()))) {
+            throw new IllegalArgumentException("Sale not found: id=" + saleOrderId);
+        }
 
         BigDecimal already = paymentRepository.sumCompletedForSale(saleOrderId);
         BigDecimal invoiceTotal = nz(sale.getFinalAmount());
@@ -89,6 +99,7 @@ public class FinanceService {
                 .partyType(Payment.PARTY_CUSTOMER)
                 .customer(sale.getCustomer())
                 .saleOrder(sale)
+                .branch(sale.getBranch() != null ? sale.getBranch() : currentBranch())
                 .amount(amount)
                 .paymentMethod(method == null ? "CASH" : method.toUpperCase())
                 .status(Payment.STATUS_COMPLETED)
@@ -106,6 +117,17 @@ public class FinanceService {
         sale.setAmountPaid(paidNow);
         sale.setPaymentStatus(paidNow.compareTo(invoiceTotal) >= 0 ? "PAID" : "PARTIAL");
         saleOrderRepository.save(sale);
+
+        if (sale.getCustomer() != null && !Boolean.TRUE.equals(sale.getWalkIn())) {
+            Customer cust = sale.getCustomer();
+            cust.setOutstandingBalance(nz(cust.getOutstandingBalance()).subtract(amount).max(BigDecimal.ZERO));
+            customerRepository.save(cust);
+        }
+
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPaymentJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -134,6 +156,12 @@ public class FinanceService {
         PurchaseOrder order = purchaseOrderRepository.findById(purchaseOrderId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Purchase not found: id=" + purchaseOrderId));
+        String selectedBranchId = BranchContext.getCurrentBranchId();
+        Branch poBranch = order.getBranch() != null ? order.getBranch()
+                : (order.getWarehouse() != null ? order.getWarehouse().getBranch() : null);
+        if (selectedBranchId != null && (poBranch == null || !selectedBranchId.equals(poBranch.getId()))) {
+            throw new IllegalArgumentException("Purchase not found: id=" + purchaseOrderId);
+        }
 
         BigDecimal already = paymentRepository.sumCompletedForPurchase(purchaseOrderId);
         BigDecimal orderTotal = nz(order.getTotalAmount());
@@ -153,6 +181,7 @@ public class FinanceService {
                 .partyType(Payment.PARTY_SUPPLIER)
                 .supplier(order.getSupplier())
                 .purchaseOrder(order)
+                .branch(poBranch != null ? poBranch : currentBranch())
                 .amount(amount)
                 .paymentMethod(method == null ? "BANK_TRANSFER" : method.toUpperCase())
                 .status(Payment.STATUS_COMPLETED)
@@ -168,6 +197,17 @@ public class FinanceService {
         order.setAmountPaid(paidNow);
         order.setPaymentStatus(paidNow.compareTo(orderTotal) >= 0 ? "PAID" : "PARTIAL");
         purchaseOrderRepository.save(order);
+
+        if (order.getSupplier() != null) {
+            Supplier sup = order.getSupplier();
+            sup.setOutstandingBalance(nz(sup.getOutstandingBalance()).subtract(amount).max(BigDecimal.ZERO));
+            supplierRepository.save(sup);
+        }
+
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPaymentJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -191,6 +231,14 @@ public class FinanceService {
             throw new IllegalArgumentException("A refund must be for a positive amount.");
         }
         SaleOrder sale = saleOrderId == null ? null : saleOrderRepository.findById(saleOrderId).orElse(null);
+        String selectedBranchId = BranchContext.getCurrentBranchId();
+        if (saleOrderId != null && sale == null) {
+            throw new IllegalArgumentException("Sale not found: id=" + saleOrderId);
+        }
+        if (sale != null && selectedBranchId != null
+                && (sale.getBranch() == null || !selectedBranchId.equals(sale.getBranch().getId()))) {
+            throw new IllegalArgumentException("Sale not found: id=" + saleOrderId);
+        }
         User actor = currentUser();
 
         Payment payment = Payment.builder()
@@ -201,6 +249,7 @@ public class FinanceService {
                 .partyType(Payment.PARTY_CUSTOMER)
                 .customer(sale != null ? sale.getCustomer() : null)
                 .saleOrder(sale)
+                .branch(sale != null && sale.getBranch() != null ? sale.getBranch() : currentBranch())
                 .amount(amount)
                 .paymentMethod(method == null ? "CASH" : method.toUpperCase())
                 .status(Payment.STATUS_COMPLETED)
@@ -210,6 +259,10 @@ public class FinanceService {
                 .createdByUser(actor)
                 .build();
         Payment saved = paymentRepository.save(payment);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPaymentJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -221,7 +274,8 @@ public class FinanceService {
     @Transactional(readOnly = true)
     public Page<Payment> listPayments(LocalDateTime from, LocalDateTime to, String direction,
                                       String partyType, String status, Pageable pageable) {
-        return paymentRepository.search(from, to, direction, partyType, status, pageable);
+        return paymentRepository.search(from, to, direction, partyType, status,
+                BranchContext.getCurrentBranchId(), pageable);
     }
 
     // ── Expenses ──────────────────────────────────────────────────────────────
@@ -243,6 +297,7 @@ public class FinanceService {
             throw new IllegalArgumentException("An expense must be for a positive amount.");
         }
         User actor = currentUser();
+        Branch branch = currentBranch();
         Expense expense = Expense.builder()
                 .reference("EXP-" + System.currentTimeMillis())
                 .category(category == null || category.isBlank() ? "OTHER" : category.toUpperCase())
@@ -254,8 +309,11 @@ public class FinanceService {
                 .transactionDate(transactionDate == null ? LocalDateTime.now() : transactionDate)
                 .createdBy(actor == null ? "system" : actor.getUsername())
                 .createdByUser(actor)
+                .branch(branch)
                 .build();
         Expense saved = expenseRepository.save(expense);
+        approvalService.recordSubmission("EXPENSE", String.valueOf(saved.getId()),
+                saved.getReference(), saved.getAmount(), branch, actor, description);
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -272,7 +330,7 @@ public class FinanceService {
      */
     @Transactional
     public Expense approveExpense(Long id, String note) {
-        Expense expense = expenseRepository.findById(id)
+        Expense expense = findExpenseInSelectedBranch(id)
                 .orElseThrow(() -> new IllegalArgumentException("Expense not found: id=" + id));
         if (Expense.STATUS_APPROVED.equals(expense.getStatus())) {
             throw new IllegalArgumentException("This expense has already been approved.");
@@ -281,6 +339,7 @@ public class FinanceService {
             throw new IllegalArgumentException("This expense has been rejected and cannot be approved.");
         }
         User actor = currentUser();
+        approvalService.enforceMakerChecker(expense.getCreatedByUser(), actor, "EXPENSE");
         expense.setStatus(Expense.STATUS_APPROVED);
         expense.setApprovedBy(actor);
         expense.setApprovedAt(LocalDateTime.now());
@@ -288,6 +347,11 @@ public class FinanceService {
             expense.setNotes(expense.getNotes() == null ? note : expense.getNotes() + " | " + note);
         }
         Expense saved = expenseRepository.save(expense);
+        approvalService.recordDecision("EXPENSE", String.valueOf(saved.getId()), true, actor, note);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postExpenseJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -299,9 +363,10 @@ public class FinanceService {
     /** Refuses an expense. It never becomes an operating cost. */
     @Transactional
     public Expense rejectExpense(Long id, String note) {
-        Expense expense = expenseRepository.findById(id)
+        Expense expense = findExpenseInSelectedBranch(id)
                 .orElseThrow(() -> new IllegalArgumentException("Expense not found: id=" + id));
         User actor = currentUser();
+        approvalService.enforceMakerChecker(expense.getCreatedByUser(), actor, "EXPENSE");
         expense.setStatus(Expense.STATUS_REJECTED);
         expense.setApprovedBy(actor);
         expense.setApprovedAt(LocalDateTime.now());
@@ -309,6 +374,7 @@ public class FinanceService {
             expense.setNotes(expense.getNotes() == null ? note : expense.getNotes() + " | " + note);
         }
         Expense saved = expenseRepository.save(expense);
+        approvalService.recordDecision("EXPENSE", String.valueOf(saved.getId()), false, actor, note);
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -320,12 +386,12 @@ public class FinanceService {
     @Transactional(readOnly = true)
     public Page<Expense> listExpenses(LocalDateTime from, LocalDateTime to, String status,
                                       String category, Pageable pageable) {
-        return expenseRepository.search(from, to, status, category, pageable);
+        return expenseRepository.search(from, to, status, category, BranchContext.getCurrentBranchId(), pageable);
     }
 
     @Transactional(readOnly = true)
     public Page<Expense> pendingExpenses(Pageable pageable) {
-        return expenseRepository.findByStatusOrderByCreatedAtAsc(Expense.STATUS_PENDING, pageable);
+        return expenseRepository.findPendingInBranch(Expense.STATUS_PENDING, BranchContext.getCurrentBranchId(), pageable);
     }
 
     /**
@@ -338,13 +404,28 @@ public class FinanceService {
      */
     @Transactional
     public void deleteExpense(Long id) {
-        Expense expense = expenseRepository.findById(id)
+        Expense expense = findExpenseInSelectedBranch(id)
                 .orElseThrow(() -> new IllegalArgumentException("Expense not found: id=" + id));
         if (Expense.STATUS_APPROVED.equals(expense.getStatus())) {
             throw new IllegalArgumentException(
                     "An approved expense cannot be deleted; reject it instead so the record survives.");
         }
         expenseRepository.delete(expense);
+    }
+
+    private java.util.Optional<Expense> findExpenseInSelectedBranch(Long id) {
+        String branchId = BranchContext.getCurrentBranchId();
+        return branchId == null ? expenseRepository.findById(id)
+                : expenseRepository.findByIdAndBranch_Id(id, branchId);
+    }
+
+    private Branch currentBranch() {
+        String branchId = BranchContext.getCurrentBranchId();
+        if (branchId == null) {
+            User actor = currentUser();
+            return actor != null ? actor.getBranchEntity() : null;
+        }
+        return branchRepository.findByIdAndTenantId(branchId, TenantContext.getCurrentTenantId()).orElse(null);
     }
 
     private String nextPaymentReference() {

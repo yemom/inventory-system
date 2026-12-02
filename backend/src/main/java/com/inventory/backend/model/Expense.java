@@ -73,6 +73,11 @@ public class Expense extends TenantScopedEntity {
     @JoinColumn(name = "approved_by_id")
     private User approvedBy;
 
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
+
     private LocalDateTime approvedAt;
 
     @CreationTimestamp

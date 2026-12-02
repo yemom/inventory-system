@@ -29,6 +29,15 @@ public class AuditLog extends TenantScopedEntity {
 
     private String ipAddress;
 
+    @Column(name = "branch_id", length = 120)
+    private String branchId;
+
+    @Column(name = "correlation_id", length = 64)
+    private String correlationId;
+
+    @Column(name = "outcome", length = 24)
+    private String outcome;
+
     @CreationTimestamp
     private LocalDateTime timestamp;
 }

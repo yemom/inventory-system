@@ -9,6 +9,7 @@ import com.inventory.backend.repository.UserRepository;
 import com.inventory.backend.repository.WarehouseRepository;
 import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -35,6 +36,8 @@ public class StockMovementService {
     private final AuditLogService auditLogService;
     private final StockLedgerService ledger;
     private final WarehouseStockService warehouseStockService;
+    private final ApprovalService approvalService;
+    private final ObjectProvider<AccountingService> accountingServiceProvider;
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
@@ -70,14 +73,15 @@ public class StockMovementService {
     }
 
     public Page<StockMovementDTO> listMovements(Pageable pageable) {
-        return stockMovementRepository.findAll(pageable).map(this::toDTO);
+        return stockMovementRepository.findAllInBranch(BranchContext.getCurrentBranchId(), pageable)
+                .map(this::toDTO);
     }
 
     /** Movements awaiting a Supervisor or Manager decision, oldest first. */
     @Transactional(readOnly = true)
     public Page<StockMovementDTO> listPending(Pageable pageable) {
         return stockMovementRepository
-                .findByStatusOrderByIdAsc(StockMovement.Status.PENDING, pageable)
+                .findPendingInBranch(StockMovement.Status.PENDING, BranchContext.getCurrentBranchId(), pageable)
                 .map(this::toDTO);
     }
 
@@ -92,8 +96,8 @@ public class StockMovementService {
     @Transactional(readOnly = true)
     public Page<StockMovementDTO> search(LocalDateTime from, LocalDateTime to, Long warehouseId,
                                          String type, String status, Pageable pageable) {
-        return stockMovementRepository.search(from, to, warehouseId, type, status, pageable)
-                .map(this::toDTO);
+        return stockMovementRepository.search(from, to, warehouseId, type, status,
+                BranchContext.getCurrentBranchId(), pageable).map(this::toDTO);
     }
 
     /**
@@ -173,6 +177,9 @@ public class StockMovementService {
             StockMovement pending = ledger.recordPending(ledgerType, product.getId(),
                     warehouse.getId(), delta, request.getReference(), reason,
                     request.getNotes(), StockLedgerService.newGroup("ADJ"), actor);
+            approvalService.recordSubmission("STOCK_ADJUSTMENT", String.valueOf(pending.getId()),
+                    request.getReference() != null ? request.getReference() : "MOV-" + pending.getId(),
+                    null, warehouse.getBranch(), actor, reason);
             return toDTO(pending);
         }
 
@@ -180,6 +187,11 @@ public class StockMovementService {
                 delta, request.getReference(), reason, request.getNotes(),
                 warehouseStockService.unitCostOf(product.getId(), warehouse.getId()),
                 StockLedgerService.newGroup("MOV"), StockMovement.Status.APPROVED, actor);
+
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postInventoryAdjustmentJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -243,10 +255,16 @@ public class StockMovementService {
         StockMovement movement = findForReview(movementId);
         User actor = currentUser();
         requireAuthority("STOCK_ADJUSTMENT_APPROVE");
+        approvalService.enforceMakerChecker(movement.getCreatedBy(), actor, "STOCK_ADJUSTMENT");
 
         ledger.applyApprovedPending(movement, actor);
         movement.setReviewNote(note);
         StockMovement saved = stockMovementRepository.save(movement);
+        approvalService.recordDecision("STOCK_ADJUSTMENT", String.valueOf(saved.getId()), true, actor, note);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postInventoryAdjustmentJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -261,12 +279,14 @@ public class StockMovementService {
         StockMovement movement = findForReview(movementId);
         User actor = currentUser();
         requireAuthority("STOCK_ADJUSTMENT_APPROVE");
+        approvalService.enforceMakerChecker(movement.getCreatedBy(), actor, "STOCK_ADJUSTMENT");
 
         movement.setStatus(StockMovement.Status.REJECTED);
         movement.setApprovedAt(LocalDateTime.now());
         movement.setApprovedBy(actor);
         movement.setReviewNote(note);
         StockMovement saved = stockMovementRepository.save(movement);
+        approvalService.recordDecision("STOCK_ADJUSTMENT", String.valueOf(saved.getId()), false, actor, note);
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -313,6 +333,13 @@ public class StockMovementService {
     private StockMovement findForReview(Long movementId) {
         StockMovement movement = stockMovementRepository.findById(movementId)
                 .orElseThrow(() -> new IllegalArgumentException("Stock movement not found"));
+        String branchId = BranchContext.getCurrentBranchId();
+        String movBranch = movement.getBranch() != null ? movement.getBranch().getId()
+                : (movement.getWarehouse() != null && movement.getWarehouse().getBranch() != null
+                        ? movement.getWarehouse().getBranch().getId() : null);
+        if (branchId != null && !branchId.equals(movBranch)) {
+            throw new IllegalArgumentException("Stock movement not found");
+        }
         if (!StockMovement.Status.PENDING.equals(movement.getStatus())) {
             throw new IllegalArgumentException(
                     "Only a pending movement can be reviewed; this one is " + movement.getStatus() + ".");

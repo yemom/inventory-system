@@ -4,6 +4,7 @@ import com.inventory.backend.finance.FinancialCalculationService;
 import com.inventory.backend.finance.FinancialSummary;
 import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
+import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,9 +49,12 @@ public class ReportService {
     @Transactional(readOnly = true)
     public Map<String, Object> salesAndProfit(LocalDate from, LocalDate to, Long warehouseId,
                                               Long productId, Long customerId) {
+        String branchId = BranchContext.getCurrentBranchId();
         List<SaleOrder> sales = saleOrderRepository.findSalesForPeriod(
                 from.atStartOfDay(), to.atTime(java.time.LocalTime.MAX),
-                customerId, warehouseId, null, null, false);
+                customerId, warehouseId, null, null, false).stream()
+                .filter(s -> branchId == null || (s.getBranch() != null && branchId.equals(s.getBranch().getId())))
+                .toList();
 
         List<Map<String, Object>> rows = new ArrayList<>();
         BigDecimal revenue = BigDecimal.ZERO;
@@ -157,8 +161,14 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> purchases(LocalDate from, LocalDate to, Long supplierId, String status) {
+        String branchId = BranchContext.getCurrentBranchId();
         List<PurchaseOrder> orders = purchaseOrderRepository.findForPeriod(
-                from.atStartOfDay(), to.atTime(java.time.LocalTime.MAX), supplierId, status, null);
+                from.atStartOfDay(), to.atTime(java.time.LocalTime.MAX), supplierId, status, null).stream()
+                .filter(po -> branchId == null
+                        || (po.getBranch() != null && branchId.equals(po.getBranch().getId()))
+                        || (po.getWarehouse() != null && po.getWarehouse().getBranch() != null
+                                && branchId.equals(po.getWarehouse().getBranch().getId())))
+                .toList();
 
         List<Map<String, Object>> rows = new ArrayList<>();
         BigDecimal ordered = BigDecimal.ZERO;
@@ -212,6 +222,7 @@ public class ReportService {
         List<Payment> payments = paymentRepository.search(
                 from.atStartOfDay(), to.atTime(java.time.LocalTime.MAX),
                 null, null, Payment.STATUS_COMPLETED,
+                BranchContext.getCurrentBranchId(),
                 org.springframework.data.domain.Pageable.unpaged()).getContent();
 
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -324,9 +335,14 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> inventoryValuation(Long warehouseId) {
-        List<WarehouseStock> stock = warehouseId == null
+        String branchId = BranchContext.getCurrentBranchId();
+        List<WarehouseStock> stock = (warehouseId == null
                 ? warehouseStockRepository.findAllWithStock()
-                : warehouseStockRepository.findByWarehouseId(warehouseId);
+                : warehouseStockRepository.findByWarehouseId(warehouseId)).stream()
+                .filter(ws -> branchId == null || (ws.getWarehouse() != null
+                        && ws.getWarehouse().getBranch() != null
+                        && branchId.equals(ws.getWarehouse().getBranch().getId())))
+                .toList();
 
         List<Map<String, Object>> rows = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
@@ -375,6 +391,7 @@ public class ReportService {
         var page = stockMovementRepository.search(
                 from.atStartOfDay(), to.atTime(java.time.LocalTime.MAX),
                 warehouseId, type, StockMovement.Status.APPROVED,
+                BranchContext.getCurrentBranchId(),
                 org.springframework.data.domain.PageRequest.of(0, 2000,
                         org.springframework.data.domain.Sort.by(
                                 org.springframework.data.domain.Sort.Direction.DESC, "createdAt")));
@@ -406,8 +423,14 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> shrinkage(LocalDate from, LocalDate to) {
+        String branchId = BranchContext.getCurrentBranchId();
         List<StockMovement> losses = stockMovementRepository.findLossesBetween(
-                from.atStartOfDay(), to.atTime(java.time.LocalTime.MAX));
+                from.atStartOfDay(), to.atTime(java.time.LocalTime.MAX)).stream()
+                .filter(m -> branchId == null
+                        || (m.getBranch() != null && branchId.equals(m.getBranch().getId()))
+                        || (m.getWarehouse() != null && m.getWarehouse().getBranch() != null
+                                && branchId.equals(m.getWarehouse().getBranch().getId())))
+                .toList();
 
         List<Map<String, Object>> rows = losses.stream()
                 .map(m -> row("date", date(m.getCreatedAt()),
@@ -485,8 +508,10 @@ public class ReportService {
     @Transactional(readOnly = true)
     public Map<String, Object> receivables(LocalDate asOf) {
         LocalDateTime end = asOf.atTime(java.time.LocalTime.MAX);
+        String branchId = BranchContext.getCurrentBranchId();
         Map<String, List<SaleOrder>> byCustomer = saleOrderRepository
                 .findOutstandingReceivables(end).stream()
+                .filter(s -> branchId == null || (s.getBranch() != null && branchId.equals(s.getBranch().getId())))
                 .collect(Collectors.groupingBy(s -> s.getCustomer() != null
                         ? s.getCustomer().getName()
                         : (s.getCustomerName() == null ? "Unattributed" : s.getCustomerName())));
@@ -537,9 +562,14 @@ public class ReportService {
     @Transactional(readOnly = true)
     public Map<String, Object> payables(LocalDate asOf) {
         LocalDateTime end = asOf.atTime(java.time.LocalTime.MAX);
+        String branchId = BranchContext.getCurrentBranchId();
 
         Map<String, List<PurchaseOrder>> bySupplier = purchaseOrderRepository
                 .findOutstandingPayables(end).stream()
+                .filter(po -> branchId == null
+                        || (po.getBranch() != null && branchId.equals(po.getBranch().getId()))
+                        || (po.getWarehouse() != null && po.getWarehouse().getBranch() != null
+                                && branchId.equals(po.getWarehouse().getBranch().getId())))
                 .collect(Collectors.groupingBy(p -> p.getSupplierName() == null
                         ? "Unattributed" : p.getSupplierName()));
 
@@ -595,6 +625,7 @@ public class ReportService {
         List<StockMovement> movements = stockMovementRepository.search(
                         from.atStartOfDay(), to.atTime(java.time.LocalTime.MAX),
                         null, null, StockMovement.Status.APPROVED,
+                        BranchContext.getCurrentBranchId(),
                         org.springframework.data.domain.Pageable.ofSize(2000)).getContent()
                 .stream()
                 .filter(m -> StockMovement.TYPE_TRANSFER_OUT.equals(m.getType())
