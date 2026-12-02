@@ -5,6 +5,7 @@ import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
 import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -33,6 +34,7 @@ public class PurchaseOrderService {
     private final StockLedgerService ledger;
     private final WarehouseStockService warehouseStockService;
     private final ApprovalService approvalService;
+    private final ObjectProvider<AccountingService> accountingServiceProvider;
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
@@ -272,6 +274,27 @@ public class PurchaseOrderService {
         order.setApprovedAt(LocalDateTime.now());
         PurchaseOrder saved = purchaseOrderRepository.save(order);
 
+        BigDecimal totalOrderCost = nz(saved.getTotalAmount());
+        BigDecimal totalTax = nz(saved.getTax());
+        BigDecimal netOrderCost = totalOrderCost.subtract(totalTax).max(BigDecimal.ZERO);
+        BigDecimal ratio = netOrderCost.signum() > 0
+                ? receivedValue.divide(netOrderCost, 6, java.math.RoundingMode.HALF_UP).min(BigDecimal.ONE)
+                : BigDecimal.ONE;
+        BigDecimal receiptTax = totalTax.multiply(ratio).setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal receiptGross = receivedValue.add(receiptTax);
+        BigDecimal paidApplied = nz(saved.getAmountPaid()).min(receiptGross);
+        BigDecimal unpaidAdded = receiptGross.subtract(paidApplied).max(BigDecimal.ZERO);
+        if (saved.getSupplier() != null && unpaidAdded.signum() > 0) {
+            Supplier sup = saved.getSupplier();
+            sup.setOutstandingBalance(nz(sup.getOutstandingBalance()).add(unpaidAdded));
+            supplierRepository.save(sup);
+        }
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPurchaseReceiptJournal(saved, receivedValue, receiptTax, paidApplied,
+                    String.valueOf(saved.getId()), actor);
+        }
+
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
                 "PURCHASE_RECEIVED", "PURCHASE", String.valueOf(saved.getId()),
@@ -302,6 +325,7 @@ public class PurchaseOrderService {
         Warehouse warehouse = order.getWarehouse() != null
                 ? order.getWarehouse() : warehouseStockService.resolveDefaultWarehouse(null);
         String group = StockLedgerService.newGroup("PO-" + order.getId());
+        BigDecimal partialValue = BigDecimal.ZERO;
 
         for (PurchaseOrderItem item : order.getItems()) {
             Integer requested = quantitiesByLineId.get(item.getId());
@@ -324,12 +348,33 @@ public class PurchaseOrderService {
                     "Partial receipt: " + order.getOrderNumber(), item.getUnitCost(), group,
                     StockMovement.Status.APPROVED, actor);
             item.setQuantityReceived(item.getEffectiveReceived() + requested);
+            partialValue = partialValue.add(nz(item.getUnitCost()).multiply(BigDecimal.valueOf(requested)));
         }
 
         order.setStatus(order.getItems().stream().allMatch(PurchaseOrderItem::isFullyReceived)
                 ? PurchaseOrder.STATUS_RECEIVED : PurchaseOrder.STATUS_PARTIALLY_RECEIVED);
         order.setApprovedAt(LocalDateTime.now());
-        return toDTO(purchaseOrderRepository.save(order));
+        PurchaseOrder saved = purchaseOrderRepository.save(order);
+
+        if (partialValue.signum() > 0) {
+            BigDecimal netOrder = nz(saved.getTotalAmount()).subtract(nz(saved.getTax())).max(BigDecimal.ZERO);
+            BigDecimal ratio = netOrder.signum() > 0
+                    ? partialValue.divide(netOrder, 6, java.math.RoundingMode.HALF_UP).min(BigDecimal.ONE)
+                    : BigDecimal.ZERO;
+            BigDecimal partialTax = nz(saved.getTax()).multiply(ratio).setScale(2, java.math.RoundingMode.HALF_UP);
+            BigDecimal unpaidAdded = partialValue.add(partialTax);
+            if (saved.getSupplier() != null) {
+                Supplier sup = saved.getSupplier();
+                sup.setOutstandingBalance(nz(sup.getOutstandingBalance()).add(unpaidAdded));
+                supplierRepository.save(sup);
+            }
+            AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+            if (acc != null) {
+                acc.postPurchaseReceiptJournal(saved, partialValue, partialTax, BigDecimal.ZERO,
+                        saved.getId() + "-PARTIAL-" + System.nanoTime(), actor);
+            }
+        }
+        return toDTO(saved);
     }
 
     /**

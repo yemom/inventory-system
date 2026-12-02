@@ -6,6 +6,7 @@ import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
 import com.inventory.backend.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class PayrollService {
     private final TaxRuleRepository ruleRepository;
     private final PaymentRepository paymentRepository;
     private final AuditLogService auditLogService;
+    private final ObjectProvider<AccountingService> accountingServiceProvider;
 
     @Transactional(readOnly = true)
     public List<PayrollDTO.Profile> profiles() {
@@ -154,6 +156,10 @@ public class PayrollService {
         period.setFinalizedBy(currentUser());
         period.setRuleVersion(ruleVersion(month));
         periodRepository.save(period);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPayrollAccrualJournal(period, currentUser());
+        }
         audit("PAYROLL_FINALIZED", "PAYROLL_PERIOD", id, period.getYear() + "-" + period.getMonth());
         return period(period, true);
     }
@@ -189,6 +195,10 @@ public class PayrollService {
         period.setPaidAt(LocalDateTime.now());
         period.setPaidBy(actor);
         periodRepository.save(period);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPayrollDisbursementJournal(period, actor);
+        }
 
         audit("PAYROLL_PAID", "PAYROLL_PERIOD", id, period.getYear() + "-" + period.getMonth());
         return period(period, true);

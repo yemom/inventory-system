@@ -227,6 +227,15 @@ public class SaleOrderService {
         order.setVoidReviewNote(note);
         SaleOrder saved = saleOrderRepository.save(order);
         approvalService.recordDecision("SALE_VOID", String.valueOf(saved.getId()), true, actor, note);
+        accountingService.postSaleReversalJournal(saved, "VOID", actor);
+        if (saved.getCustomer() != null && !Boolean.TRUE.equals(saved.getWalkIn())) {
+            BigDecimal wasUnpaid = nz(saved.getFinalAmount()).subtract(nz(saved.getAmountPaid())).max(BigDecimal.ZERO);
+            if (wasUnpaid.signum() > 0) {
+                Customer cust = saved.getCustomer();
+                cust.setOutstandingBalance(nz(cust.getOutstandingBalance()).subtract(wasUnpaid).max(BigDecimal.ZERO));
+                customerRepository.save(cust);
+            }
+        }
 
         logApproval(actor, "SALE_VOID_APPROVED", saved, note);
         return toDTO(saved);
@@ -287,6 +296,7 @@ public class SaleOrderService {
         order.setRefundReviewNote(note);
         SaleOrder saved = saleOrderRepository.save(order);
         approvalService.recordDecision("SALE_REFUND", String.valueOf(saved.getId()), true, actor, note);
+        accountingService.postSaleReversalJournal(saved, "REFUND", actor);
 
         logApproval(actor, "SALE_REFUND_APPROVED", saved, note);
         return toDTO(saved);
@@ -651,6 +661,21 @@ public class SaleOrderService {
         order.setFinalAmount(payable);
         order.setCostOfGoodsSold(cogs);
 
+        if ("UNPAID".equals(paymentStatus) && !walkIn && order.getCustomer() != null) {
+            Customer cust = order.getCustomer();
+            BigDecimal limit = nz(cust.getCreditLimit());
+            if (limit.signum() > 0) {
+                BigDecimal currentBal = nz(cust.getOutstandingBalance());
+                if (currentBal.add(payable).compareTo(limit) > 0) {
+                    throw new BusinessRuleViolationException("CREDIT_LIMIT_EXCEEDED",
+                            String.format("Credit sale of %s exceeds customer '%s' credit limit (%s; current balance %s).",
+                                    payable.toPlainString(), cust.getName(), limit.toPlainString(), currentBal.toPlainString()));
+                }
+            }
+            cust.setOutstandingBalance(nz(cust.getOutstandingBalance()).add(payable));
+            customerRepository.save(cust);
+        }
+
         // Cash payment handling: received amount + change. PAID cash sales
         // require sufficient tender; the recorded payable is what is owed.
         if ("CASH".equals(paymentMethod) && req.getAmountReceived() != null) {
@@ -700,6 +725,7 @@ public class SaleOrderService {
                     .amount(saved.getFinalAmount())
                     .paymentMethod(saved.getPaymentMethod())
                     .status("UNPAID".equals(paymentStatus) ? Payment.STATUS_PENDING : Payment.STATUS_COMPLETED)
+                    .journalSynced(!"UNPAID".equals(paymentStatus))
                     .transactionDate(LocalDateTime.now())
                     .createdBy(currentUserEntity.getUsername())
                     .createdByUser(currentUserEntity)
@@ -867,5 +893,9 @@ public class SaleOrderService {
         if ("PAID".equals(o.getStatus())) return "PAID";
         if ("CANCELLED".equals(o.getStatus())) return "UNPAID";
         return "UNPAID";
+    }
+
+    private static BigDecimal nz(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 }

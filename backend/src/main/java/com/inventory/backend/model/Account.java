@@ -38,6 +38,22 @@ public class Account extends TenantScopedEntity {
     @Column(name = "sub_category", length = 100)
     private String subCategory;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_account_id")
+    private Account parentAccount;
+
+    /** DEBIT or CREDIT */
+    @Column(name = "normal_balance", length = 10)
+    private String normalBalance;
+
+    @Builder.Default
+    @Column(name = "opening_balance", nullable = false, precision = 15, scale = 2)
+    private java.math.BigDecimal openingBalance = java.math.BigDecimal.ZERO;
+
+    @Builder.Default
+    @Column(name = "is_control_account", nullable = false)
+    private Boolean controlAccount = false;
+
     @Column(length = 500)
     private String description;
 

@@ -9,6 +9,7 @@ import com.inventory.backend.repository.UserRepository;
 import com.inventory.backend.repository.WarehouseRepository;
 import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -36,6 +37,7 @@ public class StockMovementService {
     private final StockLedgerService ledger;
     private final WarehouseStockService warehouseStockService;
     private final ApprovalService approvalService;
+    private final ObjectProvider<AccountingService> accountingServiceProvider;
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
@@ -186,6 +188,11 @@ public class StockMovementService {
                 warehouseStockService.unitCostOf(product.getId(), warehouse.getId()),
                 StockLedgerService.newGroup("MOV"), StockMovement.Status.APPROVED, actor);
 
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postInventoryAdjustmentJournal(saved, actor);
+        }
+
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
                 "STOCK_MOVEMENT_RECORDED", "STOCK_MOVEMENT", String.valueOf(saved.getId()),
@@ -254,6 +261,10 @@ public class StockMovementService {
         movement.setReviewNote(note);
         StockMovement saved = stockMovementRepository.save(movement);
         approvalService.recordDecision("STOCK_ADJUSTMENT", String.valueOf(saved.getId()), true, actor, note);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postInventoryAdjustmentJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),

@@ -249,4 +249,122 @@ export const accountingApi = {
     data<AiAccountingInsight>(await apiClient.get('/accounting/ai-insights', {
       params: { from, to },
     })),
+
+  cashFlow: async (from?: string, to?: string): Promise<CashFlowStatementReport> =>
+    data<CashFlowStatementReport>(await apiClient.get('/accounting/cash-flow', {
+      params: { from, to },
+    })),
+
+  periods: async (): Promise<AccountingPeriodRow[]> =>
+    data<AccountingPeriodRow[]>(await apiClient.get('/accounting/periods')),
+
+  closePeriod: async (periodCode: string, notes?: string): Promise<AccountingPeriodRow> =>
+    data<AccountingPeriodRow>(await apiClient.post(`/accounting/periods/${encodeURIComponent(periodCode)}/close`, { notes })),
+
+  reopenPeriod: async (periodCode: string, reason?: string): Promise<AccountingPeriodRow> =>
+    data<AccountingPeriodRow>(await apiClient.post(`/accounting/periods/${encodeURIComponent(periodCode)}/reopen`, { reason })),
+
+  postOpeningBalances: async (body: {
+    entryDate: string;
+    reference?: string;
+    description?: string;
+    lines: Array<{ accountCode: string; debit: number; credit: number; description?: string }>;
+  }): Promise<JournalEntry> =>
+    data<JournalEntry>(await apiClient.post('/accounting/opening-balances', body)),
+
+  arAging: async (asOf?: string): Promise<AgingReport> =>
+    data<AgingReport>(await apiClient.get('/accounting/ar/aging', { params: asOf ? { asOf } : {} })),
+
+  apAging: async (asOf?: string): Promise<AgingReport> =>
+    data<AgingReport>(await apiClient.get('/accounting/ap/aging', { params: asOf ? { asOf } : {} })),
+
+  creditNotes: async (): Promise<CreditNoteRow[]> =>
+    data<CreditNoteRow[]>(await apiClient.get('/accounting/credit-notes')),
+
+  issueCreditNote: async (body: {
+    noteType: 'CUSTOMER' | 'SUPPLIER';
+    customerId?: number;
+    supplierId?: number;
+    saleOrderId?: number;
+    purchaseOrderId?: number;
+    amount: number;
+    reason?: string;
+  }): Promise<CreditNoteRow> =>
+    data<CreditNoteRow>(await apiClient.post('/accounting/credit-notes', body)),
+
+  applyCreditNote: async (id: number, targetOrderId: number): Promise<CreditNoteRow> =>
+    data<CreditNoteRow>(await apiClient.post(`/accounting/credit-notes/${id}/apply`, { targetOrderId })),
 };
+
+export interface AccountingPeriodRow {
+  id: number;
+  periodCode: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  closedAt?: string;
+  closedByName?: string;
+  reopenedAt?: string;
+  reopenedByName?: string;
+  closingJournalId?: number;
+  notes?: string;
+}
+
+export interface CashFlowLine {
+  section: string;
+  reference: string;
+  date: string;
+  description: string;
+  amount: number;
+}
+
+export interface CashFlowStatementReport {
+  periodStart: string;
+  periodEnd: string;
+  openingCashBalance: number;
+  operatingCashFlow: number;
+  investingCashFlow: number;
+  financingCashFlow: number;
+  netCashFlow: number;
+  closingCashBalance: number;
+  details: CashFlowLine[];
+  basis: string;
+}
+
+export interface AgingBucketRow {
+  partnerId?: number;
+  partnerName: string;
+  openDocumentCount: number;
+  current0To30: number;
+  days31To60: number;
+  days61To90: number;
+  daysOver90: number;
+  totalOutstanding: number;
+}
+
+export interface AgingReport {
+  reportType: string;
+  asOfDate: string;
+  totalCurrent0To30: number;
+  total31To60: number;
+  total61To90: number;
+  totalOver90: number;
+  grandTotalOutstanding: number;
+  rows: AgingBucketRow[];
+}
+
+export interface CreditNoteRow {
+  id: number;
+  creditNoteNumber: string;
+  noteType: string;
+  customerId?: number;
+  customerName?: string;
+  supplierId?: number;
+  supplierName?: string;
+  amount: number;
+  appliedAmount: number;
+  remainingAmount: number;
+  status: string;
+  reason?: string;
+  createdAt: string;
+}

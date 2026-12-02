@@ -653,6 +653,12 @@ public class AccountingService {
 
         // 3. Received Purchase Orders
         for (PurchaseOrder po : purchaseOrderRepository.findAll()) {
+            String poKey = String.valueOf(po.getId());
+            boolean alreadyPosted = journalEntryRepository.findAll().stream()
+                    .anyMatch(j -> "PURCHASE".equals(j.getSourceType()) && !"REVERSED".equals(j.getStatus())
+                            && j.getSourceId() != null
+                            && (j.getSourceId().equals(poKey) || j.getSourceId().startsWith(poKey + "-PARTIAL-")));
+            if (alreadyPosted) continue;
             if (PurchaseOrder.STATUS_RECEIVED.equalsIgnoreCase(po.getStatus())
                     || PurchaseOrder.STATUS_PARTIALLY_RECEIVED.equalsIgnoreCase(po.getStatus())) {
                 BigDecimal receivedNet = po.getItems() == null ? ZERO : po.getItems().stream()
@@ -1000,7 +1006,7 @@ public class AccountingService {
     public boolean postInventoryAdjustmentJournal(StockMovement sm, User actor) {
         if (sm == null || sm.getId() == null) return false;
         if (!StockMovement.Status.APPROVED.equals(sm.getStatus())) return false;
-        String type = sm.getMovementType();
+        String type = sm.getType();
         if (!StockMovement.TYPE_ADJUSTMENT.equals(type)
                 && !StockMovement.TYPE_DAMAGE.equals(type)
                 && !StockMovement.TYPE_EXPIRY.equals(type)
@@ -1011,7 +1017,7 @@ public class AccountingService {
         if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("INVENTORY_ADJUSTMENT", sourceId, "POSTED")) {
             return false;
         }
-        int delta = sm.getQuantityChange() != null ? sm.getQuantityChange() : 0;
+        int delta = sm.getQuantity() != null ? sm.getQuantity() : 0;
         if (delta == 0) return false;
         BigDecimal unitCost = sm.getUnitCost() != null ? sm.getUnitCost()
                 : (sm.getProduct() != null ? nz(sm.getProduct().getPurchasePrice()) : ZERO);
@@ -1639,9 +1645,9 @@ public class AccountingService {
         // 5. Inventory Valuation vs GL 1200
         BigDecimal warehouseValue = warehouseStockRepository.findAll().stream()
                 .map(ws -> {
-                    int qty = ws.getQuantity() != null ? ws.getQuantity() : 0;
-                    BigDecimal cost = ws.getWeightedAvgCost() != null && ws.getWeightedAvgCost().signum() > 0
-                            ? ws.getWeightedAvgCost()
+                    int qty = ws.getQuantity();
+                    BigDecimal cost = ws.getAverageCost() != null && ws.getAverageCost().signum() > 0
+                            ? ws.getAverageCost()
                             : (ws.getProduct() != null ? nz(ws.getProduct().getPurchasePrice()) : ZERO);
                     return cost.multiply(BigDecimal.valueOf(qty));
                 })

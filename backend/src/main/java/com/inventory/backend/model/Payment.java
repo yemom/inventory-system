@@ -143,6 +143,13 @@ public class Payment extends TenantScopedEntity {
     @JoinColumn(name = "created_by_id")
     private User createdByUser;
 
+    @Builder.Default
+    @Column(name = "journal_synced", nullable = false)
+    private boolean journalSynced = false;
+
+    @Column(name = "bank_account_id")
+    private Long bankAccountId;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 

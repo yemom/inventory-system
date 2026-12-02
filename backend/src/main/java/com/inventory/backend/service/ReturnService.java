@@ -5,6 +5,7 @@ import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
 import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -46,6 +47,7 @@ public class ReturnService {
     private final UserRepository userRepository;
     private final AuditLogService auditLogService;
     private final ApprovalService approvalService;
+    private final ObjectProvider<AccountingService> accountingServiceProvider;
 
     /**
      * Raises a sales return against an existing sale.
@@ -281,6 +283,10 @@ public class ReturnService {
         ret.setReviewNote(note);
         ReturnOrder saved = returnOrderRepository.save(ret);
         approvalService.recordDecision("RETURN", String.valueOf(saved.getId()), true, actor, note);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postReturnJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),

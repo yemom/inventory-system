@@ -3,8 +3,10 @@ package com.inventory.backend.service;
 import com.inventory.backend.dto.*;
 import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
+import com.inventory.backend.tenant.BranchContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,8 @@ public class TaxService {
     private final TaxReceiptRepository taxReceiptRepository;
     private final UserRepository userRepository;
     private final AuditLogService auditLogService;
+    private final BranchRepository branchRepository;
+    private final ObjectProvider<AccountingService> accountingServiceProvider;
 
     // ── Tax rules ─────────────────────────────────────────────────────────────
 
@@ -439,6 +443,53 @@ public class TaxService {
         auditLogService.log(user == null ? null : user.getId(),
                 user == null ? "system" : user.getUsername(),
                 "TAX_RECEIPT_DELETED", "TAX_RECEIPT", String.valueOf(id), "");
+    }
+
+    @Transactional
+    public Payment recordTaxSettlement(BigDecimal amount, String taxType, String reference,
+                                       String paymentMethod, LocalDate settlementDate) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Tax settlement amount must be positive.");
+        }
+        String type = taxType == null || taxType.isBlank() ? "VAT" : taxType.trim().toUpperCase(Locale.ROOT);
+        String liabilityCode = switch (type) {
+            case "EMPLOYMENT_INCOME_TAX", "INCOME_TAX", "PAYE" -> "2030";
+            case "PENSION" -> "2040";
+            default -> "2020";
+        };
+        User actor = currentUser();
+        Branch branch = BranchContext.getCurrentBranchId() != null
+                ? branchRepository.findById(BranchContext.getCurrentBranchId()).orElse(null)
+                : (actor != null ? actor.getBranchEntity() : null);
+
+        String ref = reference != null && !reference.isBlank() ? reference.trim() : "TAX-" + System.currentTimeMillis();
+        LocalDate txDate = settlementDate != null ? settlementDate : LocalDate.now();
+        Payment payment = paymentRepository.save(Payment.builder()
+                .reference(ref)
+                .orderReference("TAX-" + type + "-" + YearMonth.from(txDate))
+                .direction(Payment.DIRECTION_OUT)
+                .type(Payment.DIRECTION_OUT)
+                .partyType("TAX")
+                .branch(branch)
+                .amount(money(amount))
+                .paymentMethod(paymentMethod != null && !paymentMethod.isBlank()
+                        ? paymentMethod.trim().toUpperCase(Locale.ROOT) : "BANK_TRANSFER")
+                .status(Payment.STATUS_COMPLETED)
+                .transactionDate(txDate.atStartOfDay())
+                .notes("Tax settlement: " + type)
+                .createdBy(actor != null ? actor.getUsername() : "system")
+                .createdByUser(actor)
+                .build());
+
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postTaxSettlementJournal(payment, liabilityCode, actor);
+        }
+        auditLogService.log(actor != null ? actor.getId() : null,
+                actor != null ? actor.getUsername() : "system",
+                "TAX_SETTLEMENT_RECORDED", "PAYMENT", String.valueOf(payment.getId()),
+                type + " " + payment.getAmount().toPlainString() + " (" + ref + ")");
+        return payment;
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────

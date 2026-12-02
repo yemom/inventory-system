@@ -5,6 +5,7 @@ import com.inventory.backend.repository.*;
 import com.inventory.backend.tenant.BranchContext;
 import com.inventory.backend.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -51,6 +52,7 @@ public class FinanceService {
     private final BranchRepository branchRepository;
     private final AuditLogService auditLogService;
     private final ApprovalService approvalService;
+    private final ObjectProvider<AccountingService> accountingServiceProvider;
 
     // ── Payments ──────────────────────────────────────────────────────────────
 
@@ -115,6 +117,17 @@ public class FinanceService {
         sale.setAmountPaid(paidNow);
         sale.setPaymentStatus(paidNow.compareTo(invoiceTotal) >= 0 ? "PAID" : "PARTIAL");
         saleOrderRepository.save(sale);
+
+        if (sale.getCustomer() != null && !Boolean.TRUE.equals(sale.getWalkIn())) {
+            Customer cust = sale.getCustomer();
+            cust.setOutstandingBalance(nz(cust.getOutstandingBalance()).subtract(amount).max(BigDecimal.ZERO));
+            customerRepository.save(cust);
+        }
+
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPaymentJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -185,6 +198,17 @@ public class FinanceService {
         order.setPaymentStatus(paidNow.compareTo(orderTotal) >= 0 ? "PAID" : "PARTIAL");
         purchaseOrderRepository.save(order);
 
+        if (order.getSupplier() != null) {
+            Supplier sup = order.getSupplier();
+            sup.setOutstandingBalance(nz(sup.getOutstandingBalance()).subtract(amount).max(BigDecimal.ZERO));
+            supplierRepository.save(sup);
+        }
+
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPaymentJournal(saved, actor);
+        }
+
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
                 "PAYMENT_MADE", "PAYMENT", String.valueOf(saved.getId()),
@@ -235,6 +259,10 @@ public class FinanceService {
                 .createdByUser(actor)
                 .build();
         Payment saved = paymentRepository.save(payment);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPaymentJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
@@ -320,6 +348,10 @@ public class FinanceService {
         }
         Expense saved = expenseRepository.save(expense);
         approvalService.recordDecision("EXPENSE", String.valueOf(saved.getId()), true, actor, note);
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postExpenseJournal(saved, actor);
+        }
 
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
