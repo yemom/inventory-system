@@ -3,12 +3,16 @@ package com.inventory.backend.service;
 import com.inventory.backend.dto.AccountingDTO.*;
 import com.inventory.backend.dto.PayrollDTO;
 import com.inventory.backend.dto.TaxSummaryDTO;
+import com.inventory.backend.exception.BusinessRuleViolationException;
 import com.inventory.backend.finance.FinancialCalculationService;
 import com.inventory.backend.finance.FinancialSummary;
 import com.inventory.backend.model.*;
 import com.inventory.backend.repository.*;
+import com.inventory.backend.tenant.BranchContext;
+import com.inventory.backend.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,8 +42,14 @@ public class AccountingService {
     private final PaymentRepository paymentRepository;
     private final ReturnOrderRepository returnOrderRepository;
     private final FinancialCalculationService financialCalculationService;
-    private final TaxService taxService;
-    private final PayrollService payrollService;
+    private final ObjectProvider<TaxService> taxServiceProvider;
+    private final ObjectProvider<PayrollService> payrollServiceProvider;
+    private final AccountingPeriodRepository accountingPeriodRepository;
+    private final WarehouseStockRepository warehouseStockRepository;
+    private final StockMovementRepository stockMovementRepository;
+    private final AccountingOutboxEventRepository outboxEventRepository;
+    private final AuditLogService auditLogService;
+    private final BankAccountRepository bankAccountRepository;
 
     private static final AtomicLong ENTRY_SEQ = new AtomicLong(System.currentTimeMillis() % 10000);
 
@@ -47,29 +57,52 @@ public class AccountingService {
 
     @Transactional
     public void seedStandardAccountsIfEmpty() {
-        if (accountRepository.count() > 0) return;
-
-        List<Account> defaults = List.of(
-                Account.builder().code("1010").name("Cash on Hand").category("ASSET").subCategory("CURRENT_ASSET").description("Physical cash at registers and safe").systemAccount(true).active(true).build(),
-                Account.builder().code("1020").name("Bank Accounts (CBE / Telebirr)").category("ASSET").subCategory("CURRENT_ASSET").description("Commercial bank and mobile money accounts").systemAccount(true).active(true).build(),
-                Account.builder().code("1100").name("Accounts Receivable").category("ASSET").subCategory("CURRENT_ASSET").description("Credit sales owed by customers").systemAccount(true).active(true).build(),
-                Account.builder().code("1200").name("Merchandise Inventory").category("ASSET").subCategory("CURRENT_ASSET").description("Goods held for resale").systemAccount(true).active(true).build(),
-                Account.builder().code("2010").name("Accounts Payable").category("LIABILITY").subCategory("CURRENT_LIABILITY").description("Amounts owed to suppliers for inventory").systemAccount(true).active(true).build(),
-                Account.builder().code("2020").name("Output VAT Payable").category("LIABILITY").subCategory("CURRENT_LIABILITY").description("15% Ethiopian VAT collected from customers").systemAccount(true).active(true).build(),
-                Account.builder().code("2030").name("Employment Income Tax Payable").category("LIABILITY").subCategory("CURRENT_LIABILITY").description("Withheld salary tax payable to ERCA").systemAccount(true).active(true).build(),
-                Account.builder().code("2040").name("Pension Contributions Payable").category("LIABILITY").subCategory("CURRENT_LIABILITY").description("Employee 7% + Employer 11% POESSA pension").systemAccount(true).active(true).build(),
-                Account.builder().code("3010").name("Owner's Equity & Retained Earnings").category("EQUITY").subCategory("EQUITY").description("Accumulated business earnings and capital").systemAccount(true).active(true).build(),
-                Account.builder().code("4010").name("Sales Revenue").category("REVENUE").subCategory("OPERATING_REVENUE").description("Income from retail and wholesale merchandise sales").systemAccount(true).active(true).build(),
-                Account.builder().code("5010").name("Cost of Goods Sold (COGS)").category("EXPENSE").subCategory("COGS").description("Purchase cost of inventory sold").systemAccount(true).active(true).build(),
-                Account.builder().code("6010").name("Operating & Administrative Expenses").category("EXPENSE").subCategory("OPERATING_EXPENSE").description("Rent, utilities, office, and logistics costs").systemAccount(true).active(true).build(),
-                Account.builder().code("6020").name("Salaries & Payroll Expense").category("EXPENSE").subCategory("OPERATING_EXPENSE").description("Gross employee salaries and employer pension").systemAccount(true).active(true).build()
+        List<Account> catalog = List.of(
+                sysAcc("1010", "Cash on Hand", "ASSET", "CURRENT_ASSET", "DEBIT", false, "Physical cash at registers and safe"),
+                sysAcc("1020", "Bank Accounts (CBE / Telebirr)", "ASSET", "CURRENT_ASSET", "DEBIT", false, "Commercial bank and mobile money accounts"),
+                sysAcc("1100", "Accounts Receivable", "ASSET", "CURRENT_ASSET", "DEBIT", true, "Credit sales owed by customers"),
+                sysAcc("1200", "Merchandise Inventory", "ASSET", "CURRENT_ASSET", "DEBIT", true, "Goods held for resale"),
+                sysAcc("1300", "Input VAT Receivable", "ASSET", "CURRENT_ASSET", "DEBIT", false, "Recoverable VAT on qualified supplier purchases"),
+                sysAcc("1500", "Property, Plant & Equipment", "ASSET", "FIXED_ASSET", "DEBIT", false, "Tangible long-lived operating assets"),
+                sysAcc("1590", "Accumulated Depreciation", "ASSET", "FIXED_ASSET", "CREDIT", false, "Contra-asset accumulated depreciation"),
+                sysAcc("2010", "Accounts Payable", "LIABILITY", "CURRENT_LIABILITY", "CREDIT", true, "Amounts owed to suppliers for inventory"),
+                sysAcc("2020", "Output VAT Payable", "LIABILITY", "CURRENT_LIABILITY", "CREDIT", false, "15% Ethiopian VAT collected from customers"),
+                sysAcc("2030", "Employment Income Tax Payable", "LIABILITY", "CURRENT_LIABILITY", "CREDIT", false, "Withheld salary tax payable to ERCA"),
+                sysAcc("2040", "Pension Contributions Payable", "LIABILITY", "CURRENT_LIABILITY", "CREDIT", false, "Employee 7% + Employer 11% POESSA pension"),
+                sysAcc("2050", "Salaries & Payroll Payable", "LIABILITY", "CURRENT_LIABILITY", "CREDIT", false, "Net salaries accrued and payable to employees"),
+                sysAcc("3010", "Owner's Equity & Retained Earnings", "EQUITY", "EQUITY", "CREDIT", false, "Accumulated business earnings and capital"),
+                sysAcc("3020", "Current Year Earnings", "EQUITY", "EQUITY", "CREDIT", false, "Unclosed net income for open fiscal periods"),
+                sysAcc("4010", "Sales Revenue", "REVENUE", "OPERATING_REVENUE", "CREDIT", false, "Income from retail and wholesale merchandise sales"),
+                sysAcc("4020", "Sales Returns & Allowances", "REVENUE", "CONTRA_REVENUE", "DEBIT", false, "Customer returns and credit note allowances"),
+                sysAcc("5010", "Cost of Goods Sold (COGS)", "EXPENSE", "COGS", "DEBIT", false, "Purchase cost of inventory sold"),
+                sysAcc("6010", "Operating & Administrative Expenses", "EXPENSE", "OPERATING_EXPENSE", "DEBIT", false, "Rent, utilities, office, and logistics costs"),
+                sysAcc("6020", "Salaries & Payroll Expense", "EXPENSE", "OPERATING_EXPENSE", "DEBIT", false, "Gross employee salaries and employer pension"),
+                sysAcc("6030", "Depreciation Expense", "EXPENSE", "OPERATING_EXPENSE", "DEBIT", false, "Periodic depreciation charge on fixed assets"),
+                sysAcc("6040", "Inventory Shrinkage & Write-Off Expense", "EXPENSE", "OPERATING_EXPENSE", "DEBIT", false, "Approved inventory losses, spoilage, and adjustments"),
+                sysAcc("6050", "Bank Charges & Fees", "EXPENSE", "OPERATING_EXPENSE", "DEBIT", false, "Bank transfer and payment processing fees")
         );
 
-        accountRepository.saveAll(defaults);
-        log.info("Seeded {} standard Ethiopian Chart of Accounts entries", defaults.size());
+        List<Account> toSave = new ArrayList<>();
+        for (Account candidate : catalog) {
+            if (!accountRepository.existsByCode(candidate.getCode())) {
+                toSave.add(candidate);
+            }
+        }
+        if (!toSave.isEmpty()) {
+            accountRepository.saveAll(toSave);
+            log.info("Seeded {} standard Ethiopian Chart of Accounts entries", toSave.size());
+        }
     }
 
-    @Transactional(readOnly = true)
+    private Account sysAcc(String code, String name, String category, String subCategory,
+                           String normalBalance, boolean control, String description) {
+        return Account.builder()
+                .code(code).name(name).category(category).subCategory(subCategory)
+                .normalBalance(normalBalance).controlAccount(control)
+                .description(description).systemAccount(true).active(true).build();
+    }
+
+    @Transactional
     public List<AccountResponse> listAccounts() {
         seedStandardAccountsIfEmpty();
         List<Account> accounts = accountRepository.findAllByOrderByCodeAsc();
@@ -77,35 +110,71 @@ public class AccountingService {
     }
 
     private AccountResponse toAccountResponse(Account a) {
-        BigDecimal balance = computeAccountBalance(a.getId(), a.getCategory());
+        BigDecimal balance = computeAccountBalance(a);
         return new AccountResponse(
                 a.getId(), a.getCode(), a.getName(), a.getCategory(),
                 a.getSubCategory(), a.getDescription(), a.getActive(),
-                a.getSystemAccount(), balance
+                a.getSystemAccount(), balance,
+                a.getParentAccount() != null ? a.getParentAccount().getId() : null,
+                a.getParentAccount() != null ? a.getParentAccount().getCode() : null,
+                effectiveNormalBalance(a),
+                Boolean.TRUE.equals(a.getControlAccount()),
+                a.getOpeningBalance() != null ? a.getOpeningBalance() : ZERO
         );
     }
 
+    private String effectiveNormalBalance(Account a) {
+        if (a.getNormalBalance() != null && !a.getNormalBalance().isBlank()) {
+            return a.getNormalBalance().toUpperCase(Locale.ROOT);
+        }
+        return ("ASSET".equalsIgnoreCase(a.getCategory()) || "EXPENSE".equalsIgnoreCase(a.getCategory()))
+                ? "DEBIT" : "CREDIT";
+    }
+
+    private BigDecimal computeAccountBalance(Account a) {
+        BigDecimal netDebitMinusCredit = journalLineRepository.computeNetBalanceBefore(a.getId(), LocalDate.now().plusDays(1));
+        if (netDebitMinusCredit == null) netDebitMinusCredit = BigDecimal.ZERO;
+        if ("DEBIT".equalsIgnoreCase(effectiveNormalBalance(a))) {
+            return netDebitMinusCredit.setScale(2, RoundingMode.HALF_UP);
+        }
+        return netDebitMinusCredit.negate().setScale(2, RoundingMode.HALF_UP);
+    }
+
     private BigDecimal computeAccountBalance(Long accountId, String category) {
+        Account acc = accountRepository.findById(accountId).orElse(null);
+        if (acc != null) {
+            return computeAccountBalance(acc);
+        }
         BigDecimal netDebitMinusCredit = journalLineRepository.computeNetBalanceBefore(accountId, LocalDate.now().plusDays(1));
         if (netDebitMinusCredit == null) netDebitMinusCredit = BigDecimal.ZERO;
-
         if ("ASSET".equalsIgnoreCase(category) || "EXPENSE".equalsIgnoreCase(category)) {
             return netDebitMinusCredit.setScale(2, RoundingMode.HALF_UP);
-        } else {
-            return netDebitMinusCredit.negate().setScale(2, RoundingMode.HALF_UP);
         }
+        return netDebitMinusCredit.negate().setScale(2, RoundingMode.HALF_UP);
     }
 
     @Transactional
     public AccountResponse createAccount(CreateAccountRequest req) {
-        if (accountRepository.existsByCode(req.code())) {
+        if (accountRepository.existsByCode(req.code().trim())) {
             throw new IllegalArgumentException("Account with code " + req.code() + " already exists");
+        }
+        String cat = req.category().trim().toUpperCase();
+        String normal = req.normalBalance() != null && !req.normalBalance().isBlank()
+                ? req.normalBalance().trim().toUpperCase()
+                : (("ASSET".equals(cat) || "EXPENSE".equals(cat)) ? "DEBIT" : "CREDIT");
+        Account parent = null;
+        if (req.parentAccountId() != null) {
+            parent = accountRepository.findById(req.parentAccountId())
+                    .orElseThrow(() -> new NoSuchElementException("Parent account not found: " + req.parentAccountId()));
         }
         Account account = Account.builder()
                 .code(req.code().trim())
                 .name(req.name().trim())
-                .category(req.category().trim().toUpperCase())
+                .category(cat)
                 .subCategory(req.subCategory() != null ? req.subCategory().trim() : null)
+                .parentAccount(parent)
+                .normalBalance(normal)
+                .controlAccount(Boolean.TRUE.equals(req.controlAccount()))
                 .description(req.description())
                 .active(true)
                 .systemAccount(false)
@@ -135,7 +204,195 @@ public class AccountingService {
         if (journalLineRepository.existsByAccountId(id)) {
             throw new IllegalStateException("Account cannot be deleted because it contains posted or drafted journal entries");
         }
+        boolean hasChildren = accountRepository.findAllByOrderByCodeAsc().stream()
+                .anyMatch(a -> a.getParentAccount() != null && id.equals(a.getParentAccount().getId()));
+        if (hasChildren) {
+            throw new IllegalStateException("Account cannot be deleted while child accounts reference it");
+        }
         accountRepository.delete(account);
+    }
+
+    // ─── Accounting Periods & Opening Balances ──────────────────────────────────
+
+    @Transactional
+    public List<AccountingPeriodResponse> listPeriods() {
+        List<AccountingPeriod> periods = accountingPeriodRepository.findAllByOrderByPeriodCodeDesc();
+        if (periods.isEmpty()) {
+            YearMonth current = YearMonth.now();
+            AccountingPeriod seeded = accountingPeriodRepository.save(AccountingPeriod.builder()
+                    .periodCode(current.toString())
+                    .startDate(current.atDay(1))
+                    .endDate(current.atEndOfMonth())
+                    .status("OPEN")
+                    .notes("Active fiscal month")
+                    .build());
+            periods = List.of(seeded);
+        }
+        return periods.stream().map(this::toPeriodResponse).collect(Collectors.toList());
+    }
+
+    @Transactional
+    public AccountingPeriodResponse closePeriod(String periodCode, String notes, User actor) {
+        seedStandardAccountsIfEmpty();
+        YearMonth ym = YearMonth.parse(periodCode.trim());
+        AccountingPeriod period = accountingPeriodRepository.findByPeriodCode(ym.toString())
+                .orElseGet(() -> accountingPeriodRepository.save(AccountingPeriod.builder()
+                        .periodCode(ym.toString())
+                        .startDate(ym.atDay(1))
+                        .endDate(ym.atEndOfMonth())
+                        .status("OPEN")
+                        .build()));
+        if ("CLOSED".equalsIgnoreCase(period.getStatus())) {
+            throw new BusinessRuleViolationException("ACCOUNTING_PERIOD_CLOSED",
+                    "Accounting period " + ym + " is already closed.");
+        }
+
+        LocalDate start = ym.atDay(1);
+        LocalDate end = ym.atEndOfMonth();
+        Account retainedEarnings = resolveAccount(null, "3010");
+        List<Account> allAccounts = accountRepository.findAllByOrderByCodeAsc();
+
+        JournalEntry closing = JournalEntry.builder()
+                .entryNumber("JE-CLOSE-" + ym)
+                .entryDate(end)
+                .accountingPeriod(ym.toString())
+                .reference("CLOSE-" + ym)
+                .description("Fiscal period closing entry for " + ym)
+                .sourceType("PERIOD_CLOSE")
+                .sourceId(ym.toString())
+                .status("POSTED")
+                .postedAt(LocalDateTime.now())
+                .postedBy(actor)
+                .build();
+
+        BigDecimal netIncome = ZERO;
+        int lineNum = 1;
+        for (Account a : allAccounts) {
+            if (!"REVENUE".equalsIgnoreCase(a.getCategory()) && !"EXPENSE".equalsIgnoreCase(a.getCategory())) {
+                continue;
+            }
+            BigDecimal netDrMinusCr = journalLineRepository.computeNetBalanceBetween(a.getId(), start, end);
+            if (netDrMinusCr == null || netDrMinusCr.compareTo(BigDecimal.ZERO) == 0) {
+                continue;
+            }
+            netDrMinusCr = netDrMinusCr.setScale(2, RoundingMode.HALF_UP);
+            if (netDrMinusCr.signum() < 0) {
+                // Net credit balance (typical revenue) -> debit to zero out, credit Retained Earnings
+                BigDecimal amt = netDrMinusCr.negate();
+                closing.addLine(JournalLine.builder().account(a).debit(amt).credit(ZERO)
+                        .description("Close revenue/credit balance: " + a.getCode()).lineNumber(lineNum++).build());
+                netIncome = netIncome.add(amt);
+            } else {
+                // Net debit balance (typical expense/contra-revenue) -> credit to zero out
+                closing.addLine(JournalLine.builder().account(a).debit(ZERO).credit(netDrMinusCr)
+                        .description("Close expense/debit balance: " + a.getCode()).lineNumber(lineNum++).build());
+                netIncome = netIncome.subtract(netDrMinusCr);
+            }
+        }
+
+        if (netIncome.compareTo(BigDecimal.ZERO) > 0) {
+            closing.addLine(JournalLine.builder().account(retainedEarnings).debit(ZERO).credit(netIncome)
+                    .description("Transfer net profit to Retained Earnings").lineNumber(lineNum++).build());
+        } else if (netIncome.compareTo(BigDecimal.ZERO) < 0) {
+            closing.addLine(JournalLine.builder().account(retainedEarnings).debit(netIncome.negate()).credit(ZERO)
+                    .description("Transfer net loss to Retained Earnings").lineNumber(lineNum++).build());
+        }
+
+        if (!closing.getLines().isEmpty()) {
+            closing.setTotalDebit(closing.getLines().stream().map(JournalLine::getDebit).reduce(ZERO, BigDecimal::add));
+            closing.setTotalCredit(closing.getLines().stream().map(JournalLine::getCredit).reduce(ZERO, BigDecimal::add));
+            if (closing.getTotalDebit().compareTo(closing.getTotalCredit()) != 0) {
+                throw new IllegalStateException("Period closing entry did not balance for " + ym);
+            }
+            closing = journalEntryRepository.save(closing);
+            period.setClosingJournal(closing);
+        }
+
+        period.setStatus("CLOSED");
+        period.setClosedAt(LocalDateTime.now());
+        period.setClosedBy(actor);
+        period.setNotes(notes);
+        AccountingPeriod saved = accountingPeriodRepository.save(period);
+        auditLogService.logChange(actor != null ? actor.getId() : null,
+                actor != null ? actor.getUsername() : "system",
+                "ACCOUNTING_PERIOD_CLOSED", "ACCOUNTING_PERIOD", ym.toString(),
+                "OPEN", "CLOSED", "SUCCESS");
+        return toPeriodResponse(saved);
+    }
+
+    @Transactional
+    public AccountingPeriodResponse reopenPeriod(String periodCode, String reason, User actor) {
+        YearMonth ym = YearMonth.parse(periodCode.trim());
+        AccountingPeriod period = accountingPeriodRepository.findByPeriodCode(ym.toString())
+                .orElseThrow(() -> new NoSuchElementException("Accounting period not found: " + ym));
+        if (!"CLOSED".equalsIgnoreCase(period.getStatus())) {
+            throw new IllegalStateException("Accounting period " + ym + " is already OPEN.");
+        }
+        period.setStatus("OPEN");
+        period.setReopenedAt(LocalDateTime.now());
+        period.setReopenedBy(actor);
+        if (reason != null && !reason.isBlank()) {
+            period.setNotes(reason);
+        }
+        if (period.getClosingJournal() != null && "POSTED".equals(period.getClosingJournal().getStatus())) {
+            JournalEntry closing = period.getClosingJournal();
+            reverseJournalEntryUnchecked(closing, "Period reopened: " + (reason != null ? reason : ym), actor);
+            period.setClosingJournal(null);
+        }
+        AccountingPeriod saved = accountingPeriodRepository.save(period);
+        auditLogService.logChange(actor != null ? actor.getId() : null,
+                actor != null ? actor.getUsername() : "system",
+                "ACCOUNTING_PERIOD_REOPENED", "ACCOUNTING_PERIOD", ym.toString(),
+                "CLOSED", "OPEN (" + (reason != null ? reason : "") + ")", "SUCCESS");
+        return toPeriodResponse(saved);
+    }
+
+    @Transactional
+    public JournalEntryResponse postOpeningBalances(OpeningBalanceRequest req, User actor) {
+        seedStandardAccountsIfEmpty();
+        ensurePeriodOpen(req.entryDate());
+        List<CreateJournalLineRequest> lines = req.lines().stream()
+                .map(l -> new CreateJournalLineRequest(l.accountId(), l.accountCode(), l.debit(), l.credit(), l.description()))
+                .collect(Collectors.toList());
+        String sourceId = "OB-" + req.entryDate() + "-" + ENTRY_SEQ.incrementAndGet();
+        JournalEntryResponse draft = createJournalEntry(new CreateJournalEntryRequest(
+                req.entryDate(),
+                req.reference() != null && !req.reference().isBlank() ? req.reference() : "OPENING-BALANCES",
+                req.description() != null && !req.description().isBlank() ? req.description() : "Opening trial balance setup",
+                "OPENING_BALANCE",
+                sourceId,
+                lines
+        ), actor);
+        for (OpeningBalanceLine line : req.lines()) {
+            Account acc = resolveAccount(line.accountId(), line.accountCode());
+            BigDecimal d = line.debit() != null ? line.debit().setScale(2, RoundingMode.HALF_UP) : ZERO;
+            BigDecimal c = line.credit() != null ? line.credit().setScale(2, RoundingMode.HALF_UP) : ZERO;
+            BigDecimal net = "DEBIT".equalsIgnoreCase(effectiveNormalBalance(acc)) ? d.subtract(c) : c.subtract(d);
+            acc.setOpeningBalance((acc.getOpeningBalance() != null ? acc.getOpeningBalance() : ZERO).add(net));
+            accountRepository.save(acc);
+        }
+        return postJournalEntry(draft.id(), actor);
+    }
+
+    public void ensurePeriodOpen(LocalDate entryDate) {
+        if (entryDate == null) return;
+        String periodCode = YearMonth.from(entryDate).toString();
+        accountingPeriodRepository.findByPeriodCode(periodCode).ifPresent(p -> {
+            if ("CLOSED".equalsIgnoreCase(p.getStatus())) {
+                throw new BusinessRuleViolationException("ACCOUNTING_PERIOD_CLOSED",
+                        "Cannot create or modify journal postings in closed accounting period " + periodCode + ".");
+            }
+        });
+    }
+
+    private AccountingPeriodResponse toPeriodResponse(AccountingPeriod p) {
+        return new AccountingPeriodResponse(
+                p.getId(), p.getPeriodCode(), p.getStartDate(), p.getEndDate(), p.getStatus(),
+                p.getClosedAt(), p.getClosedBy() != null ? p.getClosedBy().getFullName() : null,
+                p.getReopenedAt(), p.getReopenedBy() != null ? p.getReopenedBy().getFullName() : null,
+                p.getClosingJournal() != null ? p.getClosingJournal().getId() : null,
+                p.getNotes()
+        );
     }
 
     // ─── Journal Entries ─────────────────────────────────────────────────────────
@@ -143,9 +400,10 @@ public class AccountingService {
     @Transactional
     public JournalEntryResponse createJournalEntry(CreateJournalEntryRequest req, User user) {
         seedStandardAccountsIfEmpty();
+        ensurePeriodOpen(req.entryDate());
 
         if (req.sourceType() != null && req.sourceId() != null
-                && journalEntryRepository.existsBySourceTypeAndSourceId(req.sourceType(), req.sourceId())) {
+                && journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus(req.sourceType(), req.sourceId(), "POSTED")) {
             throw new IllegalArgumentException("A journal already exists for this source transaction.");
         }
 
@@ -171,6 +429,12 @@ public class AccountingService {
             Account account = resolveAccount(lineReq.accountId(), lineReq.accountCode());
             BigDecimal d = lineReq.debit() != null ? lineReq.debit().setScale(2, RoundingMode.HALF_UP) : ZERO;
             BigDecimal c = lineReq.credit() != null ? lineReq.credit().setScale(2, RoundingMode.HALF_UP) : ZERO;
+            if (d.signum() < 0 || c.signum() < 0) {
+                throw new IllegalArgumentException("Journal line debit and credit must be non-negative.");
+            }
+            if (d.signum() > 0 && c.signum() > 0) {
+                throw new IllegalArgumentException("A journal line cannot have both non-zero debit and credit.");
+            }
 
             totalDebit = totalDebit.add(d);
             totalCredit = totalCredit.add(c);
@@ -196,6 +460,7 @@ public class AccountingService {
     public JournalEntryResponse postJournalEntry(Long id, User user) {
         JournalEntry entry = journalEntryRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Journal entry not found: " + id));
+        ensurePeriodOpen(entry.getEntryDate());
 
         if (!"DRAFT".equals(entry.getStatus())) {
             throw new IllegalStateException("Only DRAFT journal entries can be posted. Current status: " + entry.getStatus());
@@ -221,14 +486,23 @@ public class AccountingService {
         entry.setPostedAt(LocalDateTime.now());
         entry.setPostedBy(user);
 
-        return toJournalEntryResponse(journalEntryRepository.save(entry));
+        JournalEntry saved = journalEntryRepository.save(entry);
+        auditLogService.log(user != null ? user.getId() : null,
+                user != null ? user.getUsername() : "system",
+                "JOURNAL_POSTED", "JOURNAL_ENTRY", String.valueOf(saved.getId()),
+                saved.getEntryNumber() + " DR/CR=" + saved.getTotalDebit());
+        return toJournalEntryResponse(saved);
     }
 
     @Transactional
     public JournalEntryResponse reverseJournalEntry(Long id, String reason, User user) {
         JournalEntry original = journalEntryRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Journal entry not found: " + id));
+        ensurePeriodOpen(LocalDate.now());
+        return toJournalEntryResponse(reverseJournalEntryUnchecked(original, reason, user));
+    }
 
+    private JournalEntry reverseJournalEntryUnchecked(JournalEntry original, String reason, User user) {
         if (!"POSTED".equals(original.getStatus())) {
             throw new IllegalStateException("Only POSTED journal entries can be reversed");
         }
@@ -243,7 +517,7 @@ public class AccountingService {
                 .entryDate(today)
                 .accountingPeriod(YearMonth.from(today).toString())
                 .reference("Reversal of " + original.getEntryNumber())
-                .description("Reversal: " + (reason != null ? reason : original.getDescription()))
+                .description("Reversal: " + reason)
                 .sourceType("REVERSAL")
                 .sourceId(String.valueOf(original.getId()))
                 .status("POSTED")
@@ -251,6 +525,7 @@ public class AccountingService {
                 .totalCredit(original.getTotalDebit())
                 .postedAt(LocalDateTime.now())
                 .postedBy(user)
+                .branch(original.getBranch())
                 .build();
 
         int lineNum = 1;
@@ -274,7 +549,11 @@ public class AccountingService {
         original.setReversalReason(reason);
         journalEntryRepository.save(original);
 
-        return toJournalEntryResponse(savedReversal);
+        auditLogService.log(user != null ? user.getId() : null,
+                user != null ? user.getUsername() : "system",
+                "JOURNAL_REVERSED", "JOURNAL_ENTRY", String.valueOf(original.getId()),
+                original.getEntryNumber() + " -> " + revNumber + " (" + reason + ")");
+        return savedReversal;
     }
 
     @Transactional(readOnly = true)
@@ -349,617 +628,616 @@ public class AccountingService {
         return String.format("JE-%d%02d-%05d", date.getYear(), date.getMonthValue(), ENTRY_SEQ.incrementAndGet());
     }
 
-    // ─── Automatic Operational Transaction Sync (Idempotent) ─────────────────────
+    // ─── Automatic Operational Transaction Sync & Event Engine (Idempotent) ─────
 
     @Transactional
     public int syncOperationalTransactions(User systemUser) {
         seedStandardAccountsIfEmpty();
-
-        Account cashAccount = accountRepository.findByCode("1010").orElse(null);
-        Account arAccount = accountRepository.findByCode("1100").orElse(null);
-        Account invAccount = accountRepository.findByCode("1200").orElse(null);
-        Account apAccount = accountRepository.findByCode("2010").orElse(null);
-        Account vatAccount = accountRepository.findByCode("2020").orElse(null);
-        Account salesAccount = accountRepository.findByCode("4010").orElse(null);
-        Account cogsAccount = accountRepository.findByCode("5010").orElse(null);
-        Account expAccount = accountRepository.findByCode("6010").orElse(null);
-        Account payrollAccount = accountRepository.findByCode("6020").orElse(null);
-        Account taxPayableAccount = accountRepository.findByCode("2030").orElse(null);
-        Account pensionPayableAccount = accountRepository.findByCode("2040").orElse(null);
-
         int synced = 0;
 
-        // Refuse an automatic sync when an earlier operational entry is still a
-        // draft. Creating a replacement would duplicate its source reference.
         if (journalEntryRepository.findAll().stream()
                 .anyMatch(j -> "DRAFT".equalsIgnoreCase(j.getStatus()) && j.getSourceType() != null
                         && !"MANUAL".equalsIgnoreCase(j.getSourceType()))) {
             throw new IllegalStateException("Operational sync requires review of existing source-linked draft journals first.");
         }
 
-        // 1. Sync Sales Orders
-        List<SaleOrder> sales = saleOrderRepository.findAll();
-        for (SaleOrder so : sales) {
-            String sourceId = String.valueOf(so.getId());
-            if (journalEntryRepository.existsBySourceTypeAndSourceId("SALE", sourceId)) {
-                continue;
-            }
-            if ("CANCELLED".equalsIgnoreCase(so.getStatus()) || "REFUNDED".equalsIgnoreCase(so.getStatus())) {
-                continue;
-            }
-
-            LocalDate entryDate = so.getTransactionDate() != null ? so.getTransactionDate().toLocalDate() : LocalDate.now();
-            BigDecimal totalAmount = so.getFinalAmount() != null ? so.getFinalAmount() : (so.getTotalAmount() != null ? so.getTotalAmount() : ZERO);
-            if (totalAmount.compareTo(BigDecimal.ZERO) <= 0) continue;
-
-            if (cashAccount == null || arAccount == null || salesAccount == null
-                    || (so.getTax() != null && so.getTax().signum() > 0 && vatAccount == null)
-                    || (so.getCostOfGoodsSold() != null && so.getCostOfGoodsSold().signum() > 0
-                        && (cogsAccount == null || invAccount == null))) {
-                throw new IllegalStateException("Required chart-of-accounts mappings are incomplete for sale " + so.getOrderNumber());
-            }
-
-            BigDecimal taxAmount = so.getTax() != null ? so.getTax() : ZERO;
-            BigDecimal netSales = totalAmount.subtract(taxAmount);
-            BigDecimal paid = so.getAmountPaid() != null ? so.getAmountPaid() : ("PAID".equalsIgnoreCase(so.getPaymentStatus()) || "PAID".equalsIgnoreCase(so.getStatus()) ? totalAmount : ZERO);
-            BigDecimal unpaid = totalAmount.subtract(paid);
-            BigDecimal cogs = so.getCostOfGoodsSold() != null ? so.getCostOfGoodsSold() : ZERO;
-
-            JournalEntry entry = JournalEntry.builder()
-                    .entryNumber("JE-SALE-" + so.getId())
-                    .entryDate(entryDate)
-                    .accountingPeriod(YearMonth.from(entryDate).toString())
-                    .reference(so.getOrderNumber() != null ? so.getOrderNumber() : "SO-" + so.getId())
-                    .description("Sale order revenue recognition: " + (so.getCustomer() != null ? so.getCustomer().getName() : "Walk-in"))
-                    .sourceType("SALE")
-                    .sourceId(sourceId)
-                    .status("POSTED")
-                    .postedAt(LocalDateTime.now())
-                    .postedBy(systemUser)
-                    .build();
-
-            int lNum = 1;
-            if (paid.compareTo(BigDecimal.ZERO) > 0 && cashAccount != null) {
-                entry.addLine(JournalLine.builder().account(cashAccount).debit(paid).credit(ZERO).description("Cash received for sale").lineNumber(lNum++).build());
-            }
-            if (unpaid.compareTo(BigDecimal.ZERO) > 0 && arAccount != null) {
-                entry.addLine(JournalLine.builder().account(arAccount).debit(unpaid).credit(ZERO).description("Customer receivable").lineNumber(lNum++).build());
-            }
-
-            if (netSales.compareTo(BigDecimal.ZERO) > 0 && salesAccount != null) {
-                entry.addLine(JournalLine.builder().account(salesAccount).debit(ZERO).credit(netSales).description("Merchandise sales revenue").lineNumber(lNum++).build());
-            }
-            if (taxAmount.compareTo(BigDecimal.ZERO) > 0 && vatAccount != null) {
-                entry.addLine(JournalLine.builder().account(vatAccount).debit(ZERO).credit(taxAmount).description("15% Output VAT payable").lineNumber(lNum++).build());
-            }
-
-            if (cogs.compareTo(BigDecimal.ZERO) > 0 && cogsAccount != null && invAccount != null) {
-                entry.addLine(JournalLine.builder().account(cogsAccount).debit(cogs).credit(ZERO).description("Cost of goods sold").lineNumber(lNum++).build());
-                entry.addLine(JournalLine.builder().account(invAccount).debit(ZERO).credit(cogs).description("Inventory reduction").lineNumber(lNum++).build());
-            }
-
-            BigDecimal totalD = entry.getLines().stream().map(JournalLine::getDebit).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal totalC = entry.getLines().stream().map(JournalLine::getCredit).reduce(BigDecimal.ZERO, BigDecimal::add);
-            entry.setTotalDebit(totalD);
-            entry.setTotalCredit(totalC);
-
-            if (totalD.compareTo(totalC) == 0 && totalD.compareTo(BigDecimal.ZERO) > 0) {
-                journalEntryRepository.save(entry);
-                synced++;
-            } else if (!entry.getLines().isEmpty()) {
-                throw new IllegalStateException("Sale journal for " + so.getOrderNumber()
-                        + " is incomplete or unbalanced; source left unchanged for review.");
-            }
+        // 1. Sales Orders
+        for (SaleOrder so : saleOrderRepository.findAll()) {
+            if (postSaleJournal(so, systemUser)) synced++;
         }
 
-        // 2. Sync Expenses
-        List<Expense> expenses = expenseRepository.findAll();
-        for (Expense exp : expenses) {
-            String sourceId = String.valueOf(exp.getId());
-            if (journalEntryRepository.existsBySourceTypeAndSourceId("EXPENSE", sourceId)) {
-                continue;
-            }
-            if (!Expense.STATUS_APPROVED.equals(exp.getStatus()) || exp.getAmount() == null
-                    || exp.getAmount().compareTo(BigDecimal.ZERO) <= 0) continue;
-
-            LocalDate entryDate = exp.getTransactionDate() != null ? exp.getTransactionDate().toLocalDate() : LocalDate.now();
-
-            JournalEntry entry = JournalEntry.builder()
-                    .entryNumber("JE-EXP-" + exp.getId())
-                    .entryDate(entryDate)
-                    .accountingPeriod(YearMonth.from(entryDate).toString())
-                    .reference("EXP-" + exp.getId())
-                    .description("Operating expense: " + (exp.getDescription() != null ? exp.getDescription() : exp.getCategory()))
-                    .sourceType("EXPENSE")
-                    .sourceId(sourceId)
-                    .status("POSTED")
-                    .postedAt(LocalDateTime.now())
-                    .postedBy(systemUser)
-                    .totalDebit(exp.getAmount())
-                    .totalCredit(exp.getAmount())
-                    .build();
-
-            if (expAccount != null && cashAccount != null) {
-                entry.addLine(JournalLine.builder().account(expAccount).debit(exp.getAmount()).credit(ZERO).description(exp.getCategory()).lineNumber(1).build());
-                entry.addLine(JournalLine.builder().account(cashAccount).debit(ZERO).credit(exp.getAmount()).description("Payment for expense").lineNumber(2).build());
-                journalEntryRepository.save(entry);
-                synced++;
-            }
+        // 2. Approved Expenses
+        for (Expense exp : expenseRepository.findAll()) {
+            if (postExpenseJournal(exp, systemUser)) synced++;
         }
 
-        // 3. Sync Purchase Orders (on receipt)
-        List<PurchaseOrder> purchases = purchaseOrderRepository.findAll();
-        for (PurchaseOrder po : purchases) {
-            String sourceId = String.valueOf(po.getId());
-            if (journalEntryRepository.existsBySourceTypeAndSourceId("PURCHASE", sourceId)) {
-                continue;
-            }
-            if (!"RECEIVED".equalsIgnoreCase(po.getStatus())) continue;
-
-            LocalDate entryDate = po.getTransactionDate() != null ? po.getTransactionDate().toLocalDate() : LocalDate.now();
-            BigDecimal totalCost = po.getTotalAmount() != null ? po.getTotalAmount() : ZERO;
-            if (totalCost.compareTo(BigDecimal.ZERO) <= 0) continue;
-
-            if (apAccount == null || invAccount == null || vatAccount == null) {
-                throw new IllegalStateException("Required chart-of-accounts mappings are incomplete for purchase " + po.getOrderNumber());
-            }
-
-            // Determine VAT applicable to this purchase
-            BigDecimal vatRate = BigDecimal.valueOf(0.15); // 15% Ethiopian VAT
-            BigDecimal vatAmount = totalCost.multiply(vatRate).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal netCost = totalCost.subtract(vatAmount);
-
-            JournalEntry entry = JournalEntry.builder()
-                    .entryNumber("JE-PURCHASE-" + po.getId())
-                    .entryDate(entryDate)
-                    .accountingPeriod(YearMonth.from(entryDate).toString())
-                    .reference(po.getOrderNumber() != null ? po.getOrderNumber() : "PO-" + po.getId())
-                    .description("Purchase order receipt: " + (po.getSupplier() != null ? po.getSupplier().getCompanyName() : po.getSupplierName() != null ? po.getSupplierName() : "Supplier"))
-                    .sourceType("PURCHASE")
-                    .sourceId(sourceId)
-                    .status("POSTED")
-                    .postedAt(LocalDateTime.now())
-                    .postedBy(systemUser)
-                    .build();
-
-            int lNum = 1;
-            if (apAccount != null) {
-                entry.addLine(JournalLine.builder().account(apAccount).debit(netCost).credit(ZERO).description("Goods received from supplier").lineNumber(lNum++).build());
-            }
-            if (vatAccount != null && vatAmount.compareTo(BigDecimal.ZERO) > 0) {
-                entry.addLine(JournalLine.builder().account(vatAccount).debit(ZERO).credit(vatAmount).description("15% Input VAT receivable/payable").lineNumber(lNum++).build());
-            }
-            if (invAccount != null) {
-                entry.addLine(JournalLine.builder().account(invAccount).debit(ZERO).credit(netCost).description("Inventory increase").lineNumber(lNum++).build());
-            }
-            // Note: The gross totalCost is posted as a credit to AP; the net cost + VAT
-            // ensures debits = credits: debit(netCost) + debit(VAT) = netCost + VAT = totalCost
-            //        credit(netCost) + credit(VAT) + credit(gross) ... wait let me recalculate
-
-            // Actually let me redo this: debit totalCost to AP, credit totalCost split between
-            // inventory (netCost) and VAT (vatAmount). So:
-            // Debit: AP = netCost
-            // Credit: VAT = vatAmount
-            // Credit: Inventory = netCost
-            // Wait, that doesn't balance. Let me think again.
-
-            // Double-entry for purchase with VAT:
-            // Dr. Accounts Payable          = totalCost (the full amount owed to supplier)
-            // Cr. Inventory (net Cost)    = totalCost - VAT
-            // Cr. Output VAT Payable        = VAT
-            // But wait, Input VAT is usually a liability (payable to tax authority) or receivable
-            // In Ethiopia 15% VAT on purchases = Input VAT, which is payable
-            // So: Dr. AP = totalCost, Cr. Inventory = totalCost - VAT, Cr. Input VAT = VAT
-            // That gives: Dr total = totalCost, Cr total = (totalCost - VAT) + VAT = totalCost ✓
-
-            // Let me re-implement correctly:
-            // Actually the previous code was confused. Let me fix it.
-
-            /*original*/ if (apAccount != null) {
-                /*original*/     entry.addLine(JournalLine.builder().account(apAccount).debit(totalCost).credit(ZERO).description("Goods received from supplier - total cost").lineNumber(lNum++).build());
-            }
-            /*original*/ if (vatAccount != null && vatAmount.compareTo(BigDecimal.ZERO) > 0) {
-                /*original*/     entry.addLine(JournalLine.builder().account(vatAccount).debit(ZERO).credit(vatAmount).description("15% Input VAT payable on purchase").lineNumber(lNum++).build());
-            }
-            /*original*/ if (invAccount != null) {
-                /*original*/     entry.addLine(JournalLine.builder().account(invAccount).debit(ZERO).credit(totalCost).description("Inventory increase at cost").lineNumber(lNum++).build());
-            }
-            /*original*/
-
-            /*fixed*/ if (apAccount != null) {
-                /*fixed*/     entry.addLine(JournalLine.builder().account(apAccount).debit(totalCost).credit(ZERO).description("Goods received from supplier - total cost").lineNumber(lNum++).build());
-            }
-            /*fixed*/ if (vatAccount != null && vatAmount.compareTo(BigDecimal.ZERO) > 0) {
-                /*fixed*/     entry.addLine(JournalLine.builder().account(vatAccount).debit(ZERO).credit(vatAmount).description("15% Input VAT payable on purchase").lineNumber(lNum++).build());
-            }
-            /*fixed*/ if (invAccount != null) {
-                /*fixed*/     // Inventory is increased at net cost (excluding VAT);
-                /*fixed*/     // the VAT portion is captured in the Input VAT payable above.
-                /*fixed*/     entry.addLine(JournalLine.builder().account(invAccount).debit(ZERO).credit(totalCost.subtract(vatAmount)).description("Inventory increase at net cost").lineNumber(lNum++).build());
-            }
-            /*fixed*/
-
-            BigDecimal totalD = entry.getLines().stream().map(JournalLine::getDebit).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal totalC = entry.getLines().stream().map(JournalLine::getCredit).reduce(BigDecimal.ZERO, BigDecimal::add);
-            entry.setTotalDebit(totalD);
-            entry.setTotalCredit(totalC);
-
-            if (totalD.compareTo(totalC) == 0 && totalD.compareTo(BigDecimal.ZERO) > 0) {
-                journalEntryRepository.save(entry);
-                synced++;
-            } else if (!entry.getLines().isEmpty()) {
-                throw new IllegalStateException("Purchase journal for " + po.getOrderNumber()
-                        + " is incomplete or unbalanced; source left unchanged for review.");
-            }
-        }
-
-        // 4. Sync Customer Payments (already partially in sales sync; here we create
-        // standalone entries for payments that settled part or all of a receivable)
-        List<Payment> payments = paymentRepository.findAll().stream()
-                .filter(pay -> pay.getDirection() != null)
-                // Only money that actually moved: pending/failed payments never hit accounting.
-                .filter(pay -> com.inventory.backend.model.Payment.STATUS_COMPLETED.equals(pay.getStatus()))
-                .collect(Collectors.toList());
-        for (Payment pay : payments) {
-            String payRef = pay.getReference();
-            String payMethod = pay.getPaymentMethod();
-            String sourceId = pay.getReference() != null ? pay.getReference() : String.valueOf(pay.getId());
-            // Skip if already synced (by reference or by payment ID)
-            if (journalEntryRepository.existsBySourceTypeAndSourceId("PAYMENT", sourceId)) {
-                continue;
-            }
-            if (pay.getAmount() == null || pay.getAmount().compareTo(BigDecimal.ZERO) <= 0) continue;
-
-            LocalDate entryDate = pay.getTransactionDate() != null ? pay.getTransactionDate().toLocalDate() : LocalDate.now();
-
-            // Determine the party and receivable/payable handling
-            JournalEntry entry = null;
-            if ("CUSTOMER".equals(pay.getPartyType()) && pay.getCustomer() != null && pay.getSaleOrder() != null) {
-                // Payment against a customer receivable from a sale
-                SaleOrder so = pay.getSaleOrder();
-                String sourceIdSale = String.valueOf(so.getId());
-                if (journalEntryRepository.existsBySourceTypeAndSourceId("SALE", sourceIdSale)) {
-                    continue; // already synced as sale
-                }
-                BigDecimal totalAmount = so.getFinalAmount() != null ? so.getFinalAmount() : (so.getTotalAmount() != null ? so.getTotalAmount() : ZERO);
-                BigDecimal taxAmount = so.getTax() != null ? so.getTax() : ZERO;
-                BigDecimal netSales = totalAmount.subtract(taxAmount);
-                BigDecimal paidSoFar = ZERO; // We'll track from existing journals or assume this payment
-
-                // For simplicity, create a payment journal entry that reduces receivable
-                entry = JournalEntry.builder()
-                        .entryNumber("JE-PAY-" + pay.getReference())
-                        .entryDate(entryDate)
-                        .accountingPeriod(YearMonth.from(entryDate).toString())
-                        .reference(pay.getReference())
-                        .description("Customer payment: " + payRef + " against " + so.getOrderNumber())
-                        .sourceType("PAYMENT")
-                        .sourceId(sourceId)
-                        .status("POSTED")
-                        .postedAt(LocalDateTime.now())
-                        .postedBy(systemUser)
-                        .build();
-
-                int lNum = 1;
-                if (cashAccount != null) {
-                    entry.addLine(JournalLine.builder().account(cashAccount).debit(pay.getAmount()).credit(ZERO).description("Customer payment - " + payMethod).lineNumber(lNum++).build());
-                }
-                if (arAccount != null) {
-                    entry.addLine(JournalLine.builder().account(arAccount).debit(ZERO).credit(pay.getAmount()).description("Receipt against receivable").lineNumber(lNum++).build());
-                }
-
-                BigDecimal totalD = entry.getLines().stream().map(JournalLine::getDebit).reduce(BigDecimal.ZERO, BigDecimal::add);
-                BigDecimal totalC = entry.getLines().stream().map(JournalLine::getCredit).reduce(BigDecimal.ZERO, BigDecimal::add);
-                entry.setTotalDebit(totalD);
-                entry.setTotalCredit(totalC);
-
-                if (totalD.compareTo(totalC) == 0 && totalD.compareTo(BigDecimal.ZERO) > 0) {
-                    journalEntryRepository.save(entry);
-                    synced++;
-                } else if (!entry.getLines().isEmpty()) {
-                    throw new IllegalStateException("Customer payment journal for " + payRef + " is incomplete or unbalanced");
-                }
-            } else if ("SUPPLIER".equals(pay.getPartyType()) && pay.getPurchaseOrder() != null) {
-                // Payment against a purchase payable
-                PurchaseOrder po = pay.getPurchaseOrder();
-                String sourceIdPurchase = String.valueOf(po.getId());
-                if (journalEntryRepository.existsBySourceTypeAndSourceId("PURCHASE", sourceIdPurchase)) {
-                    continue; // already synced as purchase
-                }
-
-                entry = JournalEntry.builder()
-                        .entryNumber("JE-PAY-" + payRef)
-                        .entryDate(entryDate)
-                        .accountingPeriod(YearMonth.from(entryDate).toString())
-                        .reference(payRef)
-                        .description("Supplier payment: " + payRef + " against " + po.getOrderNumber())
-                        .sourceType("PAYMENT")
-                        .sourceId(sourceId)
-                        .status("POSTED")
-                        .postedAt(LocalDateTime.now())
-                        .postedBy(systemUser)
-                        .build();
-
-                int lNum = 1;
-                if (cashAccount != null) {
-                    entry.addLine(JournalLine.builder().account(cashAccount).debit(ZERO).credit(pay.getAmount()).description("Supplier payment - " + payMethod).lineNumber(lNum++).build());
-                }
-                if (apAccount != null) {
-                    entry.addLine(JournalLine.builder().account(apAccount).debit(pay.getAmount()).credit(ZERO).description("Payment reducing payable").lineNumber(lNum++).build());
-                }
-
-                BigDecimal totalD = entry.getLines().stream().map(JournalLine::getDebit).reduce(BigDecimal.ZERO, BigDecimal::add);
-                BigDecimal totalC = entry.getLines().stream().map(JournalLine::getCredit).reduce(BigDecimal.ZERO, BigDecimal::add);
-                entry.setTotalDebit(totalD);
-                entry.setTotalCredit(totalC);
-
-                if (totalD.compareTo(totalC) == 0 && totalD.compareTo(BigDecimal.ZERO) > 0) {
-                    journalEntryRepository.save(entry);
-                    synced++;
-                } else if (!entry.getLines().isEmpty()) {
-                    throw new IllegalStateException("Supplier payment journal for " + payRef + " is incomplete or unbalanced");
-                }
-            } else {
-                // Generic payment entry (OTHER party type)
-                if (cashAccount != null && apAccount != null) {
-                    entry = JournalEntry.builder()
-                            .entryNumber("JE-PAY-" + payRef)
-                            .entryDate(entryDate)
-                            .accountingPeriod(YearMonth.from(entryDate).toString())
-                            .reference(payRef)
-                            .description("Payment: " + payRef)
-                            .sourceType("PAYMENT")
-                            .sourceId(sourceId)
-                            .status("POSTED")
-                            .postedAt(LocalDateTime.now())
-                            .postedBy(systemUser)
-                            .totalDebit(pay.getAmount())
-                            .totalCredit(pay.getAmount())
-                            .build();
-
-                    if (cashAccount != null) {
-                        entry.addLine(JournalLine.builder().account(cashAccount).debit(pay.getAmount()).credit(ZERO).description(payMethod).lineNumber(1).build());
+        // 3. Received Purchase Orders
+        for (PurchaseOrder po : purchaseOrderRepository.findAll()) {
+            if (PurchaseOrder.STATUS_RECEIVED.equalsIgnoreCase(po.getStatus())
+                    || PurchaseOrder.STATUS_PARTIALLY_RECEIVED.equalsIgnoreCase(po.getStatus())) {
+                BigDecimal receivedNet = po.getItems() == null ? ZERO : po.getItems().stream()
+                        .map(i -> nz(i.getUnitCost()).multiply(BigDecimal.valueOf(i.getEffectiveReceived())))
+                        .reduce(ZERO, BigDecimal::add);
+                if (receivedNet.signum() > 0) {
+                    BigDecimal totalAmt = nz(po.getTotalAmount());
+                    BigDecimal taxAmt = nz(po.getTax());
+                    BigDecimal netTotal = totalAmt.subtract(taxAmt).max(ZERO);
+                    BigDecimal ratio = netTotal.signum() > 0
+                            ? receivedNet.divide(netTotal, 6, RoundingMode.HALF_UP).min(BigDecimal.ONE)
+                            : BigDecimal.ONE;
+                    BigDecimal proportionalTax = taxAmt.multiply(ratio).setScale(2, RoundingMode.HALF_UP);
+                    BigDecimal paidApplied = nz(po.getAmountPaid()).min(receivedNet.add(proportionalTax));
+                    if (postPurchaseReceiptJournal(po, receivedNet, proportionalTax, paidApplied,
+                            String.valueOf(po.getId()), systemUser)) {
+                        synced++;
                     }
-                    if (apAccount != null) {
-                        entry.addLine(JournalLine.builder().account(apAccount).debit(ZERO).credit(pay.getAmount()).description("Payment settlement").lineNumber(2).build());
-                    }
-
-                    journalEntryRepository.save(entry);
-                    synced++;
                 }
             }
         }
 
-        // 5. Sync Returns and Refunds
-        List<ReturnOrder> returns = returnOrderRepository.findAll().stream()
-                .filter(ret -> ret.getStatus() != null)
-                .collect(Collectors.toList());
-        for (ReturnOrder ret : returns) {
-            String retNum = ret.getReturnNumber();
-            String sourceId = String.valueOf(ret.getId());
-            if (journalEntryRepository.existsBySourceTypeAndSourceId("RETURN", sourceId)) {
-                continue;
-            }
-            if (!ReturnOrder.STATUS_APPROVED.equals(ret.getStatus())) continue;
-            if (ret.getFinancialSettled() != null && ret.getFinancialSettled()) continue;
-            if (ret.getTotalAmount() == null || ret.getTotalAmount().compareTo(BigDecimal.ZERO) <= 0) continue;
-
-            LocalDate entryDate = ret.getTransactionDate() != null ? ret.getTransactionDate().toLocalDate() : LocalDate.now();
-
-            if (ret.isSalesReturn()) {
-                // Sales return: reverse revenue, reduce receivable, handle VAT, restore inventory
-                // Find the original sale order from the return's originalReference
-                String originalRef = ret.getOriginalReference();
-                SaleOrder originalSo = null;
-                if (originalRef != null && originalRef.startsWith("SO-")) {
-                    Long soId = Long.valueOf(originalRef.replace("SO-", ""));
-                    originalSo = saleOrderRepository.findById(soId).orElse(null);
-                }
-                if (originalSo == null) {
-                    log.warn("Return order {} references original sale {} but could not find it", ret.getReturnNumber(), originalRef);
-                    continue;
-                }
-
-                String sourceIdSale = String.valueOf(originalSo.getId());
-                if (journalEntryRepository.existsBySourceTypeAndSourceId("SALE", sourceIdSale)) {
-                    // Sale already synced; we'll create a reversal/adjustment entry
-                }
-
-                BigDecimal returnNet = ret.getTotalAmount();
-                BigDecimal returnVat = returnNet.multiply(BigDecimal.valueOf(0.15)).setScale(2, RoundingMode.HALF_UP);
-                BigDecimal returnGross = returnNet.add(returnVat);
-
-                JournalEntry entry = JournalEntry.builder()
-                        .entryNumber("JE-RET-" + ret.getId())
-                        .entryDate(entryDate)
-                        .accountingPeriod(YearMonth.from(entryDate).toString())
-                        .reference(retNum)
-                        .description("Sales return: " + retNum + " (" + ret.getReason() + ")")
-                        .sourceType("RETURN")
-                        .sourceId(sourceId)
-                        .status("POSTED")
-                        .postedAt(LocalDateTime.now())
-                        .postedBy(systemUser)
-                        .build();
-
-                int lNum = 1;
-                // 1. Reverse the original revenue (credit sales, debit AR)
-                if (salesAccount != null) {
-                    entry.addLine(JournalLine.builder().account(salesAccount).debit(returnNet).credit(ZERO).description("Sales return - revenue reversal").lineNumber(lNum++).build());
-                }
-                if (arAccount != null) {
-                    entry.addLine(JournalLine.builder().account(arAccount).debit(ZERO).credit(returnNet).description("Receivable reversed for return").lineNumber(lNum++).build());
-                }
-                // 2. Reverse the output VAT (credit VAT, debit cash/VAT input)
-                if (vatAccount != null) {
-                    entry.addLine(JournalLine.builder().account(vatAccount).debit(returnVat).credit(ZERO).description("Output VAT reversed for return").lineNumber(lNum++).build());
-                }
-                // 3. Restore inventory (debit inventory, credit COGS)
-                if (cogsAccount != null && invAccount != null) {
-                    entry.addLine(JournalLine.builder().account(cogsAccount).debit(returnNet).credit(ZERO).description("COGS reversed for return").lineNumber(lNum++).build());
-                    entry.addLine(JournalLine.builder().account(invAccount).debit(ZERO).credit(returnNet).description("Inventory restored from return").lineNumber(lNum++).build());
-                }
-
-                BigDecimal totalD = entry.getLines().stream().map(JournalLine::getDebit).reduce(BigDecimal.ZERO, BigDecimal::add);
-                BigDecimal totalC = entry.getLines().stream().map(JournalLine::getCredit).reduce(BigDecimal.ZERO, BigDecimal::add);
-                entry.setTotalDebit(totalD);
-                entry.setTotalCredit(totalC);
-
-                if (totalD.compareTo(totalC) == 0 && totalD.compareTo(BigDecimal.ZERO) > 0) {
-                    journalEntryRepository.save(entry);
-                    ret.setFinancialSettled(true);
-                    returnOrderRepository.save(ret);
-                    synced++;
-                } else if (!entry.getLines().isEmpty()) {
-                    throw new IllegalStateException("Sales return journal for " + ret.getReturnNumber() + " is incomplete or unbalanced");
-                }
-            } else if (ReturnOrder.TYPE_PURCHASE_RETURN.equals(ret.getReturnType())) {
-                // Purchase return: reverse liability, restore inventory, handle input VAT
-                String originalRef = ret.getOriginalReference();
-                PurchaseOrder originalPo = null;
-                if (originalRef != null && originalRef.startsWith("PO-")) {
-                    Long poId = Long.valueOf(originalRef.replace("PO-", ""));
-                    originalPo = purchaseOrderRepository.findById(poId).orElse(null);
-                }
-                if (originalPo == null) {
-                    log.warn("Purchase return {} references original PO {} but could not find it", ret.getReturnNumber(), originalRef);
-                    continue;
-                }
-
-                BigDecimal returnNet = ret.getTotalAmount();
-                BigDecimal returnVat = returnNet.multiply(BigDecimal.valueOf(0.15)).setScale(2, RoundingMode.HALF_UP);
-
-                JournalEntry entry = JournalEntry.builder()
-                        .entryNumber("JE-RET-" + ret.getId())
-                        .entryDate(entryDate)
-                        .accountingPeriod(YearMonth.from(entryDate).toString())
-                        .reference(retNum)
-                        .description("Purchase return: " + retNum + " (" + ret.getReason() + ")")
-                        .sourceType("RETURN")
-                        .sourceId(sourceId)
-                        .status("POSTED")
-                        .postedAt(LocalDateTime.now())
-                        .postedBy(systemUser)
-                        .build();
-
-                int lNum = 1;
-                // 1. Reverse the accounts payable (debit AP, credit cash/VAT)
-                if (apAccount != null) {
-                    entry.addLine(JournalLine.builder().account(apAccount).debit(returnNet).credit(ZERO).description("Purchase return - payable reversal").lineNumber(lNum++).build());
-                }
-                // 2. Reverse the input VAT (debit VAT, credit AP or cash)
-                if (vatAccount != null) {
-                    entry.addLine(JournalLine.builder().account(vatAccount).debit(ZERO).credit(returnVat).description("Input VAT reversed for return").lineNumber(lNum++).build());
-                }
-                // 3. Restore inventory (debit inventory, debit COGS reversed)
-                if (invAccount != null && cogsAccount != null) {
-                    entry.addLine(JournalLine.builder().account(invAccount).debit(returnNet).credit(ZERO).description("Inventory restored from purchase return").lineNumber(lNum++).build());
-                    entry.addLine(JournalLine.builder().account(cogsAccount).debit(ZERO).credit(returnNet).description("COGS reversed for purchase return").lineNumber(lNum++).build());
-                }
-
-                BigDecimal totalD = entry.getLines().stream().map(JournalLine::getDebit).reduce(BigDecimal.ZERO, BigDecimal::add);
-                BigDecimal totalC = entry.getLines().stream().map(JournalLine::getCredit).reduce(BigDecimal.ZERO, BigDecimal::add);
-                entry.setTotalDebit(totalD);
-                entry.setTotalCredit(totalC);
-
-                if (totalD.compareTo(totalC) == 0 && totalD.compareTo(BigDecimal.ZERO) > 0) {
-                    journalEntryRepository.save(entry);
-                    ret.setFinancialSettled(true);
-                    returnOrderRepository.save(ret);
-                    synced++;
-                } else if (!entry.getLines().isEmpty()) {
-                    throw new IllegalStateException("Purchase return journal for " + ret.getReturnNumber() + " is incomplete or unbalanced");
-                }
-            }
+        // 4. Completed Payments (Customer collections, Supplier payments, Tax settlements, Refunds)
+        for (Payment pay : paymentRepository.findAll()) {
+            if (postPaymentJournal(pay, systemUser)) synced++;
         }
 
-        // 6. Sync Inventory Adjustments
-        // TODO: Implement when InventoryAdjustment entity is available
+        // 5. Approved Returns (Sales & Purchase)
+        for (ReturnOrder ret : returnOrderRepository.findAll()) {
+            if (postReturnJournal(ret, systemUser)) synced++;
+        }
+
+        // 6. Approved Inventory Adjustments / Shrinkage / Write-offs
+        for (StockMovement sm : stockMovementRepository.findAll()) {
+            if (postInventoryAdjustmentJournal(sm, systemUser)) synced++;
+        }
+
+        // 7. Finalized & Paid Payroll Periods
+        for (PayrollPeriod period : payrollPeriodRepository.findAll()) {
+            if ("FINALIZED".equalsIgnoreCase(period.getStatus()) || "PAID".equalsIgnoreCase(period.getStatus())) {
+                if (postPayrollAccrualJournal(period, systemUser)) synced++;
+            }
+            if ("PAID".equalsIgnoreCase(period.getStatus())) {
+                if (postPayrollDisbursementJournal(period, systemUser)) synced++;
+            }
+        }
 
         log.info("Synchronized {} operational transactions into double-entry journal", synced);
         return synced;
     }
 
-    /**
-     * Posts a balanced double-entry journal for one sale. Idempotent.
-     */
     @Transactional
-    public void postSaleJournal(SaleOrder so, User systemUser) {
-        if (so == null || so.getId() == null) return;
+    public boolean postSaleJournal(SaleOrder so, User systemUser) {
+        if (so == null || so.getId() == null) return false;
         String sourceId = String.valueOf(so.getId());
-        if (journalEntryRepository.existsBySourceTypeAndSourceId("SALE", sourceId)) return;
-        if ("CANCELLED".equalsIgnoreCase(so.getStatus()) || "REFUNDED".equalsIgnoreCase(so.getStatus())) return;
+        if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("SALE", sourceId, "POSTED")) return false;
+        if ("CANCELLED".equalsIgnoreCase(so.getStatus()) || "REFUNDED".equalsIgnoreCase(so.getStatus())) return false;
         BigDecimal totalAmount = so.getFinalAmount() != null ? so.getFinalAmount()
                 : (so.getTotalAmount() != null ? so.getTotalAmount() : ZERO);
-        if (totalAmount.compareTo(BigDecimal.ZERO) <= 0) return;
+        if (totalAmount.compareTo(BigDecimal.ZERO) <= 0) return false;
 
         seedStandardAccountsIfEmpty();
+        LocalDate entryDate = so.getTransactionDate() != null ? so.getTransactionDate().toLocalDate() : LocalDate.now();
+        ensurePeriodOpen(entryDate);
 
-        Account cashAccount = accountRepository.findByCode("1010").orElse(null);
-        Account arAccount = accountRepository.findByCode("1100").orElse(null);
-        Account invAccount = accountRepository.findByCode("1200").orElse(null);
-        Account vatAccount = accountRepository.findByCode("2020").orElse(null);
-        Account salesAccount = accountRepository.findByCode("4010").orElse(null);
-        Account cogsAccount = accountRepository.findByCode("5010").orElse(null);
+        Account cashAccount = resolveCashOrBankAccount(so.getPaymentMethod(), null);
+        Account arAccount = reqSys("1100");
+        Account invAccount = reqSys("1200");
+        Account vatAccount = reqSys("2020");
+        Account salesAccount = reqSys("4010");
+        Account cogsAccount = reqSys("5010");
 
-        if (cashAccount == null || arAccount == null || salesAccount == null
-                || (so.getTax() != null && so.getTax().signum() > 0 && vatAccount == null)
-                || (so.getCostOfGoodsSold() != null && so.getCostOfGoodsSold().signum() > 0
-                    && (cogsAccount == null || invAccount == null))) {
-            throw new IllegalStateException("Required chart-of-accounts mappings are incomplete for sale " + so.getOrderNumber());
-        }
-
-        BigDecimal taxAmount = so.getTax() != null ? so.getTax() : ZERO;
+        BigDecimal taxAmount = nz(so.getTax());
         BigDecimal netSales = totalAmount.subtract(taxAmount);
         boolean chapa = "CHAPA".equalsIgnoreCase(so.getPaymentMethod() == null ? "" : so.getPaymentMethod());
         BigDecimal paid = chapa ? ZERO
                 : (so.getAmountPaid() != null ? so.getAmountPaid()
                     : ("PAID".equalsIgnoreCase(so.getPaymentStatus()) || "PAID".equalsIgnoreCase(so.getStatus()) ? totalAmount : ZERO));
         BigDecimal unpaid = totalAmount.subtract(paid);
-        BigDecimal cogs = so.getCostOfGoodsSold() != null ? so.getCostOfGoodsSold() : ZERO;
+        BigDecimal cogs = nz(so.getCostOfGoodsSold());
 
-        LocalDate entryDate = so.getTransactionDate() != null ? so.getTransactionDate().toLocalDate() : LocalDate.now();
-        JournalEntry entry = JournalEntry.builder()
-                .entryNumber("JE-SALE-" + so.getId())
-                .entryDate(entryDate)
-                .accountingPeriod(YearMonth.from(entryDate).toString())
-                .reference(so.getOrderNumber() != null ? so.getOrderNumber() : "SO-" + so.getId())
-                .description("Sale order revenue recognition: " + (so.getCustomer() != null ? so.getCustomer().getName() : "Walk-in"))
-                .sourceType("SALE").sourceId(sourceId).status("POSTED")
-                .postedAt(LocalDateTime.now()).postedBy(systemUser).build();
+        JournalEntry entry = buildPostedHeader("JE-SALE-" + so.getId(), entryDate,
+                so.getOrderNumber() != null ? so.getOrderNumber() : "SO-" + so.getId(),
+                "Sale order revenue recognition: " + (so.getCustomer() != null ? so.getCustomer().getName() : "Walk-in"),
+                "SALE", sourceId, so.getBranch(), systemUser);
 
         int lNum = 1;
-        if (paid.compareTo(BigDecimal.ZERO) > 0) {
-            entry.addLine(JournalLine.builder().account(cashAccount).debit(paid).credit(ZERO).description("Cash received for sale").lineNumber(lNum++).build());
+        if (paid.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(cashAccount).debit(paid).credit(ZERO).description("Receipt on sale (" + so.getPaymentMethod() + ")").lineNumber(lNum++).build());
         }
-        if (unpaid.compareTo(BigDecimal.ZERO) > 0) {
+        if (unpaid.signum() > 0) {
             entry.addLine(JournalLine.builder().account(arAccount).debit(unpaid).credit(ZERO).description("Customer receivable").lineNumber(lNum++).build());
         }
-        if (netSales.compareTo(BigDecimal.ZERO) > 0) {
+        if (netSales.signum() > 0) {
             entry.addLine(JournalLine.builder().account(salesAccount).debit(ZERO).credit(netSales).description("Merchandise sales revenue").lineNumber(lNum++).build());
         }
-        if (taxAmount.compareTo(BigDecimal.ZERO) > 0) {
+        if (taxAmount.signum() > 0) {
             entry.addLine(JournalLine.builder().account(vatAccount).debit(ZERO).credit(taxAmount).description("15% Output VAT payable").lineNumber(lNum++).build());
         }
-        if (cogs.compareTo(BigDecimal.ZERO) > 0) {
+        if (cogs.signum() > 0) {
             entry.addLine(JournalLine.builder().account(cogsAccount).debit(cogs).credit(ZERO).description("Cost of goods sold").lineNumber(lNum++).build());
             entry.addLine(JournalLine.builder().account(invAccount).debit(ZERO).credit(cogs).description("Inventory reduction").lineNumber(lNum++).build());
         }
 
-        BigDecimal totalD = entry.getLines().stream().map(JournalLine::getDebit).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal totalC = entry.getLines().stream().map(JournalLine::getCredit).reduce(BigDecimal.ZERO, BigDecimal::add);
-        entry.setTotalDebit(totalD); entry.setTotalCredit(totalC);
+        saveBalancedOperationalEntry(entry, "SALE_RECOGNIZED");
+        return true;
+    }
 
-        if (totalD.compareTo(totalC) != 0 || totalD.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalStateException("Sale journal for " + so.getOrderNumber() + " is incomplete or unbalanced; not persisted.");
+    @Transactional
+    public boolean postSaleReversalJournal(SaleOrder so, String reasonType, User actor) {
+        if (so == null || so.getId() == null) return false;
+        String sourceType = "SALE_REVERSAL";
+        String sourceId = so.getId() + "-" + reasonType;
+        if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus(sourceType, sourceId, "POSTED")) return false;
+        BigDecimal totalAmount = nz(so.getFinalAmount() != null ? so.getFinalAmount() : so.getTotalAmount());
+        if (totalAmount.signum() <= 0) return false;
+
+        seedStandardAccountsIfEmpty();
+        LocalDate entryDate = LocalDate.now();
+        ensurePeriodOpen(entryDate);
+
+        Account cashOrBank = resolveCashOrBankAccount(so.getPaymentMethod(), null);
+        Account arAccount = reqSys("1100");
+        Account invAccount = reqSys("1200");
+        Account vatAccount = reqSys("2020");
+        Account returnsAccount = reqSys("4020");
+        Account cogsAccount = reqSys("5010");
+
+        BigDecimal taxAmount = nz(so.getTax());
+        BigDecimal netSales = totalAmount.subtract(taxAmount);
+        BigDecimal paid = nz(so.getAmountPaid()).min(totalAmount);
+        BigDecimal unpaid = totalAmount.subtract(paid);
+        BigDecimal cogs = nz(so.getCostOfGoodsSold());
+
+        JournalEntry entry = buildPostedHeader("JE-SREV-" + so.getId() + "-" + ENTRY_SEQ.incrementAndGet(),
+                entryDate, so.getOrderNumber(),
+                "Sale " + reasonType.toLowerCase(Locale.ROOT) + ": " + so.getOrderNumber(),
+                sourceType, sourceId, so.getBranch(), actor);
+
+        int lNum = 1;
+        if (netSales.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(returnsAccount).debit(netSales).credit(ZERO).description("Sales reversal (" + reasonType + ")").lineNumber(lNum++).build());
         }
-        journalEntryRepository.save(entry);
+        if (taxAmount.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(vatAccount).debit(taxAmount).credit(ZERO).description("Output VAT reversed").lineNumber(lNum++).build());
+        }
+        if (paid.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(cashOrBank).debit(ZERO).credit(paid).description("Refund/credit on voided/refunded sale").lineNumber(lNum++).build());
+        }
+        if (unpaid.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(arAccount).debit(ZERO).credit(unpaid).description("Customer receivable cleared").lineNumber(lNum++).build());
+        }
+        if (cogs.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(invAccount).debit(cogs).credit(ZERO).description("Inventory restocked").lineNumber(lNum++).build());
+            entry.addLine(JournalLine.builder().account(cogsAccount).debit(ZERO).credit(cogs).description("COGS reversed").lineNumber(lNum++).build());
+        }
+
+        saveBalancedOperationalEntry(entry, "SALE_" + reasonType);
+        return true;
+    }
+
+    @Transactional
+    public boolean postPurchaseReceiptJournal(PurchaseOrder po, BigDecimal netCost, BigDecimal taxAmount,
+                                              BigDecimal paidNow, String sourceKey, User actor) {
+        if (po == null || po.getId() == null) return false;
+        String sourceType = "PURCHASE";
+        if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus(sourceType, sourceKey, "POSTED")) return false;
+        BigDecimal net = nz(netCost);
+        BigDecimal tax = nz(taxAmount);
+        BigDecimal gross = net.add(tax);
+        if (gross.signum() <= 0) return false;
+
+        seedStandardAccountsIfEmpty();
+        LocalDate entryDate = LocalDate.now();
+        ensurePeriodOpen(entryDate);
+
+        Account invAccount = reqSys("1200");
+        Account inputVatAccount = reqSys("1300");
+        Account apAccount = reqSys("2010");
+        Account cashAccount = reqSys("1010");
+
+        BigDecimal paid = nz(paidNow).min(gross);
+        BigDecimal payable = gross.subtract(paid);
+
+        JournalEntry entry = buildPostedHeader("JE-PO-" + sourceKey + "-" + ENTRY_SEQ.incrementAndGet(),
+                entryDate, po.getOrderNumber(),
+                "Purchase receipt: " + (po.getSupplierName() != null ? po.getSupplierName() : po.getOrderNumber()),
+                sourceType, sourceKey, po.getBranch(), actor);
+
+        int lNum = 1;
+        if (net.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(invAccount).debit(net).credit(ZERO).description("Inventory received at cost").lineNumber(lNum++).build());
+        }
+        if (tax.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(inputVatAccount).debit(tax).credit(ZERO).description("Recoverable Input VAT on purchase").lineNumber(lNum++).build());
+        }
+        if (paid.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(cashAccount).debit(ZERO).credit(paid).description("Opening payment on purchase").lineNumber(lNum++).build());
+        }
+        if (payable.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(apAccount).debit(ZERO).credit(payable).description("Accounts Payable to supplier").lineNumber(lNum++).build());
+        }
+
+        saveBalancedOperationalEntry(entry, "PURCHASE_RECEIVED");
+        return true;
+    }
+
+    @Transactional
+    public boolean postPaymentJournal(Payment pay, User actor) {
+        if (pay == null || pay.getId() == null) return false;
+        if (pay.isJournalSynced()) return false;
+        if (pay.getDirection() == null || !Payment.STATUS_COMPLETED.equals(pay.getStatus())) return false;
+        if (pay.getAmount() == null || pay.getAmount().signum() <= 0) return false;
+
+        String sourceId = pay.getReference() != null ? pay.getReference() : String.valueOf(pay.getId());
+        if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("PAYMENT", sourceId, "POSTED")) {
+            pay.setJournalSynced(true);
+            paymentRepository.save(pay);
+            return false;
+        }
+
+        // Opening payment created inside SaleOrderService is already recognized by JE-SALE-{id}.
+        if (pay.getSaleOrder() != null && pay.getReference() != null
+                && pay.getReference().startsWith("PAY-" + pay.getSaleOrder().getOrderNumber())
+                && Payment.DIRECTION_IN.equalsIgnoreCase(pay.getDirection())
+                && journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("SALE", String.valueOf(pay.getSaleOrder().getId()), "POSTED")) {
+            pay.setJournalSynced(true);
+            paymentRepository.save(pay);
+            return false;
+        }
+
+        seedStandardAccountsIfEmpty();
+        LocalDate entryDate = pay.getTransactionDate() != null ? pay.getTransactionDate().toLocalDate() : LocalDate.now();
+        ensurePeriodOpen(entryDate);
+
+        Account cashOrBank = resolveCashOrBankAccount(pay.getPaymentMethod(), pay.getBankAccountId());
+        Account arAccount = reqSys("1100");
+        Account apAccount = reqSys("2010");
+        Account vatPayable = reqSys("2020");
+
+        JournalEntry entry = buildPostedHeader("JE-PAY-" + pay.getId() + "-" + ENTRY_SEQ.incrementAndGet(),
+                entryDate, pay.getReference(),
+                "Payment (" + pay.getPartyType() + "): " + pay.getReference(),
+                "PAYMENT", sourceId, pay.getBranch(), actor);
+
+        BigDecimal amt = pay.getAmount().setScale(2, RoundingMode.HALF_UP);
+        if (Payment.PARTY_CUSTOMER.equalsIgnoreCase(pay.getPartyType())) {
+            if (Payment.DIRECTION_OUT.equalsIgnoreCase(pay.getEffectiveDirection())) {
+                entry.addLine(JournalLine.builder().account(arAccount).debit(amt).credit(ZERO).description("Customer refund settlement").lineNumber(1).build());
+                entry.addLine(JournalLine.builder().account(cashOrBank).debit(ZERO).credit(amt).description("Refund disbursed (" + pay.getPaymentMethod() + ")").lineNumber(2).build());
+            } else {
+                entry.addLine(JournalLine.builder().account(cashOrBank).debit(amt).credit(ZERO).description("Customer collection (" + pay.getPaymentMethod() + ")").lineNumber(1).build());
+                entry.addLine(JournalLine.builder().account(arAccount).debit(ZERO).credit(amt).description("Receipt applied to receivable").lineNumber(2).build());
+            }
+        } else if (Payment.PARTY_SUPPLIER.equalsIgnoreCase(pay.getPartyType())) {
+            entry.addLine(JournalLine.builder().account(apAccount).debit(amt).credit(ZERO).description("Supplier payable settlement").lineNumber(1).build());
+            entry.addLine(JournalLine.builder().account(cashOrBank).debit(ZERO).credit(amt).description("Supplier disbursement (" + pay.getPaymentMethod() + ")").lineNumber(2).build());
+        } else if ("TAX".equalsIgnoreCase(pay.getPartyType())) {
+            entry.addLine(JournalLine.builder().account(vatPayable).debit(amt).credit(ZERO).description("Tax liability settlement (ERCA)").lineNumber(1).build());
+            entry.addLine(JournalLine.builder().account(cashOrBank).debit(ZERO).credit(amt).description("Tax payment disbursement").lineNumber(2).build());
+        } else {
+            entry.addLine(JournalLine.builder().account(cashOrBank).debit(amt).credit(ZERO).description(pay.getPaymentMethod()).lineNumber(1).build());
+            entry.addLine(JournalLine.builder().account(apAccount).debit(ZERO).credit(amt).description("Other payment settlement").lineNumber(2).build());
+        }
+
+        saveBalancedOperationalEntry(entry, "PAYMENT_RECORDED");
+        pay.setJournalSynced(true);
+        paymentRepository.save(pay);
+        return true;
+    }
+
+    @Transactional
+    public boolean postExpenseJournal(Expense exp, User actor) {
+        if (exp == null || exp.getId() == null) return false;
+        String sourceId = String.valueOf(exp.getId());
+        if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("EXPENSE", sourceId, "POSTED")) return false;
+        if (!Expense.STATUS_APPROVED.equals(exp.getStatus()) || exp.getAmount() == null || exp.getAmount().signum() <= 0) {
+            return false;
+        }
+        seedStandardAccountsIfEmpty();
+        LocalDate entryDate = exp.getTransactionDate() != null ? exp.getTransactionDate().toLocalDate() : LocalDate.now();
+        ensurePeriodOpen(entryDate);
+
+        Account expAccount = reqSys("6010");
+        Account cashAccount = reqSys("1010");
+        BigDecimal amt = exp.getAmount().setScale(2, RoundingMode.HALF_UP);
+
+        JournalEntry entry = buildPostedHeader("JE-EXP-" + exp.getId(), entryDate,
+                exp.getReference() != null ? exp.getReference() : "EXP-" + exp.getId(),
+                "Operating expense: " + (exp.getDescription() != null ? exp.getDescription() : exp.getCategory()),
+                "EXPENSE", sourceId, exp.getBranch(), actor);
+        entry.addLine(JournalLine.builder().account(expAccount).debit(amt).credit(ZERO).description(exp.getCategory()).lineNumber(1).build());
+        entry.addLine(JournalLine.builder().account(cashAccount).debit(ZERO).credit(amt).description("Expense payment").lineNumber(2).build());
+
+        saveBalancedOperationalEntry(entry, "EXPENSE_APPROVED");
+        return true;
+    }
+
+    @Transactional
+    public boolean postReturnJournal(ReturnOrder ret, User actor) {
+        if (ret == null || ret.getId() == null) return false;
+        String sourceId = String.valueOf(ret.getId());
+        if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("RETURN", sourceId, "POSTED")) return false;
+        if (!ReturnOrder.STATUS_APPROVED.equals(ret.getStatus()) || ret.getTotalAmount() == null || ret.getTotalAmount().signum() <= 0) {
+            return false;
+        }
+
+        seedStandardAccountsIfEmpty();
+        LocalDate entryDate = ret.getTransactionDate() != null ? ret.getTransactionDate().toLocalDate() : LocalDate.now();
+        ensurePeriodOpen(entryDate);
+
+        Account arAccount = reqSys("1100");
+        Account invAccount = reqSys("1200");
+        Account apAccount = reqSys("2010");
+        Account returnsAccount = reqSys("4020");
+        Account cogsAccount = reqSys("5010");
+
+        BigDecimal returnAmt = ret.getTotalAmount().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal restoredCost = ret.getItems() == null ? ZERO : ret.getItems().stream()
+                .map(i -> nz(i.getUnitCost()).multiply(BigDecimal.valueOf(i.getQuantity() != null ? i.getQuantity() : 0)))
+                .reduce(ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+
+        JournalEntry entry = buildPostedHeader("JE-RET-" + ret.getId(), entryDate, ret.getReturnNumber(),
+                (ret.isSalesReturn() ? "Sales return: " : "Purchase return: ") + ret.getReturnNumber(),
+                "RETURN", sourceId, ret.getBranch(), actor);
+
+        int lNum = 1;
+        if (ret.isSalesReturn()) {
+            entry.addLine(JournalLine.builder().account(returnsAccount).debit(returnAmt).credit(ZERO).description("Sales return - revenue allowance").lineNumber(lNum++).build());
+            entry.addLine(JournalLine.builder().account(arAccount).debit(ZERO).credit(returnAmt).description("Customer credit/receivable reduction").lineNumber(lNum++).build());
+            if (restoredCost.signum() > 0) {
+                entry.addLine(JournalLine.builder().account(invAccount).debit(restoredCost).credit(ZERO).description("Inventory restored from customer return").lineNumber(lNum++).build());
+                entry.addLine(JournalLine.builder().account(cogsAccount).debit(ZERO).credit(restoredCost).description("COGS reversed on returned goods").lineNumber(lNum++).build());
+            }
+        } else {
+            entry.addLine(JournalLine.builder().account(apAccount).debit(returnAmt).credit(ZERO).description("Accounts Payable reversed on purchase return").lineNumber(lNum++).build());
+            entry.addLine(JournalLine.builder().account(invAccount).debit(ZERO).credit(returnAmt).description("Inventory reduced by supplier return").lineNumber(lNum++).build());
+        }
+
+        saveBalancedOperationalEntry(entry, "RETURN_APPROVED");
+        return true;
+    }
+
+    @Transactional
+    public boolean postInventoryAdjustmentJournal(StockMovement sm, User actor) {
+        if (sm == null || sm.getId() == null) return false;
+        if (!StockMovement.Status.APPROVED.equals(sm.getStatus())) return false;
+        String type = sm.getMovementType();
+        if (!StockMovement.TYPE_ADJUSTMENT.equals(type)
+                && !StockMovement.TYPE_DAMAGE.equals(type)
+                && !StockMovement.TYPE_EXPIRY.equals(type)
+                && !StockMovement.TYPE_STOCK_COUNT.equals(type)) {
+            return false;
+        }
+        String sourceId = String.valueOf(sm.getId());
+        if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("INVENTORY_ADJUSTMENT", sourceId, "POSTED")) {
+            return false;
+        }
+        int delta = sm.getQuantityChange() != null ? sm.getQuantityChange() : 0;
+        if (delta == 0) return false;
+        BigDecimal unitCost = sm.getUnitCost() != null ? sm.getUnitCost()
+                : (sm.getProduct() != null ? nz(sm.getProduct().getPurchasePrice()) : ZERO);
+        BigDecimal value = unitCost.multiply(BigDecimal.valueOf(Math.abs(delta))).setScale(2, RoundingMode.HALF_UP);
+        if (value.signum() <= 0) return false;
+
+        seedStandardAccountsIfEmpty();
+        LocalDate entryDate = sm.getCreatedAt() != null ? sm.getCreatedAt().toLocalDate() : LocalDate.now();
+        ensurePeriodOpen(entryDate);
+
+        Account invAccount = reqSys("1200");
+        Account shrinkageAccount = reqSys("6040");
+        Account cogsAccount = reqSys("5010");
+
+        JournalEntry entry = buildPostedHeader("JE-INV-" + sm.getId(), entryDate,
+                sm.getReference() != null ? sm.getReference() : "ADJ-" + sm.getId(),
+                "Inventory adjustment (" + type + "): " + (sm.getProduct() != null ? sm.getProduct().getName() : ""),
+                "INVENTORY_ADJUSTMENT", sourceId, sm.getBranch(), actor);
+
+        if (delta > 0) {
+            entry.addLine(JournalLine.builder().account(invAccount).debit(value).credit(ZERO).description("Inventory positive count adjustment").lineNumber(1).build());
+            entry.addLine(JournalLine.builder().account(cogsAccount).debit(ZERO).credit(value).description("Inventory variance gain").lineNumber(2).build());
+        } else {
+            entry.addLine(JournalLine.builder().account(shrinkageAccount).debit(value).credit(ZERO).description("Inventory shrinkage/write-off (" + type + ")").lineNumber(1).build());
+            entry.addLine(JournalLine.builder().account(invAccount).debit(ZERO).credit(value).description("Inventory write-down").lineNumber(2).build());
+        }
+
+        saveBalancedOperationalEntry(entry, "INVENTORY_ADJUSTED");
+        return true;
+    }
+
+    @Transactional
+    public boolean postPayrollAccrualJournal(PayrollPeriod period, User actor) {
+        if (period == null || period.getId() == null) return false;
+        if (!"FINALIZED".equalsIgnoreCase(period.getStatus()) && !"PAID".equalsIgnoreCase(period.getStatus())) return false;
+        String sourceId = String.valueOf(period.getId());
+        if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("PAYROLL_ACCRUAL", sourceId, "POSTED")) return false;
+        BigDecimal employerCost = nz(period.getEmployerCost());
+        if (employerCost.signum() <= 0) return false;
+
+        seedStandardAccountsIfEmpty();
+        LocalDate entryDate = YearMonth.of(period.getYear(), period.getMonth()).atEndOfMonth();
+        ensurePeriodOpen(entryDate);
+
+        Account payrollExp = reqSys("6020");
+        Account taxPayable = reqSys("2030");
+        Account pensionPayable = reqSys("2040");
+        Account salariesPayable = reqSys("2050");
+
+        BigDecimal tax = nz(period.getEmploymentTax());
+        BigDecimal totalPension = nz(period.getEmployeePension()).add(nz(period.getEmployerPension()));
+        BigDecimal net = nz(period.getNetPayroll());
+
+        JournalEntry entry = buildPostedHeader("JE-PR-ACC-" + period.getYear() + "-" + period.getMonth() + "-" + period.getId(),
+                entryDate, "PAYROLL-" + period.getYear() + "-" + String.format("%02d", period.getMonth()),
+                "Payroll accrual for " + period.getYear() + "-" + String.format("%02d", period.getMonth()),
+                "PAYROLL_ACCRUAL", sourceId, null, actor);
+
+        int lNum = 1;
+        entry.addLine(JournalLine.builder().account(payrollExp).debit(employerCost).credit(ZERO).description("Gross salary & employer pension expense").lineNumber(lNum++).build());
+        if (tax.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(taxPayable).debit(ZERO).credit(tax).description("Employment income tax withheld").lineNumber(lNum++).build());
+        }
+        if (totalPension.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(pensionPayable).debit(ZERO).credit(totalPension).description("Employee & employer pension payable").lineNumber(lNum++).build());
+        }
+        if (net.signum() > 0) {
+            entry.addLine(JournalLine.builder().account(salariesPayable).debit(ZERO).credit(net).description("Net salaries payable").lineNumber(lNum++).build());
+        }
+
+        saveBalancedOperationalEntry(entry, "PAYROLL_FINALIZED");
+        return true;
+    }
+
+    @Transactional
+    public boolean postPayrollDisbursementJournal(PayrollPeriod period, User actor) {
+        if (period == null || period.getId() == null) return false;
+        if (!"PAID".equalsIgnoreCase(period.getStatus())) return false;
+        String sourceId = String.valueOf(period.getId());
+        if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("PAYROLL_PAY", sourceId, "POSTED")) return false;
+        BigDecimal net = nz(period.getNetPayroll());
+        if (net.signum() <= 0) return false;
+
+        seedStandardAccountsIfEmpty();
+        LocalDate entryDate = period.getPaidAt() != null ? period.getPaidAt().toLocalDate() : LocalDate.now();
+        ensurePeriodOpen(entryDate);
+
+        Account salariesPayable = reqSys("2050");
+        Account bankAccount = reqSys("1020");
+
+        JournalEntry entry = buildPostedHeader("JE-PR-PAY-" + period.getYear() + "-" + period.getMonth() + "-" + period.getId(),
+                entryDate, "PAYROLL-PAY-" + period.getYear() + "-" + String.format("%02d", period.getMonth()),
+                "Payroll salary disbursement for " + period.getYear() + "-" + String.format("%02d", period.getMonth()),
+                "PAYROLL_PAY", sourceId, null, actor);
+        entry.addLine(JournalLine.builder().account(salariesPayable).debit(net).credit(ZERO).description("Settle net salaries payable").lineNumber(1).build());
+        entry.addLine(JournalLine.builder().account(bankAccount).debit(ZERO).credit(net).description("Bank disbursement for payroll").lineNumber(2).build());
+
+        saveBalancedOperationalEntry(entry, "PAYROLL_PAID");
+        return true;
+    }
+
+    @Transactional
+    public boolean postTaxSettlementJournal(Payment taxPayment, String liabilityAccountCode, User actor) {
+        if (taxPayment == null || taxPayment.getId() == null) return false;
+        String sourceId = String.valueOf(taxPayment.getId());
+        if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("TAX_SETTLEMENT", sourceId, "POSTED")) return false;
+        BigDecimal amt = nz(taxPayment.getAmount());
+        if (amt.signum() <= 0) return false;
+
+        seedStandardAccountsIfEmpty();
+        LocalDate entryDate = taxPayment.getTransactionDate() != null ? taxPayment.getTransactionDate().toLocalDate() : LocalDate.now();
+        ensurePeriodOpen(entryDate);
+
+        Account liabilityAcc = reqSys(liabilityAccountCode != null ? liabilityAccountCode : "2020");
+        Account bankOrCash = resolveCashOrBankAccount(taxPayment.getPaymentMethod(), taxPayment.getBankAccountId());
+
+        JournalEntry entry = buildPostedHeader("JE-TAX-" + taxPayment.getId(), entryDate, taxPayment.getReference(),
+                "Tax liability settlement (" + liabilityAcc.getCode() + "): " + taxPayment.getReference(),
+                "TAX_SETTLEMENT", sourceId, taxPayment.getBranch(), actor);
+        entry.addLine(JournalLine.builder().account(liabilityAcc).debit(amt).credit(ZERO).description("Settle tax/pension liability").lineNumber(1).build());
+        entry.addLine(JournalLine.builder().account(bankOrCash).debit(ZERO).credit(amt).description("Tax remittance payment").lineNumber(2).build());
+
+        saveBalancedOperationalEntry(entry, "TAX_SETTLED");
+        taxPayment.setJournalSynced(true);
+        paymentRepository.save(taxPayment);
+        return true;
+    }
+
+    @Transactional
+    public JournalEntry postGenericBalancedJournal(String entryPrefix, LocalDate date, String reference, String description,
+                                                   String sourceType, String sourceId, Branch branch, User actor,
+                                                   List<CreateJournalLineRequest> lines, String eventType) {
+        seedStandardAccountsIfEmpty();
+        ensurePeriodOpen(date);
+        if (sourceType != null && sourceId != null
+                && journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus(sourceType, sourceId, "POSTED")) {
+            return journalEntryRepository.findBySourceTypeAndSourceId(sourceType, sourceId).stream().findFirst().orElse(null);
+        }
+        JournalEntry entry = buildPostedHeader(entryPrefix + "-" + ENTRY_SEQ.incrementAndGet(),
+                date, reference, description, sourceType, sourceId, branch, actor);
+        int lNum = 1;
+        for (CreateJournalLineRequest line : lines) {
+            Account acc = resolveAccount(line.accountId(), line.accountCode());
+            entry.addLine(JournalLine.builder()
+                    .account(acc)
+                    .debit(nz(line.debit()))
+                    .credit(nz(line.credit()))
+                    .description(line.description() != null ? line.description() : description)
+                    .lineNumber(lNum++)
+                    .build());
+        }
+        return saveBalancedOperationalEntry(entry, eventType);
+    }
+
+    private JournalEntry buildPostedHeader(String entryNumber, LocalDate entryDate, String reference,
+                                           String description, String sourceType, String sourceId,
+                                           Branch branch, User actor) {
+        return JournalEntry.builder()
+                .entryNumber(entryNumber)
+                .entryDate(entryDate)
+                .accountingPeriod(YearMonth.from(entryDate).toString())
+                .reference(reference)
+                .description(description)
+                .sourceType(sourceType)
+                .sourceId(sourceId)
+                .status("POSTED")
+                .postedAt(LocalDateTime.now())
+                .postedBy(actor)
+                .branch(branch)
+                .build();
+    }
+
+    private JournalEntry saveBalancedOperationalEntry(JournalEntry entry, String eventType) {
+        BigDecimal totalD = entry.getLines().stream().map(JournalLine::getDebit).reduce(ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal totalC = entry.getLines().stream().map(JournalLine::getCredit).reduce(ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+        entry.setTotalDebit(totalD);
+        entry.setTotalCredit(totalC);
+        if (totalD.compareTo(totalC) != 0 || totalD.signum() <= 0) {
+            throw new IllegalStateException("Operational journal " + entry.getEntryNumber() + " is unbalanced (" + totalD + " vs " + totalC + ").");
+        }
+        JournalEntry saved = journalEntryRepository.save(entry);
+        if (saved.getSourceType() != null && saved.getSourceId() != null
+                && !outboxEventRepository.existsBySourceTypeAndSourceIdAndEventType(saved.getSourceType(), saved.getSourceId(), eventType)) {
+            outboxEventRepository.save(AccountingOutboxEvent.builder()
+                    .branchId(saved.getBranch() != null ? saved.getBranch().getId() : BranchContext.getCurrentBranchId())
+                    .eventType(eventType)
+                    .sourceType(saved.getSourceType())
+                    .sourceId(saved.getSourceId())
+                    .payload("{\"journalEntryId\":" + saved.getId() + ",\"amount\":" + totalD + "}")
+                    .status("PROCESSED")
+                    .processedAt(LocalDateTime.now())
+                    .build());
+        }
+        return saved;
+    }
+
+    private Account reqSys(String code) {
+        return accountRepository.findByCode(code)
+                .orElseThrow(() -> new IllegalStateException("Required Chart of Accounts code missing: " + code));
+    }
+
+    private Account resolveCashOrBankAccount(String paymentMethod, Long bankAccountId) {
+        if (bankAccountId != null) {
+            var bankOpt = bankAccountRepository.findById(bankAccountId);
+            if (bankOpt.isPresent() && bankOpt.get().getGlAccount() != null) {
+                return bankOpt.get().getGlAccount();
+            }
+        }
+        if (paymentMethod != null) {
+            String m = paymentMethod.trim().toUpperCase(Locale.ROOT);
+            if ("BANK_TRANSFER".equals(m) || "CARD".equals(m) || "MOBILE_MONEY".equals(m)
+                    || "CHAPA".equals(m) || "CHEQUE".equals(m)) {
+                return reqSys("1020");
+            }
+        }
+        return reqSys("1010");
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? ZERO : v.setScale(2, RoundingMode.HALF_UP);
     }
 
 
     // ─── Financial Statements & Reports ──────────────────────────────────────────
 
-    @Transactional(readOnly = true)
+    @Transactional
     public GeneralLedgerReport getGeneralLedger(Long accountId, LocalDate from, LocalDate to) {
         seedStandardAccountsIfEmpty();
 
@@ -969,9 +1247,10 @@ public class AccountingService {
         LocalDate start = from != null ? from : LocalDate.now().withDayOfMonth(1);
         LocalDate end = to != null ? to : LocalDate.now();
 
+        boolean isNormalDebit = "DEBIT".equalsIgnoreCase(effectiveNormalBalance(account));
         BigDecimal priorNet = journalLineRepository.computeNetBalanceBefore(accountId, start);
         if (priorNet == null) priorNet = BigDecimal.ZERO;
-        if (!"ASSET".equalsIgnoreCase(account.getCategory()) && !"EXPENSE".equalsIgnoreCase(account.getCategory())) {
+        if (!isNormalDebit) {
             priorNet = priorNet.negate();
         }
 
@@ -981,8 +1260,6 @@ public class AccountingService {
         BigDecimal totalDebit = BigDecimal.ZERO;
         BigDecimal totalCredit = BigDecimal.ZERO;
         List<LedgerTransaction> txs = new ArrayList<>();
-
-        boolean isNormalDebit = "ASSET".equalsIgnoreCase(account.getCategory()) || "EXPENSE".equalsIgnoreCase(account.getCategory());
 
         for (JournalLine line : lines) {
             BigDecimal d = line.getDebit();
@@ -1018,7 +1295,7 @@ public class AccountingService {
         );
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public TrialBalanceReport getTrialBalance(LocalDate asOfDate) {
         seedStandardAccountsIfEmpty();
         LocalDate cutoff = asOfDate != null ? asOfDate : LocalDate.now();
@@ -1054,212 +1331,374 @@ public class AccountingService {
         return new TrialBalanceReport(cutoff, items, totalDebit, totalCredit, balanced, discrepancy);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public ProfitLossReport getProfitLoss(LocalDate from, LocalDate to) {
         seedStandardAccountsIfEmpty();
 
         LocalDate end = to != null ? to : LocalDate.now();
         LocalDate start = from != null ? from : end.minusDays(29);
 
-        FinancialSummary summary = financialCalculationService.summarise(start, end);
+        List<Account> allAccounts = accountRepository.findAllByOrderByCodeAsc();
+        BigDecimal grossRevenue = ZERO;
+        BigDecimal salesReturns = ZERO;
+        BigDecimal cogs = ZERO;
+        BigDecimal operatingExpenses = ZERO;
+        BigDecimal payrollExpense = ZERO;
+        List<FinancialStatementItem> expenseItems = new ArrayList<>();
 
-        BigDecimal revenue = summary.grossSales() != null ? summary.grossSales() : ZERO;
-        BigDecimal returns = summary.salesReturns() != null ? summary.salesReturns() : ZERO;
-        BigDecimal netSales = summary.netSales() != null ? summary.netSales() : revenue.subtract(returns);
-        BigDecimal cogs = summary.costOfGoodsSold() != null ? summary.costOfGoodsSold() : ZERO;
-        BigDecimal grossProfit = summary.grossProfit() != null ? summary.grossProfit() : netSales.subtract(cogs);
-        BigDecimal marginPercent = summary.grossMarginPercent() != null ? summary.grossMarginPercent() : ZERO;
+        for (Account a : allAccounts) {
+            BigDecimal netDrMinusCr = journalLineRepository.computeNetBalanceBetween(a.getId(), start, end);
+            if (netDrMinusCr == null) netDrMinusCr = ZERO;
+            netDrMinusCr = netDrMinusCr.setScale(2, RoundingMode.HALF_UP);
 
-        BigDecimal operatingExpenses = summary.operatingExpenses() != null ? summary.operatingExpenses() : ZERO;
+            if ("REVENUE".equalsIgnoreCase(a.getCategory())) {
+                if ("CONTRA_REVENUE".equalsIgnoreCase(a.getSubCategory()) || "4020".equals(a.getCode())) {
+                    salesReturns = salesReturns.add(netDrMinusCr);
+                } else {
+                    grossRevenue = grossRevenue.add(netDrMinusCr.negate());
+                }
+            } else if ("EXPENSE".equalsIgnoreCase(a.getCategory())) {
+                if ("COGS".equalsIgnoreCase(a.getSubCategory()) || "5010".equals(a.getCode())) {
+                    cogs = cogs.add(netDrMinusCr);
+                } else {
+                    if ("6020".equals(a.getCode())) {
+                        payrollExpense = payrollExpense.add(netDrMinusCr);
+                    } else {
+                        operatingExpenses = operatingExpenses.add(netDrMinusCr);
+                    }
+                    expenseItems.add(new FinancialStatementItem(
+                            a.getCode(), a.getName(),
+                            a.getSubCategory() != null ? a.getSubCategory() : "OPERATING_EXPENSE",
+                            netDrMinusCr));
+                }
+            }
+        }
 
-        PayrollDTO.Dashboard payroll = payrollService.dashboard();
-        BigDecimal payrollExpense = payroll.hasData() && payroll.grossPayroll() != null ? payroll.grossPayroll() : ZERO;
-
-        List<FinancialStatementItem> expenseItems = List.of(
-                new FinancialStatementItem("6010", "Operating Expenses", "OPERATING_EXPENSE", operatingExpenses),
-                new FinancialStatementItem("6020", "Salaries & Payroll", "OPERATING_EXPENSE", payrollExpense)
-        );
-
+        BigDecimal netSales = grossRevenue.subtract(salesReturns);
+        BigDecimal grossProfit = netSales.subtract(cogs);
+        BigDecimal marginPercent = netSales.signum() > 0
+                ? grossProfit.multiply(BigDecimal.valueOf(100)).divide(netSales, 2, RoundingMode.HALF_UP)
+                : ZERO;
         BigDecimal totalExpenses = operatingExpenses.add(payrollExpense);
         BigDecimal netProfit = grossProfit.subtract(totalExpenses);
 
         return new ProfitLossReport(
                 start, end,
-                revenue, returns, netSales, cogs,
+                grossRevenue, salesReturns, netSales, cogs,
                 grossProfit, marginPercent,
                 expenseItems,
                 operatingExpenses,
                 payrollExpense,
                 netProfit,
-                "Accrual accounting basis derived from persisted sale orders, receipts, expenses, and payroll runs"
+                "Double-entry general ledger basis derived strictly from posted Journal Entries"
         );
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public BalanceSheetReport getBalanceSheet(LocalDate asOfDate) {
         seedStandardAccountsIfEmpty();
 
         LocalDate cutoff = asOfDate != null ? asOfDate : LocalDate.now();
-        FinancialSummary summary = financialCalculationService.summarise(cutoff.minusDays(365), cutoff);
+        LocalDate exclusiveEnd = cutoff.plusDays(1);
+        List<Account> allAccounts = accountRepository.findAllByOrderByCodeAsc();
 
-        BigDecimal cash = computeAccountBalance("1010", "ASSET");
-        BigDecimal bank = computeAccountBalance("1020", "ASSET");
-        BigDecimal ar = computeAccountBalance("1100", "ASSET");
-        BigDecimal inventoryVal = summary.inventoryValue() != null ? summary.inventoryValue() : ZERO;
+        List<FinancialStatementItem> currentAssets = new ArrayList<>();
+        List<FinancialStatementItem> nonCurrentAssets = new ArrayList<>();
+        List<FinancialStatementItem> currentLiabilities = new ArrayList<>();
+        List<FinancialStatementItem> nonCurrentLiabilities = new ArrayList<>();
+        List<FinancialStatementItem> equityItems = new ArrayList<>();
 
-        List<FinancialStatementItem> currentAssets = List.of(
-                new FinancialStatementItem("1010", "Cash on Hand", "CURRENT_ASSET", cash),
-                new FinancialStatementItem("1020", "Bank & Mobile Money", "CURRENT_ASSET", bank),
-                new FinancialStatementItem("1100", "Accounts Receivable", "CURRENT_ASSET", ar),
-                new FinancialStatementItem("1200", "Merchandise Inventory", "CURRENT_ASSET", inventoryVal)
-        );
-        BigDecimal totalCurrentAssets = cash.add(bank).add(ar).add(inventoryVal);
-        BigDecimal totalAssets = totalCurrentAssets;
+        BigDecimal totalAssets = ZERO;
+        BigDecimal totalLiabilities = ZERO;
+        BigDecimal explicitEquity = ZERO;
+        BigDecimal unclosedNetIncome = ZERO;
 
-        BigDecimal ap = computeAccountBalance("2010", "LIABILITY");
-        TaxSummaryDTO tax = taxService.summary(YearMonth.from(cutoff));
-        BigDecimal vatLiability = tax.estimatedNetVat() != null && tax.estimatedNetVat().compareTo(BigDecimal.ZERO) > 0 ? tax.estimatedNetVat() : ZERO;
+        for (Account a : allAccounts) {
+            BigDecimal netDrMinusCr = journalLineRepository.computeNetBalanceBefore(a.getId(), exclusiveEnd);
+            if (netDrMinusCr == null) netDrMinusCr = ZERO;
+            netDrMinusCr = netDrMinusCr.setScale(2, RoundingMode.HALF_UP);
 
-        PayrollDTO.Dashboard payroll = payrollService.dashboard();
-        BigDecimal payrollLiability = payroll.hasData() && payroll.totalPayrollOutstanding() != null ? payroll.totalPayrollOutstanding() : ZERO;
+            String cat = a.getCategory() != null ? a.getCategory().toUpperCase(Locale.ROOT) : "";
+            String sub = a.getSubCategory() != null ? a.getSubCategory().toUpperCase(Locale.ROOT) : "";
 
-        List<FinancialStatementItem> currentLiabilities = List.of(
-                new FinancialStatementItem("2010", "Accounts Payable (Suppliers)", "CURRENT_LIABILITY", ap),
-                new FinancialStatementItem("2020", "Net VAT Payable (ERCA)", "CURRENT_LIABILITY", vatLiability),
-                new FinancialStatementItem("2030", "Payroll & Pension Liabilities", "CURRENT_LIABILITY", payrollLiability)
-        );
-        BigDecimal totalLiabilities = ap.add(vatLiability).add(payrollLiability);
+            switch (cat) {
+                case "ASSET" -> {
+                    totalAssets = totalAssets.add(netDrMinusCr);
+                    if (sub.contains("FIXED") || sub.contains("NON_CURRENT") || a.getCode().startsWith("15")) {
+                        nonCurrentAssets.add(new FinancialStatementItem(a.getCode(), a.getName(), sub.isEmpty() ? "NON_CURRENT_ASSET" : sub, netDrMinusCr));
+                    } else {
+                        currentAssets.add(new FinancialStatementItem(a.getCode(), a.getName(), sub.isEmpty() ? "CURRENT_ASSET" : sub, netDrMinusCr));
+                    }
+                }
+                case "LIABILITY" -> {
+                    BigDecimal liabBal = netDrMinusCr.negate();
+                    totalLiabilities = totalLiabilities.add(liabBal);
+                    if (sub.contains("NON_CURRENT") || sub.contains("LONG_TERM")) {
+                        nonCurrentLiabilities.add(new FinancialStatementItem(a.getCode(), a.getName(), sub, liabBal));
+                    } else {
+                        currentLiabilities.add(new FinancialStatementItem(a.getCode(), a.getName(), sub.isEmpty() ? "CURRENT_LIABILITY" : sub, liabBal));
+                    }
+                }
+                case "EQUITY" -> {
+                    if (!"3020".equals(a.getCode())) {
+                        BigDecimal eqBal = netDrMinusCr.negate();
+                        explicitEquity = explicitEquity.add(eqBal);
+                        equityItems.add(new FinancialStatementItem(a.getCode(), a.getName(), "EQUITY", eqBal));
+                    }
+                }
+                case "REVENUE", "EXPENSE" -> {
+                    // Cumulative unclosed net income (credits minus debits -> positive is profit)
+                    unclosedNetIncome = unclosedNetIncome.subtract(netDrMinusCr);
+                }
+                default -> {
+                    // Ignore unknown category
+                }
+            }
+        }
 
-        BigDecimal retainedEarnings = totalAssets.subtract(totalLiabilities);
-        List<FinancialStatementItem> equityItems = List.of(
-                new FinancialStatementItem("3010", "Owner's Equity & Retained Earnings", "EQUITY", retainedEarnings)
-        );
-        BigDecimal totalEquity = retainedEarnings;
+        equityItems.add(new FinancialStatementItem("3020", "Current Year Earnings (Unclosed GL)", "EQUITY", unclosedNetIncome));
+        BigDecimal totalEquity = explicitEquity.add(unclosedNetIncome);
         BigDecimal totalLiabilitiesAndEquity = totalLiabilities.add(totalEquity);
-
-        boolean balanced = totalAssets.compareTo(totalLiabilitiesAndEquity) == 0;
         BigDecimal discrepancy = totalAssets.subtract(totalLiabilitiesAndEquity).abs();
+        boolean balanced = discrepancy.compareTo(BigDecimal.ZERO) == 0;
 
         return new BalanceSheetReport(
                 cutoff,
                 currentAssets,
-                List.of(),
+                nonCurrentAssets,
                 totalAssets,
                 currentLiabilities,
-                List.of(),
+                nonCurrentLiabilities,
                 totalLiabilities,
                 equityItems,
-                retainedEarnings,
+                unclosedNetIncome,
                 totalEquity,
                 totalLiabilitiesAndEquity,
                 balanced,
                 discrepancy,
-                "Standard balance sheet derived from live inventory valuation, receivables, payables, and tax/payroll liabilities"
+                "Double-entry general ledger basis derived strictly from posted Journal Entries"
+        );
+    }
+
+    @Transactional
+    public CashFlowStatementReport getCashFlowStatement(LocalDate from, LocalDate to) {
+        seedStandardAccountsIfEmpty();
+        LocalDate end = to != null ? to : LocalDate.now();
+        LocalDate start = from != null ? from : end.minusDays(29);
+
+        Set<Long> cashAccountIds = accountRepository.findAllByOrderByCodeAsc().stream()
+                .filter(a -> "1010".equals(a.getCode()) || "1020".equals(a.getCode())
+                        || (a.getParentAccount() != null && ("1010".equals(a.getParentAccount().getCode())
+                        || "1020".equals(a.getParentAccount().getCode()))))
+                .map(Account::getId)
+                .collect(Collectors.toSet());
+
+        BigDecimal openingCash = ZERO;
+        for (Long accId : cashAccountIds) {
+            BigDecimal prior = journalLineRepository.computeNetBalanceBefore(accId, start);
+            if (prior != null) openingCash = openingCash.add(prior);
+        }
+        openingCash = openingCash.setScale(2, RoundingMode.HALF_UP);
+
+        List<JournalLine> periodLines = journalLineRepository.findAllPostedLinesBetween(start, end);
+        BigDecimal operating = ZERO;
+        BigDecimal investing = ZERO;
+        BigDecimal financing = ZERO;
+        List<CashFlowLine> details = new ArrayList<>();
+
+        for (JournalLine jl : periodLines) {
+            if (!cashAccountIds.contains(jl.getAccount().getId())) continue;
+            BigDecimal delta = nz(jl.getDebit()).subtract(nz(jl.getCredit()));
+            if (delta.signum() == 0) continue;
+            JournalEntry je = jl.getJournalEntry();
+            String src = je.getSourceType() != null ? je.getSourceType().toUpperCase(Locale.ROOT) : "MANUAL";
+            String section;
+            if ("FIXED_ASSET".equals(src) || "ASSET_DISPOSAL".equals(src) || "PROJECT".equals(src)) {
+                section = "INVESTING";
+                investing = investing.add(delta);
+            } else if ("OPENING_BALANCE".equals(src) || "EQUITY".equals(src) || "LOAN".equals(src)) {
+                section = "FINANCING";
+                financing = financing.add(delta);
+            } else {
+                section = "OPERATING";
+                operating = operating.add(delta);
+            }
+            details.add(new CashFlowLine(
+                    section,
+                    je.getReference() != null ? je.getReference() : je.getEntryNumber(),
+                    je.getEntryDate(),
+                    jl.getDescription() != null ? jl.getDescription() : je.getDescription(),
+                    delta));
+        }
+
+        BigDecimal netCashFlow = operating.add(investing).add(financing);
+        BigDecimal closingCash = openingCash.add(netCashFlow);
+
+        return new CashFlowStatementReport(
+                start, end, openingCash, operating, investing, financing,
+                netCashFlow, closingCash, details,
+                "Direct method cash flow derived from posted Cash & Bank general ledger lines"
         );
     }
 
     private BigDecimal computeAccountBalance(String code, String category) {
         return accountRepository.findByCode(code)
-                .map(a -> computeAccountBalance(a.getId(), category))
+                .map(this::computeAccountBalance)
                 .orElse(ZERO);
     }
 
-    @Transactional(readOnly = true)
+    private BigDecimal computeAccountBalanceAsOf(String code, LocalDate cutoff) {
+        return accountRepository.findByCode(code)
+                .map(a -> {
+                    BigDecimal net = journalLineRepository.computeNetBalanceBefore(a.getId(), cutoff.plusDays(1));
+                    if (net == null) net = ZERO;
+                    return ("DEBIT".equalsIgnoreCase(effectiveNormalBalance(a)) ? net : net.negate())
+                            .setScale(2, RoundingMode.HALF_UP);
+                })
+                .orElse(ZERO);
+    }
+
+    @Transactional
     public ReconciliationReport getReconciliation(LocalDate asOfDate) {
+        seedStandardAccountsIfEmpty();
         LocalDate cutoff = asOfDate != null ? asOfDate : LocalDate.now();
         List<ReconciliationItem> items = new ArrayList<>();
 
-        // 1. Tax reconciliation: Output VAT vs Payments
-        TaxSummaryDTO tax = taxService.summary(YearMonth.from(cutoff));
-        BigDecimal netVat = tax.estimatedNetVat() != null ? tax.estimatedNetVat() : ZERO;
-        BigDecimal taxPaid = tax.taxPaymentsMade() != null ? tax.taxPaymentsMade() : ZERO;
-        BigDecimal taxVariance = netVat.subtract(taxPaid);
+        // 1. Tax reconciliation: VAT GL (2020 - 1300) vs Tax Service
+        TaxService taxSvc = taxServiceProvider.getIfAvailable();
+        BigDecimal expectedNetVat = taxSvc != null
+                ? nz(taxSvc.summary(YearMonth.from(cutoff)).outstandingLiabilities()) : ZERO;
+        BigDecimal glVatLiability = computeAccountBalanceAsOf("2020", cutoff)
+                .subtract(computeAccountBalanceAsOf("1300", cutoff));
+        BigDecimal taxVariance = expectedNetVat.subtract(glVatLiability);
         items.add(new ReconciliationItem(
-                "TAX",
-                "VAT-" + YearMonth.from(cutoff),
-                "VAT Liability vs Payments to ERCA",
-                netVat, taxPaid, taxVariance,
+                "TAX", "VAT-" + YearMonth.from(cutoff),
+                "ERCA Net VAT Subledger vs GL (2020 - 1300)",
+                expectedNetVat, glVatLiability, taxVariance,
                 taxVariance.compareTo(BigDecimal.ZERO) == 0 ? "RECONCILED" : "DISCREPANCY",
-                taxVariance.compareTo(BigDecimal.ZERO) > 0 ? "Outstanding VAT liability requires payment before filing deadline" : "Fully settled or in credit"
+                taxVariance.compareTo(BigDecimal.ZERO) == 0 ? "VAT GL matches tax subledger" : "Review unposted VAT entries or settlements"
         ));
 
-        // 2. Payroll reconciliation: Gross + Pension vs Paid
-        PayrollDTO.Dashboard payroll = payrollService.dashboard();
-        if (payroll.hasData()) {
-            BigDecimal payrollDue = payroll.employerCost() != null ? payroll.employerCost() : ZERO;
-            BigDecimal payrollPaid = payroll.totalPayrollPaid() != null ? payroll.totalPayrollPaid() : ZERO;
-            BigDecimal payrollVariance = payrollDue.subtract(payrollPaid);
-            items.add(new ReconciliationItem(
-                    "PAYROLL",
-                    "PAYROLL-" + YearMonth.from(cutoff),
-                    "Total Employer Payroll Cost vs Disbursed",
-                    payrollDue, payrollPaid, payrollVariance,
-                    payrollVariance.compareTo(BigDecimal.ZERO) == 0 ? "RECONCILED" : "PENDING_DISBURSEMENT",
-                    payrollVariance.compareTo(BigDecimal.ZERO) > 0 ? "Unpaid salary or pension contributions detected" : "All finalized payroll disbursed"
-            ));
+        // 2. Payroll reconciliation: GL Liabilities (2030 + 2040 + 2050) vs unpaid payroll
+        PayrollService payrollSvc = payrollServiceProvider.getIfAvailable();
+        BigDecimal payrollOutstanding = ZERO;
+        if (payrollSvc != null) {
+            for (PayrollPeriod p : payrollPeriodRepository.findAll()) {
+                if ("FINALIZED".equalsIgnoreCase(p.getStatus())) {
+                    payrollOutstanding = payrollOutstanding.add(nz(p.getEmployerCost()));
+                } else if ("PAID".equalsIgnoreCase(p.getStatus())) {
+                    payrollOutstanding = payrollOutstanding.add(nz(p.getEmploymentTax()))
+                            .add(nz(p.getEmployeePension())).add(nz(p.getEmployerPension()));
+                }
+            }
         }
+        BigDecimal glPayrollLiab = computeAccountBalanceAsOf("2030", cutoff)
+                .add(computeAccountBalanceAsOf("2040", cutoff))
+                .add(computeAccountBalanceAsOf("2050", cutoff));
+        BigDecimal payrollVariance = payrollOutstanding.subtract(glPayrollLiab);
+        items.add(new ReconciliationItem(
+                "PAYROLL", "PAYROLL-" + YearMonth.from(cutoff),
+                "Payroll & Statutory Liabilities vs GL (2030+2040+2050)",
+                payrollOutstanding, glPayrollLiab, payrollVariance,
+                payrollVariance.compareTo(BigDecimal.ZERO) == 0 ? "RECONCILED" : "DISCREPANCY",
+                payrollVariance.compareTo(BigDecimal.ZERO) == 0 ? "Payroll GL matches accrued liabilities" : "Unposted or unmatched payroll run"
+        ));
 
-        // 3. Sales Credit vs Receivables
+        // 3. Accounts Receivable Control: Open Sales Receivables vs GL 1100
         BigDecimal totalCreditSales = saleOrderRepository.findAll().stream()
+                .filter(s -> !"CANCELLED".equalsIgnoreCase(s.getStatus()) && !"REFUNDED".equalsIgnoreCase(s.getPaymentStatus()))
                 .filter(s -> "UNPAID".equalsIgnoreCase(s.getPaymentStatus()) || "PARTIAL".equalsIgnoreCase(s.getPaymentStatus()))
-                .map(s -> s.getFinalAmount() != null ? s.getFinalAmount().subtract(s.getAmountPaid() != null ? s.getAmountPaid() : ZERO) : ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal recordedAr = computeAccountBalance("1100", "ASSET");
+                .map(s -> nz(s.getFinalAmount() != null ? s.getFinalAmount() : s.getTotalAmount()).subtract(nz(s.getAmountPaid())))
+                .reduce(ZERO, BigDecimal::add);
+        BigDecimal recordedAr = computeAccountBalanceAsOf("1100", cutoff);
         BigDecimal arVariance = totalCreditSales.subtract(recordedAr);
         items.add(new ReconciliationItem(
-                "RECEIVABLE",
-                "AR-RECON",
-                "Customer Order Receivables vs Ledger Balance",
+                "RECEIVABLE", "AR-RECON",
+                "Customer Order Receivables vs AR Control GL (1100)",
                 totalCreditSales, recordedAr, arVariance,
                 arVariance.compareTo(BigDecimal.ZERO) == 0 ? "RECONCILED" : "INVESTIGATE",
-                arVariance.compareTo(BigDecimal.ZERO) != 0 ? "Discrepancy between order credit balances and AR ledger" : "Ledger matches sales ledger"
+                arVariance.compareTo(BigDecimal.ZERO) == 0 ? "AR ledger matches open sales invoices" : "Discrepancy between open credit sales and AR ledger"
+        ));
+
+        // 4. Accounts Payable Control: Received Unpaid POs vs GL 2010
+        BigDecimal totalOpenPayables = purchaseOrderRepository.findAll().stream()
+                .filter(po -> PurchaseOrder.STATUS_RECEIVED.equalsIgnoreCase(po.getStatus())
+                        || PurchaseOrder.STATUS_PARTIALLY_RECEIVED.equalsIgnoreCase(po.getStatus()))
+                .map(PurchaseOrder::getBalanceDue)
+                .reduce(ZERO, BigDecimal::add);
+        BigDecimal recordedAp = computeAccountBalanceAsOf("2010", cutoff);
+        BigDecimal apVariance = totalOpenPayables.subtract(recordedAp);
+        items.add(new ReconciliationItem(
+                "PAYABLE", "AP-RECON",
+                "Received Supplier Payables vs AP Control GL (2010)",
+                totalOpenPayables, recordedAp, apVariance,
+                apVariance.compareTo(BigDecimal.ZERO) == 0 ? "RECONCILED" : "INVESTIGATE",
+                apVariance.compareTo(BigDecimal.ZERO) == 0 ? "AP ledger matches unpaid supplier receipts" : "Discrepancy between received PO balances and AP ledger"
+        ));
+
+        // 5. Inventory Valuation vs GL 1200
+        BigDecimal warehouseValue = warehouseStockRepository.findAll().stream()
+                .map(ws -> {
+                    int qty = ws.getQuantity() != null ? ws.getQuantity() : 0;
+                    BigDecimal cost = ws.getWeightedAvgCost() != null && ws.getWeightedAvgCost().signum() > 0
+                            ? ws.getWeightedAvgCost()
+                            : (ws.getProduct() != null ? nz(ws.getProduct().getPurchasePrice()) : ZERO);
+                    return cost.multiply(BigDecimal.valueOf(qty));
+                })
+                .reduce(ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal recordedInv = computeAccountBalanceAsOf("1200", cutoff);
+        BigDecimal invVariance = warehouseValue.subtract(recordedInv);
+        items.add(new ReconciliationItem(
+                "INVENTORY", "INV-RECON",
+                "Warehouse Stock Valuation vs Inventory Control GL (1200)",
+                warehouseValue, recordedInv, invVariance,
+                invVariance.compareTo(BigDecimal.ZERO) == 0 ? "RECONCILED" : "INVESTIGATE",
+                invVariance.compareTo(BigDecimal.ZERO) == 0 ? "Inventory GL matches physical warehouse valuation" : "Variance between stock valuation and Inventory GL (1200)"
         ));
 
         int discrepancies = (int) items.stream().filter(i -> !"RECONCILED".equals(i.status())).count();
-        BigDecimal totalDiscrepancy = items.stream().map(i -> i.variance().abs()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalDiscrepancy = items.stream().map(i -> i.variance().abs()).reduce(ZERO, BigDecimal::add);
 
         return new ReconciliationReport(
-                cutoff,
-                items,
-                items.size(),
-                discrepancies,
-                totalDiscrepancy,
+                cutoff, items, items.size(), discrepancies, totalDiscrepancy,
                 discrepancies == 0 ? "ALL_RECONCILED" : "ACTION_REQUIRED"
         );
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AiAccountingInsight getAiAccountingInsights(LocalDate from, LocalDate to) {
         LocalDate end = to != null ? to : LocalDate.now();
         LocalDate start = from != null ? from : end.minusDays(29);
 
-        FinancialSummary summary = financialCalculationService.summarise(start, end);
-        TaxSummaryDTO tax = taxService.summary(YearMonth.from(end));
-        PayrollDTO.Dashboard payroll = payrollService.dashboard();
+        ProfitLossReport pnl = getProfitLoss(start, end);
+        TaxService taxSvc = taxServiceProvider.getIfAvailable();
+        TaxSummaryDTO tax = taxSvc != null ? taxSvc.summary(YearMonth.from(end)) : null;
+        PayrollService payrollSvc = payrollServiceProvider.getIfAvailable();
+        PayrollDTO.Dashboard payroll = payrollSvc != null ? payrollSvc.dashboard() : null;
 
         List<String> keyTrends = new ArrayList<>();
         List<String> anomalies = new ArrayList<>();
         List<String> recommendations = new ArrayList<>();
 
-        if (summary.netSales() != null && summary.netSales().compareTo(BigDecimal.ZERO) > 0) {
-            BigDecimal margin = summary.grossMarginPercent() != null ? summary.grossMarginPercent() : ZERO;
-            keyTrends.add(String.format("Net sales reached ETB %s with a gross profit margin of %s%%.", summary.netSales(), margin));
+        if (pnl.netSales() != null && pnl.netSales().compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal margin = pnl.grossMarginPercent() != null ? pnl.grossMarginPercent() : ZERO;
+            keyTrends.add(String.format("Net sales reached ETB %s with a gross profit margin of %s%%.", pnl.netSales(), margin));
             if (margin.compareTo(new BigDecimal("15")) < 0) {
                 anomalies.add("Gross profit margin is below the healthy 15% threshold; review discounting and purchase prices.");
             }
         } else {
-            keyTrends.add("No sales recorded in the active reporting window.");
+            keyTrends.add("No GL sales revenue recorded in the active reporting window.");
         }
 
-        if (tax.estimatedNetVat() != null && tax.estimatedNetVat().compareTo(BigDecimal.ZERO) > 0) {
+        if (tax != null && tax.estimatedNetVat() != null && tax.estimatedNetVat().compareTo(BigDecimal.ZERO) > 0) {
             keyTrends.add(String.format("Net VAT liability stands at ETB %s (Output: ETB %s, Recoverable Input: ETB %s).",
                     tax.estimatedNetVat(), tax.outputVat(), tax.eligibleInputVat()));
-            if ((tax.outstandingLiabilities() != null && tax.outstandingLiabilities().compareTo(BigDecimal.ZERO) > 0)) {
+            if (tax.outstandingLiabilities() != null && tax.outstandingLiabilities().compareTo(BigDecimal.ZERO) > 0) {
                 recommendations.add(String.format("Settle outstanding VAT liability of ETB %s with ERCA before month-end penalty window.", tax.outstandingLiabilities()));
             }
         }
 
-        if (payroll.hasData() && payroll.draftPeriods() > 0) {
+        if (payroll != null && payroll.hasData() && payroll.draftPeriods() > 0) {
             anomalies.add(String.format("%d payroll period(s) remain in DRAFT status and have not been finalized.", payroll.draftPeriods()));
             recommendations.add("Review and finalize draft payroll periods to calculate accurate statutory tax and pension liabilities.");
         }
