@@ -1,4 +1,4 @@
-﻿import apiClient, { fetchAllPages } from './apiClient';
+import apiClient, { fetchAllPages } from './apiClient';
 
 export interface AuditLog {
   id: string | number;
@@ -7,18 +7,31 @@ export interface AuditLog {
   action: string;
   entityType: string;
   entityId: string;
+  previousValue?: string;
+  newValue?: string;
   details?: string;
+  branchId?: string;
+  correlationId?: string;
+  outcome?: string;
   ipAddress?: string;
   timestamp?: string;
   createdAt?: string;
-  [key: string]: any;
+  [key: string]: unknown;
+}
+
+export interface AuditLogFilterParams {
+  action?: string;
+  entityType?: string;
 }
 
 export const auditLogsApi = {
-  list: async (): Promise<any[]> => {
-    return fetchAllPages('/audit-logs');
+  list: async (params?: AuditLogFilterParams): Promise<AuditLog[]> => {
+    const query: Record<string, string> = {};
+    if (params?.action) query.action = params.action;
+    if (params?.entityType) query.entityType = params.entityType;
+    return fetchAllPages<AuditLog>('/audit-logs', query);
   },
-  get: async (id: string | number): Promise<any> => {
+  get: async (id: string | number): Promise<AuditLog> => {
     const res = await apiClient.get(`/audit-logs/${id}`);
     return res.data?.data || res.data;
   }

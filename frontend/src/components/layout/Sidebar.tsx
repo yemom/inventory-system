@@ -143,6 +143,12 @@ const navItems: NavItem[] = [
     ],
   },
   { label: 'Staff Management', href: '/staff', icon: <Shield size={18} />, anyOf: ['STAFF_VIEW', 'USER_READ'] },
+  {
+    label: 'Approvals Center',
+    href: '/approvals',
+    icon: <Shield size={18} />,
+    anyOf: ['SALE_VOID_APPROVE', 'SALE_REFUND_APPROVE', 'STOCK_ADJUSTMENT_APPROVE', 'EXPENSE_APPROVE', 'RETURN_APPROVE', 'PURCHASE_APPROVE', 'AUDIT_LOG_VIEW'],
+  },
   { label: 'Audit Logs', href: '/audit-logs', icon: <Activity size={18} />, anyOf: ['AUDIT_LOG_VIEW'] },
   { label: 'Settings', href: '/settings', icon: <Settings size={18} />, anyOf: ['SYSTEM_SETTINGS_MANAGE', 'SETTINGS_VIEW'] },
 ];

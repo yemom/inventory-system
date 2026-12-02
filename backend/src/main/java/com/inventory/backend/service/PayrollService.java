@@ -115,7 +115,7 @@ public class PayrollService {
 
     @Transactional
     public PayrollDTO.Period finalizePeriod(Long id) {
-        PayrollPeriod period = periodRepository.findById(id)
+        PayrollPeriod period = periodRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Payroll period not found: id=" + id));
         if ("FINALIZED".equals(period.getStatus()) || "PAID".equals(period.getStatus())) {
             throw new IllegalArgumentException("This payroll period is already " + period.getStatus().toLowerCase() + ".");
@@ -160,7 +160,7 @@ public class PayrollService {
 
     @Transactional
     public PayrollDTO.Period payPeriod(Long id) {
-        PayrollPeriod period = periodRepository.findById(id)
+        PayrollPeriod period = periodRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Payroll period not found: id=" + id));
         if ("PAID".equals(period.getStatus())) {
             throw new IllegalArgumentException("This payroll period has already been paid.");

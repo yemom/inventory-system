@@ -4,8 +4,10 @@ import com.inventory.backend.dto.BranchCreateRequest;
 import com.inventory.backend.dto.OrganizationProvisionRequest;
 import com.inventory.backend.exception.BusinessRuleViolationException;
 import com.inventory.backend.model.Branch;
+import com.inventory.backend.model.Organization;
 import com.inventory.backend.model.Warehouse;
 import com.inventory.backend.repository.BranchRepository;
+import com.inventory.backend.repository.OrganizationRepository;
 import com.inventory.backend.repository.WarehouseRepository;
 import com.inventory.backend.tenant.TenantContext;
 import jakarta.persistence.EntityNotFoundException;
@@ -27,6 +29,8 @@ public class OrganizationService {
     private final PasswordEncoder passwordEncoder;
     private final BranchRepository branchRepository;
     private final WarehouseRepository warehouseRepository;
+    private final OrganizationRepository organizationRepository;
+    private final AuditLogService auditLogService;
 
     /** Provisioning is intentionally one transaction so a partial organization can never be activated. */
     @Transactional
@@ -101,6 +105,8 @@ public class OrganizationService {
                                       active, selling_enabled)
                 values (?, ?, ?, ?, ?, ?, ?, true, true)
                 """, id, tenantId, tenantId, code, request.name().trim(), request.address(), request.phone());
+        auditLogService.log(null, "system", "BRANCH_CREATED", "BRANCH", id,
+                "Created branch " + code + " (" + request.name().trim() + ")");
         return Map.of("id", id, "tenantId", tenantId, "code", code, "name", request.name().trim(), "active", true);
     }
 
@@ -108,9 +114,23 @@ public class OrganizationService {
     public Map<String, Object> currentOrganization() {
         String tenantId = TenantContext.getCurrentTenantId();
         return jdbcTemplate.queryForMap("""
-                select tenant_id as "tenantId", name, slug, currency, timezone, active
+                select tenant_id as "tenantId", name, slug, currency, timezone, active,
+                       strict_maker_checker as "strictMakerChecker"
                 from organizations where tenant_id = ?
                 """, tenantId);
+    }
+
+    @Transactional
+    public Map<String, Object> updateStrictMakerChecker(boolean strictMakerChecker) {
+        String tenantId = TenantContext.getCurrentTenantId();
+        Organization org = organizationRepository.findById(tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Organization not found: " + tenantId));
+        boolean previous = org.isStrictMakerChecker();
+        org.setStrictMakerChecker(strictMakerChecker);
+        organizationRepository.save(org);
+        auditLogService.logChange(null, "system", "ORG_SECURITY_UPDATED", "ORGANIZATION", tenantId,
+                "strictMakerChecker=" + previous, "strictMakerChecker=" + strictMakerChecker, "SUCCESS");
+        return currentOrganization();
     }
 
     @Transactional(readOnly = true)
@@ -150,8 +170,12 @@ public class OrganizationService {
                     "Selected warehouse belongs to a different branch.");
         }
 
+        Long previousWarehouseId = branch.getDefaultSellingWarehouse() != null
+                ? branch.getDefaultSellingWarehouse().getId() : null;
         branch.setDefaultSellingWarehouse(warehouse);
         branchRepository.saveAndFlush(branch);
+        auditLogService.logChange(null, "system", "BRANCH_DEFAULT_WAREHOUSE_UPDATED", "BRANCH", branch.getId(),
+                String.valueOf(previousWarehouseId), String.valueOf(warehouse.getId()), "SUCCESS");
 
         Map<String, Object> result = new java.util.LinkedHashMap<>();
         result.put("id", branch.getId());

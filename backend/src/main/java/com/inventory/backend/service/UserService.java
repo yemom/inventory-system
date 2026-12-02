@@ -185,6 +185,7 @@ public class UserService {
         if (req.getEmployeeId() != null) user.setEmployeeId(req.getEmployeeId());
         if (req.getJobTitle() != null) user.setJobTitle(req.getJobTitle());
         if (req.getDepartment() != null) user.setDepartment(req.getDepartment());
+        String previousBranch = user.getBranchEntity() != null ? user.getBranchEntity().getId() : user.getBranch();
         if (req.getBranchId() != null) {
             Branch assignedBranch = resolveBranchEntity(req.getBranchId());
             user.setBranchEntity(assignedBranch);
@@ -207,8 +208,15 @@ public class UserService {
         }
         User saved = userRepo.save(user);
         String newRole = saved.getRole() != null ? saved.getRole().getName() : null;
-        log(actor, previousRole != null && !previousRole.equals(newRole) ? "STAFF_ROLE_UPDATED" : "STAFF_UPDATED",
-                saved, "Updated staff member " + saved.getEmployeeId());
+        String newBranch = saved.getBranchEntity() != null ? saved.getBranchEntity().getId() : saved.getBranch();
+        String action = previousRole != null && !previousRole.equals(newRole)
+                ? "STAFF_ROLE_UPDATED"
+                : (!java.util.Objects.equals(previousBranch, newBranch) ? "STAFF_BRANCH_UPDATED" : "STAFF_UPDATED");
+        auditLogService.logChange(actor != null ? actor.getId() : null,
+                actor != null ? actor.getUsername() : "system",
+                action, "USER", String.valueOf(saved.getId()),
+                "role=" + previousRole + ", branch=" + previousBranch,
+                "role=" + newRole + ", branch=" + newBranch, "SUCCESS");
         return toDTO(saved);
     }
 

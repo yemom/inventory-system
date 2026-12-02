@@ -147,7 +147,7 @@ class PayrollCalculationUnitTest {
                 .pensionEligible(false)
                 .active(true)
                 .build();
-        when(periodRepository.findById(10L)).thenReturn(Optional.of(period));
+        when(periodRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(period));
         when(profileRepository.findByActiveTrue()).thenReturn(List.of(profile));
         when(taxRuleRepository.findByActiveTrueOrderByTypeAscEffectiveFromDesc()).thenReturn(List.of());
 

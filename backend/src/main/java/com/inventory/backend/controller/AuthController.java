@@ -9,6 +9,7 @@ import com.inventory.backend.model.User;
 import com.inventory.backend.repository.UserRepository;
 import com.inventory.backend.security.CustomUserDetails;
 import com.inventory.backend.security.JwtUtil;
+import com.inventory.backend.service.AuditLogService;
 import com.inventory.backend.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ public class AuthController {
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
     private final UserService userService;
+    private final AuditLogService auditLogService;
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody AuthRequest request) {
@@ -44,6 +46,8 @@ public class AuthController {
                     new UsernamePasswordAuthenticationToken(identifier, request.getPassword())
             );
         } catch (BadCredentialsException ex) {
+            auditLogService.logChange(null, identifier, "AUTH_LOGIN_FAILED", "AUTH", identifier,
+                    null, "Invalid credentials", "FAILURE");
             return ResponseEntity.status(401)
                     .body(Map.of("success", false, "message", "Invalid credentials. Please try again."));
         }
@@ -53,6 +57,10 @@ public class AuthController {
 
         User user = ((CustomUserDetails) userDetails).getUser();
         userService.updateLastLogin(user);
+        com.inventory.backend.tenant.TenantContext.runAs(
+                user.getTenantId() != null ? user.getTenantId() : "default",
+                () -> auditLogService.logChange(user.getId(), user.getUsername(), "AUTH_LOGIN_SUCCESS",
+                        "AUTH", String.valueOf(user.getId()), null, "User logged in", "SUCCESS"));
         List<String> permissions = user.getEffectivePermissions().stream()
                 .map(Permission::getName).sorted().collect(Collectors.toList());
 

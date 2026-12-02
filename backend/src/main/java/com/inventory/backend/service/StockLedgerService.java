@@ -98,6 +98,7 @@ public class StockLedgerService {
         StockMovement movement = new StockMovement();
         movement.setProduct(product);
         movement.setWarehouse(warehouse);
+        movement.setBranch(warehouse != null ? warehouse.getBranch() : null);
         movement.setType(type);
         movement.setQuantity(signedQuantity);
         movement.setReference(reference);

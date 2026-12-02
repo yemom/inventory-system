@@ -994,6 +994,11 @@ public class ChapaPaymentService {
 
     /** Permitted branch: unassigned staff or matching warehouse/branch, or wide readers. */
     public boolean isBranchPermitted(User actor, SaleOrder sale) {
+        String selectedBranchId = com.inventory.backend.tenant.BranchContext.getCurrentBranchId();
+        if (selectedBranchId != null && sale.getBranch() != null
+                && !selectedBranchId.equals(sale.getBranch().getId())) {
+            return false;
+        }
         Warehouse warehouse = sale.getWarehouse();
         if (warehouse == null) {
             return true;

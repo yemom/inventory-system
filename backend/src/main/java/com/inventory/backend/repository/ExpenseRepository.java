@@ -62,6 +62,7 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
               AND (CAST(:to AS java.time.LocalDateTime) IS NULL OR COALESCE(e.transactionDate, e.createdAt) <= :to)
               AND (CAST(:status AS java.lang.String) IS NULL OR e.status = :status)
               AND (CAST(:category AS java.lang.String) IS NULL OR e.category = :category)
+              AND (CAST(:branchId AS string) IS NULL OR e.branch.id = CAST(:branchId AS string))
             ORDER BY COALESCE(e.transactionDate, e.createdAt) DESC
             """)
     Page<Expense> search(
@@ -69,7 +70,20 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             @Param("to") LocalDateTime to,
             @Param("status") String status,
             @Param("category") String category,
+            @Param("branchId") String branchId,
             Pageable pageable);
+
+    @Query("""
+            SELECT e FROM Expense e
+            WHERE e.status = :status
+              AND (CAST(:branchId AS string) IS NULL OR e.branch.id = CAST(:branchId AS string))
+            ORDER BY e.createdAt ASC
+            """)
+    Page<Expense> findPendingInBranch(@Param("status") String status,
+                                      @Param("branchId") String branchId,
+                                      Pageable pageable);
+
+    java.util.Optional<Expense> findByIdAndBranch_Id(Long id, String branchId);
 
     Page<Expense> findByStatusOrderByCreatedAtAsc(String status, Pageable pageable);
 }

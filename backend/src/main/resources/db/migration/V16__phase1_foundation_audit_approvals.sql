@@ -154,3 +154,11 @@ CREATE TABLE IF NOT EXISTS approval_history (
 );
 
 CREATE INDEX IF NOT EXISTS idx_approval_hist_request ON approval_history (approval_request_id, created_at ASC);
+
+-- 6. Hibernate validation alignment on ai_query_log
+ALTER TABLE ai_query_log ALTER COLUMN question TYPE TEXT;
+ALTER TABLE ai_query_log ADD COLUMN IF NOT EXISTS resolved_parameters TEXT;
+ALTER TABLE ai_query_log ADD COLUMN IF NOT EXISTS result_payload TEXT;
+ALTER TABLE ai_query_log ADD COLUMN IF NOT EXISTS model_versions VARCHAR(255);
+ALTER TABLE ai_query_log ADD COLUMN IF NOT EXISTS outcome VARCHAR(30);
+ALTER TABLE ai_query_log ADD COLUMN IF NOT EXISTS duration_ms BIGINT;

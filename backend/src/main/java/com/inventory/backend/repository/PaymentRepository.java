@@ -129,6 +129,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
               AND (CAST(:direction AS java.lang.String) IS NULL OR COALESCE(p.direction, 'IN') = :direction)
               AND (CAST(:partyType AS java.lang.String) IS NULL OR p.partyType = :partyType)
               AND (CAST(:status AS java.lang.String) IS NULL OR p.status = :status)
+              AND (CAST(:branchId AS string) IS NULL OR p.branch.id = CAST(:branchId AS string))
             ORDER BY COALESCE(p.transactionDate, p.createdAt) DESC
             """)
     Page<Payment> search(
@@ -137,6 +138,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             @Param("direction") String direction,
             @Param("partyType") String partyType,
             @Param("status") String status,
+            @Param("branchId") String branchId,
             Pageable pageable);
 
     /** Distinct settled references per direction, for outstanding-balance joins. */

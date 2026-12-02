@@ -58,14 +58,18 @@ export default function SettingsPage() {
   const [branches, setBranches] = useState<BranchRow[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [savingBranchId, setSavingBranchId] = useState<string | null>(null);
+  const [strictMakerChecker, setStrictMakerChecker] = useState<boolean>(false);
+  const [savingSecurity, setSavingSecurity] = useState(false);
 
   const loadOrganizationSettings = useCallback(async () => {
     if (!canViewBranches) return;
     try {
-      const [branchRes, warehouseRows] = await Promise.all([
+      const [orgRes, branchRes, warehouseRows] = await Promise.all([
+        apiClient.get<{ strictMakerChecker?: boolean }>('/organizations/current'),
         apiClient.get<BranchRow[]>('/organizations/branches'),
         warehousesApi.list(),
       ]);
+      setStrictMakerChecker(Boolean(orgRes.data?.strictMakerChecker));
       setBranches(Array.isArray(branchRes.data) ? branchRes.data : []);
       setWarehouses(Array.isArray(warehouseRows) ? warehouseRows : []);
     } catch {
@@ -98,6 +102,24 @@ export default function SettingsPage() {
       toast('error', message || 'Failed to update default selling warehouse');
     } finally {
       setSavingBranchId(null);
+    }
+  };
+
+  const handleToggleStrictMakerChecker = async () => {
+    setSavingSecurity(true);
+    try {
+      const next = !strictMakerChecker;
+      const { data } = await apiClient.put<{ strictMakerChecker?: boolean }>(
+        '/organizations/current/maker-checker',
+        { strictMakerChecker: next },
+      );
+      setStrictMakerChecker(Boolean(data?.strictMakerChecker ?? next));
+      toast('success', `Strict Maker-Checker ${next ? 'enabled' : 'disabled'}`);
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast('error', message || 'Failed to update security setting');
+    } finally {
+      setSavingSecurity(false);
     }
   };
 
@@ -221,6 +243,39 @@ export default function SettingsPage() {
                   })}
                 </div>
               )}
+            </CardContent>
+          </Card>
+        )}
+
+        {canViewBranches && (
+          <Card>
+            <CardHeader>
+              <h3 className="font-semibold text-gray-800 dark:text-gray-200">
+                Organization Security &amp; Maker-Checker
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                When Strict Maker-Checker is enabled, even Super Admins cannot self-approve financial or
+                operational submissions they created.
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                    Strict Maker-Checker Enforcement
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Current status: {strictMakerChecker ? 'Enabled' : 'Standard (non-Super Admin enforced)'}
+                  </p>
+                </div>
+                <Button
+                  variant={strictMakerChecker ? 'secondary' : 'primary'}
+                  disabled={!canManageBranches || savingSecurity}
+                  onClick={() => void handleToggleStrictMakerChecker()}
+                >
+                  {strictMakerChecker ? 'Disable Strict Mode' : 'Enable Strict Mode'}
+                </Button>
+              </div>
             </CardContent>
           </Card>
         )}

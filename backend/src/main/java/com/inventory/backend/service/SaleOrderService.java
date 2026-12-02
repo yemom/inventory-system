@@ -40,6 +40,7 @@ public class SaleOrderService {
     private final AccountingService accountingService;
     private final WarehouseRepository warehouseRepository;
     private final OrganizationRepository organizationRepository;
+    private final ApprovalService approvalService;
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
@@ -197,6 +198,8 @@ public class SaleOrderService {
         order.setVoidRequestedBy(actor);
         order.setVoidRequestedAt(java.time.LocalDateTime.now());
         SaleOrder saved = saleOrderRepository.save(order);
+        approvalService.recordSubmission("SALE_VOID", String.valueOf(saved.getId()),
+                saved.getOrderNumber(), saved.getFinalAmount(), saved.getBranch(), actor, reason);
         logApproval(actor, "SALE_VOID_REQUESTED", saved, reason);
         return toDTO(saved);
     }
@@ -212,6 +215,7 @@ public class SaleOrderService {
         SaleOrder order = loadForApproval(id);
         requirePending(order.getVoidStatus(), "void");
         User actor = currentUser();
+        approvalService.enforceMakerChecker(order.getVoidRequestedBy(), actor, "SALE_VOID");
 
         restock(order, actor);
 
@@ -222,6 +226,7 @@ public class SaleOrderService {
         order.setVoidApprovedAt(java.time.LocalDateTime.now());
         order.setVoidReviewNote(note);
         SaleOrder saved = saleOrderRepository.save(order);
+        approvalService.recordDecision("SALE_VOID", String.valueOf(saved.getId()), true, actor, note);
 
         logApproval(actor, "SALE_VOID_APPROVED", saved, note);
         return toDTO(saved);
@@ -233,11 +238,13 @@ public class SaleOrderService {
         SaleOrder order = loadForApproval(id);
         requirePending(order.getVoidStatus(), "void");
         User actor = currentUser();
+        approvalService.enforceMakerChecker(order.getVoidRequestedBy(), actor, "SALE_VOID");
         order.setVoidStatus(StockMovement.Status.REJECTED);
         order.setVoidApprovedBy(actor);
         order.setVoidApprovedAt(java.time.LocalDateTime.now());
         order.setVoidReviewNote(note);
         SaleOrder saved = saleOrderRepository.save(order);
+        approvalService.recordDecision("SALE_VOID", String.valueOf(saved.getId()), false, actor, note);
         logApproval(actor, "SALE_VOID_REJECTED", saved, note);
         return toDTO(saved);
     }
@@ -253,6 +260,8 @@ public class SaleOrderService {
         order.setRefundRequestedBy(actor);
         order.setRefundRequestedAt(java.time.LocalDateTime.now());
         SaleOrder saved = saleOrderRepository.save(order);
+        approvalService.recordSubmission("SALE_REFUND", String.valueOf(saved.getId()),
+                saved.getOrderNumber(), saved.getFinalAmount(), saved.getBranch(), actor, reason);
         logApproval(actor, "SALE_REFUND_REQUESTED", saved, reason);
         return toDTO(saved);
     }
@@ -267,6 +276,7 @@ public class SaleOrderService {
         SaleOrder order = loadForApproval(id);
         requirePending(order.getRefundStatus(), "refund");
         User actor = currentUser();
+        approvalService.enforceMakerChecker(order.getRefundRequestedBy(), actor, "SALE_REFUND");
 
         restock(order, actor);
 
@@ -276,6 +286,7 @@ public class SaleOrderService {
         order.setRefundApprovedAt(java.time.LocalDateTime.now());
         order.setRefundReviewNote(note);
         SaleOrder saved = saleOrderRepository.save(order);
+        approvalService.recordDecision("SALE_REFUND", String.valueOf(saved.getId()), true, actor, note);
 
         logApproval(actor, "SALE_REFUND_APPROVED", saved, note);
         return toDTO(saved);
@@ -287,11 +298,13 @@ public class SaleOrderService {
         SaleOrder order = loadForApproval(id);
         requirePending(order.getRefundStatus(), "refund");
         User actor = currentUser();
+        approvalService.enforceMakerChecker(order.getRefundRequestedBy(), actor, "SALE_REFUND");
         order.setRefundStatus(StockMovement.Status.REJECTED);
         order.setRefundApprovedBy(actor);
         order.setRefundApprovedAt(java.time.LocalDateTime.now());
         order.setRefundReviewNote(note);
         SaleOrder saved = saleOrderRepository.save(order);
+        approvalService.recordDecision("SALE_REFUND", String.valueOf(saved.getId()), false, actor, note);
         logApproval(actor, "SALE_REFUND_REJECTED", saved, note);
         return toDTO(saved);
     }
@@ -683,6 +696,7 @@ public class SaleOrderService {
                     .partyType(Payment.PARTY_CUSTOMER)
                     .customer(saved.getCustomer())
                     .saleOrder(saved)
+                    .branch(branch)
                     .amount(saved.getFinalAmount())
                     .paymentMethod(saved.getPaymentMethod())
                     .status("UNPAID".equals(paymentStatus) ? Payment.STATUS_PENDING : Payment.STATUS_COMPLETED)

@@ -9,6 +9,7 @@ import com.inventory.backend.model.UserStatus;
 import com.inventory.backend.repository.UserRepository;
 import com.inventory.backend.security.CustomUserDetails;
 import com.inventory.backend.security.JwtUtil;
+import com.inventory.backend.service.AuditLogService;
 import com.inventory.backend.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -53,6 +54,9 @@ class AuthControllerTest {
 
     @Mock
     private UserService userService;
+
+    @Mock
+    private AuditLogService auditLogService;
 
     @InjectMocks
     private AuthController authController;

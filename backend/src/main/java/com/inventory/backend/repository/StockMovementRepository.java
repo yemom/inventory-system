@@ -17,6 +17,23 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
     /** The approval queue. */
     Page<StockMovement> findByStatusOrderByIdAsc(String status, Pageable pageable);
 
+    @Query("""
+            SELECT m FROM StockMovement m
+            WHERE m.status = :status
+              AND (CAST(:branchId AS string) IS NULL OR m.branch.id = CAST(:branchId AS string) OR m.warehouse.branch.id = CAST(:branchId AS string))
+            ORDER BY m.id ASC
+            """)
+    Page<StockMovement> findPendingInBranch(@Param("status") String status,
+                                            @Param("branchId") String branchId,
+                                            Pageable pageable);
+
+    @Query("""
+            SELECT m FROM StockMovement m
+            WHERE (CAST(:branchId AS string) IS NULL OR m.branch.id = CAST(:branchId AS string) OR m.warehouse.branch.id = CAST(:branchId AS string))
+            ORDER BY m.createdAt DESC, m.id DESC
+            """)
+    Page<StockMovement> findAllInBranch(@Param("branchId") String branchId, Pageable pageable);
+
     /**
      * Movement history for a product, newest first.
      *
@@ -118,6 +135,7 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
               AND (CAST(:warehouseId AS java.lang.Long) IS NULL OR m.warehouse.id = :warehouseId OR m.destinationWarehouse.id = :warehouseId)
               AND (CAST(:type AS java.lang.String) IS NULL OR m.type = :type)
               AND (CAST(:status AS java.lang.String) IS NULL OR m.status = :status)
+              AND (CAST(:branchId AS string) IS NULL OR m.branch.id = CAST(:branchId AS string) OR m.warehouse.branch.id = CAST(:branchId AS string))
             ORDER BY m.createdAt DESC, m.id DESC
             """)
     Page<StockMovement> search(
@@ -126,5 +144,6 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
             @Param("warehouseId") Long warehouseId,
             @Param("type") String type,
             @Param("status") String status,
+            @Param("branchId") String branchId,
             Pageable pageable);
 }

@@ -31,6 +31,21 @@ public class PurchaseOrderController {
         return ResponseEntity.ok(ApiResponse.ok(purchaseOrderService.listPurchases(pageable)));
     }
 
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('PURCHASE_READ')")
+    public ResponseEntity<ApiResponse<PurchaseOrderDTO>> getPurchase(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.ok("Purchase order retrieved", purchaseOrderService.getPurchase(id)));
+    }
+
+    @PostMapping("/{id}/approve")
+    @PreAuthorize("hasAuthority('PURCHASE_APPROVE')")
+    public ResponseEntity<ApiResponse<PurchaseOrderDTO>> approvePurchase(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body) {
+        return ResponseEntity.ok(ApiResponse.ok("Purchase order approved",
+                purchaseOrderService.approvePurchase(id, body == null ? null : body.get("note"))));
+    }
+
     /**
      * Raises a purchase order.
      *

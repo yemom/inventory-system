@@ -32,6 +32,7 @@ public class PurchaseOrderService {
     private final StockMovementRepository stockMovementRepository;
     private final StockLedgerService ledger;
     private final WarehouseStockService warehouseStockService;
+    private final ApprovalService approvalService;
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
@@ -88,8 +89,12 @@ public class PurchaseOrderService {
         // configured default warehouse.
         Warehouse warehouse = warehouseStockService.resolveDefaultWarehouse(req.getWarehouseId());
         order.setWarehouse(warehouse);
+        order.setBranch(warehouse.getBranch());
 
-        order.setStatus(hasAuthority("PURCHASE_APPROVE")
+        boolean autoApprove = hasAuthority("PURCHASE_APPROVE")
+                && hasAuthority("ROLE_" + com.inventory.backend.security.RolePermissionCatalog.SUPER_ADMIN)
+                && !approvalService.isStrictMakerCheckerEnabled();
+        order.setStatus(autoApprove
                 ? PurchaseOrder.STATUS_ORDERED : PurchaseOrder.STATUS_DRAFT);
 
         BigDecimal total = BigDecimal.ZERO;
@@ -144,10 +149,14 @@ public class PurchaseOrderService {
         saved.setOrderNumber(String.format("PO-%06d", saved.getId()));
         saved = purchaseOrderRepository.save(saved);
 
-        if (hasAuthority("PURCHASE_APPROVE")) {
+        if (autoApprove) {
             saved.setApprovedBy(actor);
             saved.setApprovedAt(LocalDateTime.now());
             saved = purchaseOrderRepository.save(saved);
+        } else {
+            approvalService.recordSubmission("PURCHASE_ORDER", String.valueOf(saved.getId()),
+                    saved.getOrderNumber(), saved.getTotalAmount(), saved.getBranch(), actor,
+                    "Purchase order raised awaiting approval");
         }
 
         auditLogService.log(actor == null ? null : actor.getId(),
@@ -157,6 +166,36 @@ public class PurchaseOrderService {
                         saved.getOrderNumber(), saved.getSupplierName(),
                         total.toPlainString(), saved.getStatus()));
 
+        return toDTO(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public PurchaseOrderDTO getPurchase(Long id) {
+        PurchaseOrder order = findPurchaseInSelectedBranch(id)
+                .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Purchase not found: id=" + id));
+        return toDTO(order);
+    }
+
+    /** Approves a DRAFT purchase order so it becomes ORDERED and ready for receiving. */
+    @Transactional
+    public PurchaseOrderDTO approvePurchase(Long id, String note) {
+        PurchaseOrder order = findPurchaseInSelectedBranch(id)
+                .orElseThrow(() -> new IllegalArgumentException("Purchase not found: id=" + id));
+        if (!PurchaseOrder.STATUS_DRAFT.equals(order.getStatus())) {
+            throw new IllegalArgumentException("Only a DRAFT purchase order can be approved; current status: " + order.getStatus());
+        }
+        User actor = currentUser();
+        approvalService.enforceMakerChecker(order.getCreatedBy(), actor, "PURCHASE_ORDER");
+        order.setStatus(PurchaseOrder.STATUS_ORDERED);
+        order.setApprovedBy(actor);
+        order.setApprovedAt(LocalDateTime.now());
+        order.setReviewNote(note);
+        PurchaseOrder saved = purchaseOrderRepository.save(order);
+        approvalService.recordDecision("PURCHASE_ORDER", String.valueOf(saved.getId()), true, actor, note);
+        auditLogService.log(actor == null ? null : actor.getId(),
+                actor == null ? "system" : actor.getUsername(),
+                "PURCHASE_APPROVED", "PURCHASE", String.valueOf(saved.getId()),
+                saved.getOrderNumber() + (note == null || note.isBlank() ? "" : " — " + note));
         return toDTO(saved);
     }
 

@@ -60,4 +60,11 @@ public class OrganizationController {
         Long warehouseId = body != null ? body.get("warehouseId") : null;
         return organizationService.setDefaultSellingWarehouse(branchId, warehouseId);
     }
+
+    @PutMapping("/current/maker-checker")
+    @PreAuthorize("hasAuthority('SYSTEM_SETTINGS_MANAGE')")
+    public Map<String, Object> setStrictMakerChecker(@RequestBody Map<String, Boolean> body) {
+        boolean strict = body != null && Boolean.TRUE.equals(body.get("strictMakerChecker"));
+        return organizationService.updateStrictMakerChecker(strict);
+    }
 }
