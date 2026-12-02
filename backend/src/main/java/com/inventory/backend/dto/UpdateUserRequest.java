@@ -20,6 +20,7 @@ public class UpdateUserRequest {
     private String employeeId;
     private String jobTitle;
     private String department;
+    private String branchId;
     private String branch;
     private String warehouse;
     private LocalDate dateJoined;

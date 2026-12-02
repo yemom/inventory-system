@@ -8,7 +8,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -48,5 +50,14 @@ public class OrganizationController {
     @PreAuthorize("hasAuthority('SYSTEM_SETTINGS_MANAGE')")
     public Map<String, Object> createBranch(@Valid @RequestBody BranchCreateRequest request) {
         return organizationService.createBranch(request);
+    }
+
+    @PutMapping("/branches/{branchId}/default-selling-warehouse")
+    @PreAuthorize("hasAuthority('SYSTEM_SETTINGS_MANAGE')")
+    public Map<String, Object> setDefaultSellingWarehouse(
+            @PathVariable String branchId,
+            @RequestBody Map<String, Long> body) {
+        Long warehouseId = body != null ? body.get("warehouseId") : null;
+        return organizationService.setDefaultSellingWarehouse(branchId, warehouseId);
     }
 }

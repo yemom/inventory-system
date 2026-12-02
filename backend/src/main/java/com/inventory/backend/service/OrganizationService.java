@@ -2,7 +2,13 @@ package com.inventory.backend.service;
 
 import com.inventory.backend.dto.BranchCreateRequest;
 import com.inventory.backend.dto.OrganizationProvisionRequest;
+import com.inventory.backend.exception.BusinessRuleViolationException;
+import com.inventory.backend.model.Branch;
+import com.inventory.backend.model.Warehouse;
+import com.inventory.backend.repository.BranchRepository;
+import com.inventory.backend.repository.WarehouseRepository;
 import com.inventory.backend.tenant.TenantContext;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -11,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -18,6 +25,8 @@ import java.util.UUID;
 public class OrganizationService {
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
+    private final BranchRepository branchRepository;
+    private final WarehouseRepository warehouseRepository;
 
     /** Provisioning is intentionally one transaction so a partial organization can never be activated. */
     @Transactional
@@ -107,9 +116,54 @@ public class OrganizationService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> branches() {
         return jdbcTemplate.queryForList("""
-                select id, tenant_id as "tenantId", code, name, address, phone, active
+                select id, tenant_id as "tenantId", code, name, address, phone, active,
+                       selling_enabled as "sellingEnabled",
+                       default_selling_warehouse_id as "defaultSellingWarehouseId"
                 from branches where tenant_id = ? order by name, code
                 """, TenantContext.getCurrentTenantId());
+    }
+
+    @Transactional
+    public Map<String, Object> setDefaultSellingWarehouse(String branchId, Long warehouseId) {
+        String tenantId = TenantContext.getCurrentTenantId();
+        if (warehouseId == null) {
+            throw new IllegalArgumentException("warehouseId is required");
+        }
+        Branch branch = branchRepository.findByIdAndTenantId(branchId, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Branch not found: " + branchId));
+
+        Warehouse warehouse = warehouseRepository.findById(warehouseId)
+                .filter(w -> Objects.equals(tenantId, w.getTenantId()))
+                .orElseThrow(() -> new EntityNotFoundException("Warehouse not found: " + warehouseId));
+
+        if (warehouse.isDeleted()) {
+            throw new BusinessRuleViolationException("INVALID_SELLING_WAREHOUSE",
+                    "Deleted warehouses cannot be set as a default selling warehouse.");
+        }
+        if (!warehouse.isActive() || !warehouse.isSellingEnabled()) {
+            throw new BusinessRuleViolationException("INVALID_SELLING_WAREHOUSE",
+                    "Default selling warehouse must be active and enabled for selling.");
+        }
+        String warehouseBranchId = warehouse.getBranch() != null ? warehouse.getBranch().getId() : null;
+        if (!Objects.equals(branchId, warehouseBranchId)) {
+            throw new BusinessRuleViolationException("WAREHOUSE_BRANCH_MISMATCH",
+                    "Selected warehouse belongs to a different branch.");
+        }
+
+        branch.setDefaultSellingWarehouse(warehouse);
+        branchRepository.saveAndFlush(branch);
+
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("id", branch.getId());
+        result.put("tenantId", branch.getTenantId());
+        result.put("code", branch.getCode());
+        result.put("name", branch.getName());
+        result.put("address", branch.getAddress());
+        result.put("phone", branch.getPhone());
+        result.put("active", branch.isActive());
+        result.put("sellingEnabled", branch.isSellingEnabled());
+        result.put("defaultSellingWarehouseId", warehouse.getId());
+        return result;
     }
 
     private long count(String sql, Object... args) {
