@@ -99,6 +99,13 @@ public class PurchaseOrder extends TenantScopedEntity {
     @Column(name = "discount", precision = 15, scale = 2)
     private BigDecimal discount;
 
+    @Builder.Default
+    @Column(name = "landed_cost_total", nullable = false, precision = 15, scale = 2)
+    private BigDecimal landedCostTotal = BigDecimal.ZERO;
+
+    @Column(name = "requisition_id")
+    private Long requisitionId;
+
     @Column(name = "currency", length = 3)
     private String currency = "ETB";
 
