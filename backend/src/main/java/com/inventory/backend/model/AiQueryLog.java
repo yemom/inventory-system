@@ -3,6 +3,8 @@ package com.inventory.backend.model;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 
@@ -39,8 +41,8 @@ public class AiQueryLog extends TenantScopedEntity {
     private String username;
 
     /** The question as typed. */
-    @Lob
-    @Column(name = "question")
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
+    @Column(name = "question", columnDefinition = "TEXT")
     private String question;
 
     /** The intent the classifier matched, e.g. GROSS_PROFIT. */
@@ -59,13 +61,13 @@ public class AiQueryLog extends TenantScopedEntity {
     private java.math.BigDecimal confidence;
 
     /** Resolved date range and filters, as JSON. */
-    @Lob
-    @Column(name = "resolved_parameters")
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
+    @Column(name = "resolved_parameters", columnDefinition = "TEXT")
     private String resolvedParameters;
 
     /** The structured result, as JSON — the only source the wording is drawn from. */
-    @Lob
-    @Column(name = "result_payload")
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
+    @Column(name = "result_payload", columnDefinition = "TEXT")
     private String resultPayload;
 
     /** Model versions consulted while answering, comma-separated. */

@@ -36,6 +36,10 @@ public class StockMovement extends TenantScopedEntity {
     @JoinColumn(name = "destination_warehouse_id")
     private Warehouse destinationWarehouse;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
+
     @Column(nullable = false)
     private String type; // e.g. IN, OUT, TRANSFER, ADJUSTMENT
 

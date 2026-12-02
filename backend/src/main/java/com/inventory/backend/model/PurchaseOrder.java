@@ -49,6 +49,13 @@ public class PurchaseOrder extends TenantScopedEntity {
     @JoinColumn(name = "warehouse_id")
     private Warehouse warehouse;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
+
+    @Column(name = "review_note", length = 500)
+    private String reviewNote;
+
     @Column(precision = 15, scale = 2)
     private BigDecimal totalAmount;
 

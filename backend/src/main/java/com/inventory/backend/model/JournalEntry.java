@@ -86,6 +86,10 @@ public class JournalEntry extends TenantScopedEntity {
     @Column(name = "reversal_reason", length = 500)
     private String reversalReason;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private Branch branch;
+
     @Builder.Default
     @OneToMany(mappedBy = "journalEntry", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference

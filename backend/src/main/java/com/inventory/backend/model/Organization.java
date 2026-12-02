@@ -37,6 +37,9 @@ public class Organization {
     @Column(nullable = false)
     private boolean active = true;
 
+    @Column(name = "strict_maker_checker", nullable = false, columnDefinition = "boolean default false")
+    private boolean strictMakerChecker = false;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

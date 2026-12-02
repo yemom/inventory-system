@@ -3,6 +3,8 @@ package com.inventory.backend.model;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -47,8 +49,8 @@ public class AiModelVersion extends TenantScopedEntity {
     private String algorithm;
 
     /** Every algorithm evaluated during training, with its score, as JSON. */
-    @Lob
-    @Column(name = "candidate_metrics")
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
+    @Column(name = "candidate_metrics", columnDefinition = "TEXT")
     private String candidateMetrics;
 
     /** Monotonic version per key; starts at 1. */
@@ -84,8 +86,8 @@ public class AiModelVersion extends TenantScopedEntity {
     private BigDecimal mape;
 
     /** Parameter values of the fitted model, as JSON. */
-    @Lob
-    @Column(name = "hyperparameters")
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
+    @Column(name = "hyperparameters", columnDefinition = "TEXT")
     private String hyperparameters;
 
     /** Whether this version currently answers requests for its key. */
