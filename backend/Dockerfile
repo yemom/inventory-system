@@ -46,5 +46,6 @@ USER spring:spring
 EXPOSE 8080
 
 ENV SERVER_PORT=8080
+ENV JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:MaxRAMPercentage=75.0 -XX:TieredStopAtLevel=1 -Djava.security.egd=file:/dev/urandom"
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

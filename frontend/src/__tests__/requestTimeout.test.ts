@@ -44,6 +44,27 @@ describe('request timeout', () => {
     const client = await loadClient();
     expect(client.defaults.timeout).not.toBe(15_000);
   });
+
+  it('extends the timeout to at least 120s for /auth/ endpoints during cold starts', async () => {
+    const client = await loadClient();
+    const seenTimeouts: Record<string, number | undefined> = {};
+    client.defaults.adapter = async (config) => {
+      seenTimeouts[config.url ?? ''] = config.timeout;
+      return {
+        data: {},
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      };
+    };
+
+    await client.post('/auth/login', { identifier: 'user@example.com', password: 'secret' });
+    await client.get('/products');
+
+    expect(seenTimeouts['/auth/login']).toBeGreaterThanOrEqual(120_000);
+    expect(seenTimeouts['/products']).toBe(client.defaults.timeout);
+  });
 });
 
 describe('retry policy', () => {

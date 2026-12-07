@@ -157,6 +157,7 @@ export const BRANCH_CHANGED_EVENT = 'stockflow:branch-changed';
  * The connection was fine; we simply stopped waiting for it.
  */
 const REQUEST_TIMEOUT_MS = 60_000;
+const AUTH_COLD_START_TIMEOUT_MS = 120_000;
 
 /**
  * Methods that may be sent again after a failed attempt.
@@ -182,6 +183,9 @@ const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
+  if (config.url?.startsWith('/auth/')) {
+    config.timeout = Math.max(config.timeout ?? 0, AUTH_COLD_START_TIMEOUT_MS);
+  }
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('auth_token');
     if (token) config.headers.Authorization = `Bearer ${token}`;

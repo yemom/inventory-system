@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -21,12 +21,44 @@ export default function LoginPage() {
   const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');
+  const [slowWarmup, setSlowWarmup] = useState(false);
 
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
+
+  // Wake cold-scaled API instances (e.g. Render free tier) while the user fills in credentials.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+    try {
+      const apiBase = getApiBaseUrl();
+      if (!apiBase) return;
+      const healthUrl = `${apiBase.replace(/\/api\/v1\/?$/, '')}/actuator/health`;
+      const controller = new AbortController();
+      void fetch(healthUrl, {
+        method: 'GET',
+        mode: 'cors',
+        cache: 'no-store',
+        signal: controller.signal,
+      }).catch(() => {
+        // Best-effort warm-up only; real connectivity errors are surfaced on Sign In.
+      });
+      return () => controller.abort();
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isSubmitting) {
+      setSlowWarmup(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowWarmup(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [isSubmitting]);
 
   const onSubmit = async (data: FormData) => {
     setServerError('');
@@ -210,6 +242,11 @@ export default function LoginPage() {
                   <>Sign In <ArrowRight size={16} /></>
                 )}
               </button>
+              {isSubmitting && slowWarmup && (
+                <p className="text-center text-xs text-gray-500 dark:text-gray-400">
+                  Waking up the backend server — cold starts can take up to 90 seconds…
+                </p>
+              )}
             </form>
 
 
