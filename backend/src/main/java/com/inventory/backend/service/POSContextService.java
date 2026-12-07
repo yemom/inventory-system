@@ -301,7 +301,7 @@ public class POSContextService {
 
     private Branch findBranchByName(String tenantId, String name) {
         String needle = name.trim().toLowerCase(java.util.Locale.ROOT);
-        for (Branch b : branchRepository.findAll()) {
+        for (Branch b : branchRepository.findByTenantIdOrderByNameAscCodeAsc(tenantId)) {
             if (tenantId.equals(b.getTenantId())
                     && (needle.equalsIgnoreCase(b.getName()) || needle.equalsIgnoreCase(b.getCode()))) {
                 return b;

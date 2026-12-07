@@ -296,4 +296,50 @@ describe('POS — server-side warehouse resolution', () => {
     const payload = mockedCreate.mock.calls[0][0] as Record<string, unknown>;
     expect(payload).not.toHaveProperty('warehouseId');
   });
+
+  it('never shows "No products match your search or filter." while context is loading or unavailable', async () => {
+    let resolveCtx!: (value: unknown) => void;
+    (salesApi.posContext as jest.Mock).mockImplementation(
+      () => new Promise((resolve) => { resolveCtx = resolve; }),
+    );
+
+    renderPos();
+
+    expect(screen.getByText(/Resolving your selling branch and warehouse/i)).toBeInTheDocument();
+    expect(screen.queryByText('No products match your search or filter.')).not.toBeInTheDocument();
+
+    resolveCtx({
+      organization: { id: 'default', name: 'Default Organization' },
+      branch: { id: 'default-main', name: 'Main Branch' },
+      warehouse: { id: '7', name: 'Server-selected Warehouse' },
+      cashier: { id: 1, name: 'Test Cashier', username: 'cashier1' },
+      currency: 'ETB', taxRate: 0.15, taxEnabled: true,
+      paymentMethods: ['CASH', 'BANK'],
+      walkInCustomerName: 'Walk-in Customer',
+    });
+
+    expect(await screen.findByText('Dell Inspiron')).toBeInTheDocument();
+  });
+
+  it('reloads POS context and invalidates product queries on Refresh context', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    const invalidateSpy = jest.spyOn(client, 'invalidateQueries');
+    render(
+      <QueryClientProvider client={client}>
+        <PosPage />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Dell Inspiron')).toBeInTheDocument();
+    const callsBefore = (salesApi.posContext as jest.Mock).mock.calls.length;
+
+    fireEvent.click(screen.getByRole('button', { name: /refresh context/i }));
+
+    await waitFor(() =>
+      expect((salesApi.posContext as jest.Mock).mock.calls.length).toBeGreaterThan(callsBefore),
+    );
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['products'] });
+  });
 });

@@ -31,12 +31,13 @@ import { formatCurrency } from "@/lib/utils";
 import { useProducts } from "@/hooks/useProducts";
 import { useAuth } from "@/lib/auth/AuthProvider";
 
+import apiClient, { BRANCH_CHANGED_EVENT } from "@/lib/api/apiClient";
 import { salesApi, type PosContext } from "@/lib/api/salesApi";
 import { paymentsApi } from "@/lib/api/paymentsApi";
 import { useChapaEnabled } from "@/hooks/useChapa";
 import { isSafeChapaCheckoutUrl } from "@/lib/payments/chapaCheckoutUrl";
 
-import type { Product } from "@/lib/api/productsApi";
+import { productsApi, type Product } from "@/lib/api/productsApi";
 
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -100,8 +101,16 @@ export default function POSPage() {
   const [contextLoading, setContextLoading] = useState(true);
   const [contextError, setContextError] = useState<string | null>(null);
   const [contextErrorCode, setContextErrorCode] = useState<string | null>(null);
+  const [superAdminBranches, setSuperAdminBranches] = useState<
+    Array<{ id: string; code: string; name: string; active: boolean; sellingEnabled?: boolean }>
+  >([]);
 
   const resolvedWarehouseId = context?.warehouse?.id ? Number(context.warehouse.id) : undefined;
+  const productsEnabled =
+    !contextLoading &&
+    !contextError &&
+    resolvedWarehouseId !== undefined &&
+    Number.isFinite(resolvedWarehouseId);
   const {
     data: products = [],
     isLoading: loadingProducts,
@@ -109,10 +118,9 @@ export default function POSPage() {
     error: productsError,
     isFetching: fetchingProducts,
     refetch: refetchProducts,
-  } = useProducts(
-    resolvedWarehouseId,
-    resolvedWarehouseId !== undefined && Number.isFinite(resolvedWarehouseId),
-  );
+  } = useProducts(resolvedWarehouseId, productsEnabled);
+
+  const previousWarehouseIdRef = useRef<number | undefined>(undefined);
 
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -131,13 +139,16 @@ export default function POSPage() {
       : `sale-${Date.now()}-${Math.random().toString(36).slice(2)}`,
   );
 
-  const loadContext = React.useCallback(async () => {
+  const loadContext = React.useCallback(async (invalidateProducts = false) => {
     setContextLoading(true);
     try {
       const posContext = await salesApi.posContext();
       setContext(posContext);
       setContextError(null);
       setContextErrorCode(null);
+      if (invalidateProducts) {
+        await queryClient.invalidateQueries({ queryKey: ["products"] });
+      }
     } catch (error: unknown) {
       const e = error as {
         response?: { data?: { message?: string; code?: string } };
@@ -147,17 +158,57 @@ export default function POSPage() {
         e.response?.data?.message ??
         e.message ??
         "Your POS context could not be resolved. Contact an administrator.";
+      const code = e.response?.data?.code ?? null;
       setContext(null);
       setContextError(String(message));
-      setContextErrorCode(e.response?.data?.code ?? null);
+      setContextErrorCode(code);
+      if (
+        user?.role === "SUPER_ADMIN" &&
+        (code === "NO_ASSIGNED_BRANCH" || code === "BRANCH_DISABLED")
+      ) {
+        try {
+          const { data } = await apiClient.get<
+            Array<{ id: string; code: string; name: string; active: boolean; sellingEnabled?: boolean }>
+          >("/organizations/branches");
+          if (Array.isArray(data)) {
+            setSuperAdminBranches(
+              data.filter((b) => b.active && b.sellingEnabled !== false),
+            );
+          }
+        } catch {
+          setSuperAdminBranches([]);
+        }
+      }
     } finally {
       setContextLoading(false);
     }
-  }, []);
+  }, [queryClient, user?.role]);
 
   useEffect(() => {
     void loadContext();
   }, [loadContext]);
+
+  useEffect(() => {
+    const handleBranchChange = () => {
+      void loadContext(true);
+    };
+    window.addEventListener(BRANCH_CHANGED_EVENT, handleBranchChange);
+    return () => window.removeEventListener(BRANCH_CHANGED_EVENT, handleBranchChange);
+  }, [loadContext]);
+
+  useEffect(() => {
+    if (
+      previousWarehouseIdRef.current !== undefined &&
+      resolvedWarehouseId !== undefined &&
+      previousWarehouseIdRef.current !== resolvedWarehouseId
+    ) {
+      setCart([]);
+      setDiscountPercent(0);
+      setTenderedAmount("");
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+    }
+    previousWarehouseIdRef.current = resolvedWarehouseId;
+  }, [resolvedWarehouseId, queryClient]);
 
   const categories = useMemo(() => {
     const names = products
@@ -180,6 +231,10 @@ export default function POSPage() {
   }, [products, search, selectedCategory]);
 
   const addToCart = (product: Product) => {
+    if (product.sellingPrice == null || Number(product.sellingPrice) <= 0) {
+      toast("error", "Price unavailable", `${product.name} does not have a valid selling price.`);
+      return;
+    }
     if (product.quantity <= 0) {
       toast("error", "Out of stock", `${product.name} has 0 units available.`);
       return;
@@ -251,7 +306,7 @@ export default function POSPage() {
       ),
     [cart],
   );
-  const discountAmount = (subtotal * discountPercent) / 100;
+  const discountAmount = Math.round(((subtotal * discountPercent) / 100 + Number.EPSILON) * 100) / 100;
   const taxableAmount = Math.max(0, subtotal - discountAmount);
   const taxAmount = context?.taxEnabled
     ? Math.round((taxableAmount * taxRate + Number.EPSILON) * 100) / 100
@@ -432,7 +487,7 @@ export default function POSPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => void loadContext()}
+              onClick={() => void loadContext(true)}
               disabled={contextLoading}
             >
               <RefreshCw size={14} className={contextLoading ? "animate-spin" : ""} />
@@ -465,7 +520,11 @@ export default function POSPage() {
               {contextError ?? (
                 "No selling context was returned. An authorized administrator must assign your branch and configure its default selling warehouse before sales can be recorded."
               )}
-              {contextErrorCode === "NO_DEFAULT_SELLING_WAREHOUSE" && canManageSettings && (
+              {(contextErrorCode === "NO_DEFAULT_SELLING_WAREHOUSE" ||
+                contextErrorCode === "WAREHOUSE_DISABLED" ||
+                contextErrorCode === "WAREHOUSE_NOT_SELLING" ||
+                contextErrorCode === "WAREHOUSE_BRANCH_MISMATCH") &&
+                canManageSettings && (
                 <div className="mt-2">
                   <Button
                     type="button"
@@ -475,6 +534,30 @@ export default function POSPage() {
                   >
                     Configure default warehouse
                   </Button>
+                </div>
+              )}
+              {user?.role === "SUPER_ADMIN" &&
+                (contextErrorCode === "NO_ASSIGNED_BRANCH" || contextErrorCode === "BRANCH_DISABLED") &&
+                superAdminBranches.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Select selling branch"
+                    defaultValue=""
+                    onChange={(event) => {
+                      const branchId = event.target.value;
+                      if (!branchId || !user?.id) return;
+                      localStorage.setItem(`stockflow_branch_${user.id}`, branchId);
+                      window.dispatchEvent(new CustomEvent(BRANCH_CHANGED_EVENT, { detail: { branchId } }));
+                    }}
+                    className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                  >
+                    <option value="">Select selling branch...</option>
+                    {superAdminBranches.map((branch) => (
+                      <option key={branch.id} value={branch.id}>
+                        {branch.name} ({branch.code})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
             </div>
@@ -525,7 +608,8 @@ export default function POSPage() {
                 onChange={(event) => setSearch(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key !== "Enter") return;
-                  const query = search.trim().toLowerCase();
+                  const rawQuery = search.trim();
+                  const query = rawQuery.toLowerCase();
                   if (!query) return;
                   const scannedProduct = products.find((product) => {
                     if (!product.active) return false;
@@ -536,6 +620,19 @@ export default function POSPage() {
                     event.preventDefault();
                     addToCart(scannedProduct);
                     setSearch("");
+                    return;
+                  }
+                  if (productsEnabled && typeof productsApi.lookupBarcode === "function") {
+                    event.preventDefault();
+                    void productsApi
+                      .lookupBarcode(rawQuery, resolvedWarehouseId)
+                      .then((found) => {
+                        addToCart(found);
+                        setSearch("");
+                      })
+                      .catch(() => {
+                        // Fall back to regular catalog filtering when barcode lookup misses.
+                      });
                   }
                 }}
                 placeholder="Search by product name, SKU, or barcode..."
@@ -560,8 +657,25 @@ export default function POSPage() {
             </div>
           </div>
 
+          {productsEnabled &&
+            !loadingProducts &&
+            products.length > 0 &&
+            products.every((p) => !p.active || p.quantity <= 0) && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-300">
+                All active products currently have 0 stock in {context?.warehouse?.name ?? "this warehouse"}.
+              </div>
+            )}
+
           <div className="grid max-h-[620px] grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-3 xl:grid-cols-4">
-            {loadingProducts ? (
+            {contextLoading ? (
+              Array.from({ length: 8 }).map((_, index) => (
+                <div key={index} className="h-36 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />
+              ))
+            ) : contextError || !context || !productsEnabled ? (
+              <div className="col-span-full py-16 text-center text-sm text-gray-500 dark:text-gray-400">
+                Product catalog is paused until a valid selling branch and warehouse context is available.
+              </div>
+            ) : loadingProducts || (fetchingProducts && products.length === 0) ? (
               Array.from({ length: 8 }).map((_, index) => (
                 <div key={index} className="h-36 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />
               ))
@@ -580,31 +694,50 @@ export default function POSPage() {
                   {fetchingProducts ? "Retrying..." : "Retry loading products"}
                 </Button>
               </div>
+            ) : products.length === 0 ? (
+              <div className="col-span-full py-16 text-center text-sm text-gray-500 dark:text-gray-400">
+                No active products are available in {context.warehouse?.name ?? "this warehouse"}.
+              </div>
             ) : filteredProducts.length === 0 ? (
-              <div className="col-span-full py-16 text-center text-gray-400">
-                No products match your search or filter.
+              <div className="col-span-full flex flex-col items-center gap-2 py-16 text-center text-gray-400">
+                <span>No products match your search or filter.</span>
+                {(search.trim() !== "" || selectedCategory !== "All") && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSearch("");
+                      setSelectedCategory("All");
+                    }}
+                  >
+                    Clear search &amp; filters
+                  </Button>
+                )}
               </div>
             ) : (
               filteredProducts.map((product) => {
                 const inCart = cart.find((i) => i.product.id === product.id);
+                const hasValidPrice = product.sellingPrice != null && Number(product.sellingPrice) > 0;
                 const isOutOfStock = product.quantity <= 0;
+                const isDisabled = isOutOfStock || !hasValidPrice;
                 return (
                   <div
                     key={product.id}
-                    onClick={() => !isOutOfStock && addToCart(product)}
+                    onClick={() => !isDisabled && addToCart(product)}
                     role="button"
-                    tabIndex={isOutOfStock ? -1 : 0}
-                    aria-disabled={isOutOfStock}
-                    aria-label={`${product.name}${isOutOfStock ? " — out of stock" : ""}`}
+                    tabIndex={isDisabled ? -1 : 0}
+                    aria-disabled={isDisabled}
+                    aria-label={`${product.name}${isOutOfStock ? " — out of stock" : !hasValidPrice ? " — price unavailable" : ""}`}
                     onKeyDown={(event) => {
-                      if (isOutOfStock) return;
+                      if (isDisabled) return;
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
                         addToCart(product);
                       }
                     }}
                     className={`relative flex cursor-pointer flex-col justify-between rounded-xl border bg-white p-3.5 transition-all dark:bg-gray-800 ${
-                      isOutOfStock
+                      isDisabled
                         ? "cursor-not-allowed border-gray-200 opacity-50 dark:border-gray-700"
                         : "border-gray-200 hover:border-blue-500 hover:shadow-md dark:border-gray-700"
                     }`}
@@ -635,7 +768,7 @@ export default function POSPage() {
                     </div>
                     <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-2 dark:border-gray-700/50">
                       <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
-                        {formatCurrency(product.sellingPrice || 0)}
+                        {hasValidPrice ? formatCurrency(product.sellingPrice) : "Price N/A"}
                       </span>
                       {inCart && (
                         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">

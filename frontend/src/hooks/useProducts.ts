@@ -11,7 +11,10 @@ import { productsApi } from '@/lib/api/productsApi';
 export function useProducts(warehouseId?: number, enabled = true) {
   return useQuery({
     queryKey: ['products', warehouseId ?? 'all'],
-    queryFn: () => productsApi.list(warehouseId ? { warehouseId } : undefined),
+    queryFn: () =>
+      productsApi.list(
+        warehouseId !== undefined ? { warehouseId, active: true } : undefined,
+      ),
     enabled,
   });
 }

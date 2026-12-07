@@ -61,6 +61,12 @@ public class OrganizationController {
         return organizationService.setDefaultSellingWarehouse(branchId, warehouseId);
     }
 
+    @GetMapping("/branches/{branchId}/eligible-warehouses")
+    @PreAuthorize("hasAnyAuthority('SETTINGS_VIEW', 'SYSTEM_SETTINGS_MANAGE')")
+    public List<Map<String, Object>> eligibleWarehouses(@PathVariable String branchId) {
+        return organizationService.eligibleSellingWarehouses(branchId);
+    }
+
     @PutMapping("/current/maker-checker")
     @PreAuthorize("hasAuthority('SYSTEM_SETTINGS_MANAGE')")
     public Map<String, Object> setStrictMakerChecker(@RequestBody Map<String, Boolean> body) {

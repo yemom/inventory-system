@@ -26,15 +26,29 @@ public class ProductController {
     public ResponseEntity<ApiResponse<Page<ProductDTO>>> listProducts(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Long warehouseId,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Boolean active,
             @PageableDefault(size = 20) Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.ok("Products retrieved successfully",
-                productService.listProducts(search, warehouseId, pageable)));
+                productService.listProducts(search, warehouseId, categoryId, active, pageable)));
+    }
+
+    @GetMapping("/barcode/{barcode}")
+    @PreAuthorize("hasAnyAuthority('PRODUCT_READ', 'INVENTORY_READ')")
+    public ResponseEntity<ApiResponse<ProductDTO>> lookupBarcode(
+            @PathVariable String barcode,
+            @RequestParam(required = false) Long warehouseId) {
+        return ResponseEntity.ok(ApiResponse.ok("Product retrieved successfully",
+                productService.lookupByBarcode(barcode, warehouseId)));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('PRODUCT_READ', 'INVENTORY_READ')")
-    public ResponseEntity<ApiResponse<ProductDTO>> getProduct(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok("Product retrieved successfully", productService.getProduct(id)));
+    public ResponseEntity<ApiResponse<ProductDTO>> getProduct(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long warehouseId) {
+        return ResponseEntity.ok(ApiResponse.ok("Product retrieved successfully",
+                productService.getProduct(id, warehouseId)));
     }
 
     @PostMapping

@@ -30,6 +30,8 @@ public class BranchFilter extends OncePerRequestFilter {
                 return;
             }
 
+            boolean superAdmin = authentication.getAuthorities().stream()
+                    .anyMatch(authority -> "ROLE_SUPER_ADMIN".equals(authority.getAuthority()));
             String assignedBranchId = details.getUser().getBranchEntity() == null
                     ? null : details.getUser().getBranchEntity().getId();
             String requestedBranchId = request.getHeader("X-Branch-Id");
@@ -58,8 +60,6 @@ public class BranchFilter extends OncePerRequestFilter {
                 return;
             }
 
-            boolean superAdmin = authentication.getAuthorities().stream()
-                    .anyMatch(authority -> "ROLE_SUPER_ADMIN".equals(authority.getAuthority()));
             if (!superAdmin && assignedBranchId != null && !assignedBranchId.equals(validBranchId)) {
                 forbidden(response, "You are not assigned to the selected branch.");
                 return;

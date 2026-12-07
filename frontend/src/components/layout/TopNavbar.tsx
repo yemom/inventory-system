@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Bell, Moon, Sun, LogOut, ChevronDown } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { usePathname } from 'next/navigation';
-import apiClient from '@/lib/api/apiClient';
+import apiClient, { BRANCH_CHANGED_EVENT } from '@/lib/api/apiClient';
 
 interface BranchOption {
   id: string;
@@ -49,20 +49,61 @@ export default function TopNavbar() {
   useEffect(() => {
     if (!user || user.role !== 'SUPER_ADMIN') return;
     let active = true;
-    void apiClient.get<BranchOption[]>('/organizations/branches').then(({ data }) => {
-      if (!active || !Array.isArray(data)) return;
-      const available = data.filter(branch => branch.active);
-      setBranches(available);
-      const saved = localStorage.getItem(`stockflow_branch_${user.id}`);
-      const initial = available.some(branch => branch.id === saved)
-        ? saved!
-        : available.find(branch => branch.code === 'MAIN')?.id ?? available[0]?.id ?? '';
-      setSelectedBranchId(initial);
-      if (initial && initial !== saved) localStorage.setItem(`stockflow_branch_${user.id}`, initial);
-    }).catch(() => {
-      if (active) setBranches([]);
-    });
-    return () => { active = false; };
+    const loadBranches = async () => {
+      const storageKey = `stockflow_branch_${user.id}`;
+      try {
+        const { data } = await apiClient.get<BranchOption[]>('/organizations/branches');
+        if (!active || !Array.isArray(data)) return;
+        const available = data.filter(branch => branch.active);
+        setBranches(available);
+        const saved = localStorage.getItem(storageKey);
+        if (available.length === 0) {
+          if (saved) localStorage.removeItem(storageKey);
+          setSelectedBranchId('');
+          return;
+        }
+        const initial = available.some(branch => branch.id === saved)
+          ? saved!
+          : available.find(branch => branch.code === 'MAIN')?.id ?? available[0]?.id ?? '';
+        setSelectedBranchId(initial);
+        if (initial && initial !== saved) {
+          localStorage.setItem(storageKey, initial);
+          window.dispatchEvent(new CustomEvent(BRANCH_CHANGED_EVENT, { detail: { branchId: initial } }));
+        }
+      } catch (err: unknown) {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 403 && localStorage.getItem(storageKey)) {
+          // Stale or disabled branch selection in localStorage; clear and retry once.
+          localStorage.removeItem(storageKey);
+          try {
+            const { data } = await apiClient.get<BranchOption[]>('/organizations/branches');
+            if (!active || !Array.isArray(data)) return;
+            const available = data.filter(branch => branch.active);
+            setBranches(available);
+            const initial = available.find(branch => branch.code === 'MAIN')?.id ?? available[0]?.id ?? '';
+            setSelectedBranchId(initial);
+            if (initial) {
+              localStorage.setItem(storageKey, initial);
+              window.dispatchEvent(new CustomEvent(BRANCH_CHANGED_EVENT, { detail: { branchId: initial } }));
+            }
+            return;
+          } catch {
+            // Fall through to empty list.
+          }
+        }
+        if (active) setBranches([]);
+      }
+    };
+    void loadBranches();
+    const syncBranch = (event: Event) => {
+      const next = (event as CustomEvent<{ branchId?: string }>).detail?.branchId;
+      if (next) setSelectedBranchId(next);
+    };
+    window.addEventListener(BRANCH_CHANGED_EVENT, syncBranch);
+    return () => {
+      active = false;
+      window.removeEventListener(BRANCH_CHANGED_EVENT, syncBranch);
+    };
   }, [user]);
 
   return (

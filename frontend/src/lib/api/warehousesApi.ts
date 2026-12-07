@@ -9,6 +9,8 @@ export interface Warehouse {
   branchId?: string;
   branchName?: string;
   active: boolean;
+  sellingEnabled?: boolean;
+  deleted?: boolean;
   createdAt?: string;
 }
 
@@ -22,6 +24,10 @@ export interface CreateWarehouseRequest {
 export const warehousesApi = {
   list: async (): Promise<Warehouse[]> => {
     return fetchAllPages<Warehouse>('/warehouses');
+  },
+
+  listAllBranches: async (): Promise<Warehouse[]> => {
+    return fetchAllPages<Warehouse>('/warehouses', { allBranches: true });
   },
 
   get: async (

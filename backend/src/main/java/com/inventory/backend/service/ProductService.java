@@ -17,7 +17,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,28 +39,78 @@ public class ProductService {
     private final AuditLogService auditLogService;
     private final WarehouseStockService warehouseStockService;
 
+    @Transactional(readOnly = true)
     public Page<ProductDTO> listProducts(String search, Pageable pageable) {
-        return listProducts(search, null, pageable);
+        return listProducts(search, null, null, null, pageable);
     }
 
+    @Transactional(readOnly = true)
     public Page<ProductDTO> listProducts(String search, Long warehouseId, Pageable pageable) {
-        Page<Product> page = (search != null && !search.trim().isEmpty())
-                ? productRepository.search(search, pageable)
-                : productRepository.findAll(pageable);
+        return listProducts(search, warehouseId, null, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductDTO> listProducts(String search, Long warehouseId, Long categoryId,
+                                         Boolean active, Pageable pageable) {
+        String trimmedSearch = (search != null && !search.trim().isEmpty()) ? search.trim() : null;
+        Specification<Product> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (trimmedSearch != null) {
+                String pattern = "%" + trimmedSearch.toLowerCase(Locale.ROOT) + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("name")), pattern),
+                        cb.like(cb.lower(root.get("sku")), pattern),
+                        cb.like(cb.lower(cb.coalesce(root.get("barcode"), "")), pattern)
+                ));
+            }
+            if (categoryId != null) {
+                predicates.add(cb.equal(root.get("category").get("id"), categoryId));
+            }
+            if (active != null) {
+                predicates.add(cb.equal(root.get("active"), active));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Page<Product> page = productRepository.findAll(spec, pageable);
         if (warehouseId == null) {
             return page.map(this::toDTO);
         }
-        java.util.Map<Long, Integer> warehouseQty = warehouseStockService.stockMapForWarehouse(warehouseId);
-        return page.map(p -> {
-            ProductDTO dto = toDTO(p);
-            dto.setQuantity(warehouseQty.getOrDefault(p.getId(), 0));
-            return dto;
-        });
+        Map<Long, Integer> warehouseQty = warehouseStockService.stockMapForWarehouse(warehouseId);
+        return page.map(p -> toDTO(p, warehouseId, warehouseQty.getOrDefault(p.getId(), 0)));
     }
 
+    @Transactional(readOnly = true)
     public ProductDTO getProduct(Long id) {
-        return productRepository.findById(id).map(this::toDTO)
+        return getProduct(id, null);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductDTO getProduct(Long id, Long warehouseId) {
+        Product product = productRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found"));
+        if (warehouseId == null) {
+            return toDTO(product);
+        }
+        int qty = warehouseStockService.quantityIn(product.getId(), warehouseId);
+        return toDTO(product, warehouseId, qty);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductDTO lookupByBarcode(String code, Long warehouseId) {
+        String trimmed = code == null ? "" : code.trim();
+        if (trimmed.isEmpty()) {
+            throw new IllegalArgumentException("Barcode is required");
+        }
+        Product product = productRepository.findFirstByBarcodeIgnoreCaseAndActiveTrue(trimmed)
+                .or(() -> productRepository.findFirstBySkuIgnoreCaseAndActiveTrue(trimmed))
+                .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException(
+                        "No active product found for barcode or SKU: " + trimmed));
+        if (warehouseId == null) {
+            return toDTO(product);
+        }
+        int qty = warehouseStockService.quantityIn(product.getId(), warehouseId);
+        return toDTO(product, warehouseId, qty);
     }
 
     /**
@@ -296,6 +352,11 @@ public class ProductService {
     }
 
     public ProductDTO toDTO(Product product) {
+        int qty = product.getQuantity() != null ? product.getQuantity() : 0;
+        return toDTO(product, null, qty);
+    }
+
+    private ProductDTO toDTO(Product product, Long warehouseId, int quantity) {
         ProductDTO dto = new ProductDTO();
         dto.setId(product.getId());
         dto.setSku(product.getSku());
@@ -313,12 +374,21 @@ public class ProductService {
         dto.setMinStockLevel(product.getMinStockLevel());
         dto.setMaxStockLevel(product.getMaxStockLevel());
         dto.setReorderLevel(product.getReorderLevel());
-        dto.setQuantity(product.getQuantity() != null ? product.getQuantity() : 0);
+        dto.setQuantity(quantity);
+        dto.setWarehouseId(warehouseId);
+        dto.setSellable(isSellable(product, quantity));
         dto.setBatchTracked(product.isBatchTracked());
         dto.setExpiryTracked(product.isExpiryTracked());
         dto.setActive(product.isActive());
         dto.setCreatedAt(product.getCreatedAt());
         dto.setUpdatedAt(product.getUpdatedAt());
         return dto;
+    }
+
+    private static boolean isSellable(Product product, int quantity) {
+        return product.isActive()
+                && product.getSellingPrice() != null
+                && product.getSellingPrice().signum() > 0
+                && quantity > 0;
     }
 }

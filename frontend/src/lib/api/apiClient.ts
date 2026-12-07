@@ -142,6 +142,7 @@ export const getApiBaseUrl = (): string => {
   return PUBLIC_API_BASE_URL;
 };
 export const SESSION_EXPIRED_EVENT = 'stockflow:session-expired';
+export const BRANCH_CHANGED_EVENT = 'stockflow:branch-changed';
 
 /**
  * How long a single request may take before it is abandoned.

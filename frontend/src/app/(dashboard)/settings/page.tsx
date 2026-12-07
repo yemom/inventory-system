@@ -7,7 +7,7 @@ import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import apiClient from '@/lib/api/apiClient';
+import apiClient, { BRANCH_CHANGED_EVENT } from '@/lib/api/apiClient';
 import { warehousesApi, Warehouse } from '@/lib/api/warehousesApi';
 
 interface BranchRow {
@@ -17,6 +17,8 @@ interface BranchRow {
   active: boolean;
   sellingEnabled?: boolean;
   defaultSellingWarehouseId?: number | null;
+  defaultSellingWarehouseName?: string | null;
+  defaultSellingWarehouseValid?: boolean;
 }
 
 const STORAGE_KEY = 'stockflow_display_settings';
@@ -67,7 +69,7 @@ export default function SettingsPage() {
       const [orgRes, branchRes, warehouseRows] = await Promise.all([
         apiClient.get<{ strictMakerChecker?: boolean }>('/organizations/current'),
         apiClient.get<BranchRow[]>('/organizations/branches'),
-        warehousesApi.list(),
+        warehousesApi.listAllBranches(),
       ]);
       setStrictMakerChecker(Boolean(orgRes.data?.strictMakerChecker));
       setBranches(Array.isArray(branchRes.data) ? branchRes.data : []);
@@ -96,6 +98,7 @@ export default function SettingsPage() {
       setBranches((prev) =>
         prev.map((branch) => (branch.id === branchId ? { ...branch, ...data } : branch)),
       );
+      window.dispatchEvent(new CustomEvent(BRANCH_CHANGED_EVENT, { detail: { branchId } }));
       toast('success', 'Default selling warehouse updated');
     } catch (err: unknown) {
       const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
@@ -212,8 +215,16 @@ export default function SettingsPage() {
                 <div className="space-y-4">
                   {branches.map((branch) => {
                     const candidates = warehouses.filter(
-                      (w) => w.active && (!w.branchId || w.branchId === branch.id),
+                      (w) =>
+                        w.active &&
+                        w.sellingEnabled !== false &&
+                        !w.deleted &&
+                        w.branchId === branch.id,
                     );
+                    const configuredName =
+                      branch.defaultSellingWarehouseName ??
+                      candidates.find((w) => w.id === branch.defaultSellingWarehouseId)?.name ??
+                      null;
                     return (
                       <div
                         key={branch.id}
@@ -226,16 +237,35 @@ export default function SettingsPage() {
                           </p>
                           <p className="text-xs text-gray-500">
                             {branch.active ? 'Active branch' : 'Inactive branch'}
+                            {branch.sellingEnabled === false ? ' · Selling disabled' : ''}
+                          </p>
+                          <p
+                            className={`mt-1 text-xs font-medium ${
+                              branch.defaultSellingWarehouseId && branch.defaultSellingWarehouseValid !== false
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-amber-600 dark:text-amber-400'
+                            }`}
+                          >
+                            {branch.defaultSellingWarehouseId && branch.defaultSellingWarehouseValid !== false
+                              ? `Default warehouse: ${configuredName ?? `#${branch.defaultSellingWarehouseId}`}`
+                              : branch.defaultSellingWarehouseId
+                                ? `Default warehouse #${branch.defaultSellingWarehouseId} is inactive or invalid — select a valid warehouse`
+                                : 'No default selling warehouse configured'}
                           </p>
                         </div>
                         <div className="w-full sm:w-72">
                           <Select
                             label="Default Selling Warehouse"
-                            placeholder="Select warehouse"
+                            placeholder={candidates.length > 0 ? 'Select warehouse' : 'No eligible warehouses for branch'}
                             value={branch.defaultSellingWarehouseId ? String(branch.defaultSellingWarehouseId) : ''}
-                            disabled={!canManageBranches || savingBranchId === branch.id}
+                            disabled={!canManageBranches || savingBranchId === branch.id || candidates.length === 0}
                             onChange={(e) => void handleDefaultWarehouseChange(branch.id, e.target.value)}
                             options={candidates.map((w) => ({ label: w.name, value: String(w.id) }))}
+                            hint={
+                              candidates.length === 0
+                                ? 'Create or assign an active selling-enabled warehouse to this branch first.'
+                                : undefined
+                            }
                           />
                         </div>
                       </div>

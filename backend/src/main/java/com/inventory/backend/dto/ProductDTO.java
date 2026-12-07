@@ -21,6 +21,8 @@ public class ProductDTO {
     private Integer maxStockLevel;
     private Integer reorderLevel;
     private Integer quantity; // current stock on hand
+    private Long warehouseId; // populated when queried for a specific warehouse
+    private boolean sellable;
     private boolean batchTracked;
     private boolean expiryTracked;
     private boolean active;

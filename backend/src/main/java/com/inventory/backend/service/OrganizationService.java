@@ -136,11 +136,32 @@ public class OrganizationService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> branches() {
         return jdbcTemplate.queryForList("""
-                select id, tenant_id as "tenantId", code, name, address, phone, active,
-                       selling_enabled as "sellingEnabled",
-                       default_selling_warehouse_id as "defaultSellingWarehouseId"
-                from branches where tenant_id = ? order by name, code
+                select b.id, b.tenant_id as "tenantId", b.code, b.name, b.address, b.phone, b.active,
+                       b.selling_enabled as "sellingEnabled",
+                       b.default_selling_warehouse_id as "defaultSellingWarehouseId",
+                       w.name as "defaultSellingWarehouseName",
+                       (w.id is not null and w.active and w.selling_enabled and not w.is_deleted
+                        and w.branch_id = b.id and w.tenant_id = b.tenant_id) as "defaultSellingWarehouseValid"
+                from branches b
+                left join warehouses w on w.id = b.default_selling_warehouse_id and w.tenant_id = b.tenant_id
+                where b.tenant_id = ?
+                order by b.name, b.code
                 """, TenantContext.getCurrentTenantId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> eligibleSellingWarehouses(String branchId) {
+        String tenantId = TenantContext.getCurrentTenantId();
+        branchRepository.findByIdAndTenantId(branchId, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Branch not found: " + branchId));
+        return jdbcTemplate.queryForList("""
+                select id, name, location, active, selling_enabled as "sellingEnabled",
+                       branch_id as "branchId"
+                from warehouses
+                where tenant_id = ? and branch_id = ? and active = true
+                  and selling_enabled = true and is_deleted = false
+                order by name, id
+                """, tenantId, branchId);
     }
 
     @Transactional
@@ -174,7 +195,9 @@ public class OrganizationService {
                 ? branch.getDefaultSellingWarehouse().getId() : null;
         branch.setDefaultSellingWarehouse(warehouse);
         branchRepository.saveAndFlush(branch);
-        auditLogService.logChange(null, "system", "BRANCH_DEFAULT_WAREHOUSE_UPDATED", "BRANCH", branch.getId(),
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        String actorName = auth != null && auth.getName() != null ? auth.getName() : "system";
+        auditLogService.logChange(null, actorName, "BRANCH_DEFAULT_WAREHOUSE_UPDATED", "BRANCH", branch.getId(),
                 String.valueOf(previousWarehouseId), String.valueOf(warehouse.getId()), "SUCCESS");
 
         Map<String, Object> result = new java.util.LinkedHashMap<>();
@@ -187,6 +210,8 @@ public class OrganizationService {
         result.put("active", branch.isActive());
         result.put("sellingEnabled", branch.isSellingEnabled());
         result.put("defaultSellingWarehouseId", warehouse.getId());
+        result.put("defaultSellingWarehouseName", warehouse.getName());
+        result.put("defaultSellingWarehouseValid", true);
         return result;
     }
 

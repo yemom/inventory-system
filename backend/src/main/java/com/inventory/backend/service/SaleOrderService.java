@@ -578,6 +578,7 @@ public class SaleOrderService {
         BigDecimal subtotal = BigDecimal.ZERO;
         BigDecimal cogs = BigDecimal.ZERO;
         List<SaleOrderItem> items = new ArrayList<>();
+        java.util.Map<Long, Integer> requestedQtyByProduct = new java.util.HashMap<>();
 
         // 3. Validate product, org, sellability, stock; recompute money
         //    server-side. Frontend totals are never trusted.
@@ -595,11 +596,20 @@ public class SaleOrderService {
             if (!p.isActive()) {
                 throw new IllegalArgumentException("Product '" + p.getName() + "' is not active and cannot be sold.");
             }
+            if (p.getSellingPrice() == null || p.getSellingPrice().signum() <= 0) {
+                throw new BusinessRuleViolationException("INVALID_SELLING_PRICE",
+                        "Product '" + p.getName() + "' does not have a valid selling price configured.");
+            }
             if (i.getQuantity() == null || i.getQuantity() <= 0) {
                 throw new IllegalArgumentException("Quantity must be at least 1 for product: " + p.getName());
             }
             if (i.getUnitPrice() == null || i.getUnitPrice().signum() <= 0) {
                 throw new IllegalArgumentException("A selling price greater than zero is required for product: " + p.getName());
+            }
+            if (!context.permissions().contains(POSContextService.PRICE_CHANGE_APPROVE)
+                    && i.getUnitPrice().compareTo(p.getSellingPrice()) != 0) {
+                throw new BusinessRuleViolationException("PRICE_OVERRIDE_NOT_AUTHORIZED",
+                        "Unit price for '" + p.getName() + "' does not match the catalog selling price.");
             }
             // Authorized pricing: cannot sell below the configured floor.
             if (p.getMinSellingPrice() != null && i.getUnitPrice().compareTo(p.getMinSellingPrice()) < 0) {
@@ -613,10 +623,11 @@ public class SaleOrderService {
             }
 
             int available = warehouseStockService.quantityIn(p.getId(), warehouse.getId());
-            if (available < i.getQuantity()) {
+            int totalRequestedForProduct = requestedQtyByProduct.merge(p.getId(), i.getQuantity(), Integer::sum);
+            if (available < totalRequestedForProduct) {
                 throw new IllegalArgumentException(String.format(
                         "Insufficient stock for '%s' in %s. Available: %d, Requested: %d.",
-                        p.getName(), warehouse.getName(), available, i.getQuantity()));
+                        p.getName(), warehouse.getName(), available, totalRequestedForProduct));
             }
 
             BigDecimal itemDiscount = i.getDiscount() != null ? i.getDiscount() : BigDecimal.ZERO;

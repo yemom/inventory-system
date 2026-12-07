@@ -21,8 +21,20 @@ public class WarehouseController {
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('WAREHOUSE_READ', 'INVENTORY_READ')")
-    public ResponseEntity<ApiResponse<List<WarehouseDTO>>> listWarehouses() {
-        return ResponseEntity.ok(ApiResponse.ok("Warehouses retrieved successfully", warehouseService.listWarehouses()));
+    public ResponseEntity<ApiResponse<List<WarehouseDTO>>> listWarehouses(
+            @RequestParam(required = false, defaultValue = "false") boolean allBranches) {
+        boolean includeAll = allBranches && hasOrganizationAdminView();
+        return ResponseEntity.ok(ApiResponse.ok("Warehouses retrieved successfully",
+                warehouseService.listWarehouses(includeAll)));
+    }
+
+    private static boolean hasOrganizationAdminView() {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getAuthorities() == null) return false;
+        return auth.getAuthorities().stream().anyMatch(a ->
+                "ROLE_SUPER_ADMIN".equals(a.getAuthority())
+                        || "SYSTEM_SETTINGS_MANAGE".equals(a.getAuthority())
+                        || "SETTINGS_VIEW".equals(a.getAuthority()));
     }
 
     @PostMapping

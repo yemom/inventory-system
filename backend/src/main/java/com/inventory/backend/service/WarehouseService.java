@@ -20,9 +20,15 @@ public class WarehouseService {
     private final BranchRepository branchRepository;
 
     public List<WarehouseDTO> listWarehouses() {
-        String branchId = BranchContext.getCurrentBranchId();
-        List<Warehouse> warehouses = branchId == null ? warehouseRepository.findAll()
-                : warehouseRepository.findAllByBranch_Id(branchId);
+        return listWarehouses(false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<WarehouseDTO> listWarehouses(boolean allBranches) {
+        String branchId = allBranches ? null : BranchContext.getCurrentBranchId();
+        List<Warehouse> warehouses = branchId == null
+                ? warehouseRepository.findAllByIsDeletedFalseOrderByIdAsc()
+                : warehouseRepository.findAllByBranch_IdAndIsDeletedFalseOrderByIdAsc(branchId);
         return warehouses.stream().map(this::toDTO).collect(Collectors.toList());
     }
 
@@ -65,6 +71,7 @@ public class WarehouseService {
         Warehouse w = findWarehouse(id)
                 .orElseThrow(() -> new IllegalArgumentException("Warehouse not found"));
         w.setActive(false);
+        w.setDeleted(true);
         warehouseRepository.save(w);
     }
 
@@ -80,6 +87,8 @@ public class WarehouseService {
             dto.setBranchName(w.getBranch().getName());
         }
         dto.setActive(w.isActive());
+        dto.setSellingEnabled(w.isSellingEnabled());
+        dto.setDeleted(w.isDeleted());
         dto.setCreatedAt(w.getCreatedAt());
         return dto;
     }

@@ -150,11 +150,17 @@ export interface SaleOrderPage {
   size: number;
 }
 
+const stringOrNumberId = z
+  .union([z.string(), z.number()])
+  .transform((value) => String(value))
+  .nullable()
+  .optional();
+
 /** Backend-resolved POS context. The browser renders these values; it never chooses them. */
 export const posContextSchema = z.object({
-  organization: z.object({ id: z.string().nullable().optional(), name: z.string().nullable().optional() }).nullable().optional(),
-  branch: z.object({ id: z.string().nullable().optional(), name: z.string().nullable().optional() }).nullable().optional(),
-  warehouse: z.object({ id: z.string().nullable().optional(), name: z.string().nullable().optional() }).nullable().optional(),
+  organization: z.object({ id: stringOrNumberId, name: z.string().nullable().optional() }).nullable().optional(),
+  branch: z.object({ id: stringOrNumberId, name: z.string().nullable().optional() }).nullable().optional(),
+  warehouse: z.object({ id: stringOrNumberId, name: z.string().nullable().optional() }).nullable().optional(),
   cashier: z.object({
     id: z.number().nullable().optional(),
     username: z.string().nullable().optional(),

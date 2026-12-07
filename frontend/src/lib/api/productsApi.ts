@@ -35,6 +35,10 @@ export interface Product {
 
   quantity: number;
 
+  warehouseId?: number;
+
+  sellable?: boolean;
+
   batchTracked?: boolean;
 
   expiryTracked?: boolean;
@@ -80,8 +84,25 @@ export interface CreateProductRequest {
 
 export const productsApi = {
 
-  async list(params?: { warehouseId?: number; search?: string }): Promise<Product[]> {
+  async list(params?: {
+    warehouseId?: number;
+    search?: string;
+    categoryId?: number;
+    active?: boolean;
+  }): Promise<Product[]> {
     return fetchAllPages<Product>('/products', params ?? {});
+  },
+
+  async lookupBarcode(barcode: string, warehouseId?: number): Promise<Product> {
+    const response = await apiClient.get(
+      `/products/barcode/${encodeURIComponent(barcode.trim())}`,
+      warehouseId != null ? { params: { warehouseId } } : undefined,
+    );
+    const product = extractItem<Product>(response.data);
+    if (!product) {
+      throw new Error('Product not found');
+    }
+    return product;
   },
 
   async get(

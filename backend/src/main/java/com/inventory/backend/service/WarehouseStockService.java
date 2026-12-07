@@ -266,8 +266,16 @@ public class WarehouseStockService {
     /** Per-product quantities held in one warehouse (validated against current tenant and branch). */
     @Transactional(readOnly = true)
     public java.util.Map<Long, Integer> stockMapForWarehouse(Long warehouseId) {
-        warehouseRepository.findById(warehouseId)
+        Warehouse warehouse = warehouseRepository.findById(warehouseId)
                 .orElseThrow(() -> new IllegalArgumentException("Warehouse not found: id=" + warehouseId));
+        String tenantId = com.inventory.backend.tenant.TenantContext.getCurrentTenantId();
+        if (tenantId != null && !tenantId.equals(warehouse.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Warehouse belongs to a different organization.");
+        }
+        if (warehouse.isDeleted()) {
+            throw new IllegalArgumentException("Warehouse has been deleted: id=" + warehouseId);
+        }
         requireWarehouseInCurrentBranch(warehouseId);
         java.util.Map<Long, Integer> map = new java.util.HashMap<>();
         for (WarehouseStock ws : warehouseStockRepository.findByWarehouseId(warehouseId)) {

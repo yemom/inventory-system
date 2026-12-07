@@ -13,5 +13,7 @@ public class WarehouseDTO {
     private String branchId;
     private String branchName;
     private boolean active;
+    private boolean sellingEnabled;
+    private boolean deleted;
     private LocalDateTime createdAt;
 }

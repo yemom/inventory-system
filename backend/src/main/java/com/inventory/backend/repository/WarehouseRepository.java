@@ -14,6 +14,9 @@ public interface WarehouseRepository extends JpaRepository<Warehouse, Long> {
     java.util.Optional<Warehouse> findByNameIgnoreCaseAndActiveTrue(String name);
 
     List<Warehouse> findAllByBranch_Id(String branchId);
+    List<Warehouse> findAllByIsDeletedFalseOrderByIdAsc();
+    List<Warehouse> findAllByBranch_IdAndIsDeletedFalseOrderByIdAsc(String branchId);
+    List<Warehouse> findByBranch_IdAndActiveTrueAndSellingEnabledTrueAndIsDeletedFalseOrderByIdAsc(String branchId);
     List<Warehouse> findByBranch_IdAndActiveTrueOrderByIdAsc(String branchId);
     Optional<Warehouse> findByIdAndBranch_Id(Long id, String branchId);
     Optional<Warehouse> findByNameIgnoreCaseAndActiveTrueAndBranch_Id(String name, String branchId);
