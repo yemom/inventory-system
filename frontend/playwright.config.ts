@@ -88,6 +88,7 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         NEXT_PUBLIC_API_BASE_URL: backendBaseURL,
+        NEXT_DIST_DIR: process.env.PLAYWRIGHT_NEXT_DIST_DIR ?? '.next-e2e',
       },
     },
   ],

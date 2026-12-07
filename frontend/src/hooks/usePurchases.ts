@@ -10,14 +10,48 @@ export function usePurchase(id: string) {
 }
 export function useCreatePurchase() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (data: any) => purchasesApi.create(data), onSuccess: () => qc.invalidateQueries({ queryKey: ['purchases'] }) });
+  return useMutation({
+    mutationFn: (data: any) => purchasesApi.create(data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['purchases'] }),
+  });
 }
 export function useUpdatePurchase() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: ({ id, data }: { id: string; data: any }) => purchasesApi.update(id, data), onSuccess: () => qc.invalidateQueries({ queryKey: ['purchases'] }) });
 }
 
-export function useDeletePurchase() {
+function invalidatePurchaseData(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['purchases'] });
+  qc.invalidateQueries({ queryKey: ['payments'] });
+  qc.invalidateQueries({ queryKey: ['finance'] });
+  qc.invalidateQueries({ queryKey: ['report'] });
+  qc.invalidateQueries({ queryKey: ['dashboard'] });
+  qc.invalidateQueries({ queryKey: ['products'] });
+  qc.invalidateQueries({ queryKey: ['inventory'] });
+}
+
+export function useApprovePurchase() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: string) => purchasesApi.delete(id), onSuccess: () => qc.invalidateQueries({ queryKey: ['purchases'] }) });
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string | number; note?: string }) =>
+      purchasesApi.approve(id, note),
+    onSuccess: () => invalidatePurchaseData(qc),
+  });
+}
+
+export function useReceivePurchase() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string | number) => purchasesApi.receive(id),
+    onSuccess: () => invalidatePurchaseData(qc),
+  });
+}
+
+export function useCancelPurchase() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string | number; reason?: string }) =>
+      purchasesApi.cancel(id, reason),
+    onSuccess: () => invalidatePurchaseData(qc),
+  });
 }

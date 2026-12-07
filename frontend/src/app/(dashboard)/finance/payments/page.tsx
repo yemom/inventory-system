@@ -19,6 +19,7 @@ interface Payment {
   externalReference: string | null;
   type: string | null;
   party: string | null;
+  direction?: string | null;
   partyType: string | null;
   method: string | null;
   amount: number;
@@ -73,13 +74,15 @@ function normalizePayment(payment: ApiPayment): Payment {
     party:
       payment.party ??
       payment.customerName ??
+      payment.customer?.name ??
       payment.supplierName ??
+      payment.supplier?.companyName ??
       payment.orderReference ??
       null,
 
     partyType: payment.partyType ?? null,
 
-    type: payment.type ?? null,
+    type: payment.type ?? payment.direction ?? null,
 
     method: payment.method ?? payment.paymentMethod ?? null,
 

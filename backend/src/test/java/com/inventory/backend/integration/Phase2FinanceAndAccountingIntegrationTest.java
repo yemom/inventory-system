@@ -126,6 +126,24 @@ class Phase2FinanceAndAccountingIntegrationTest extends BaseIntegrationTest {
                         .content(objectMapper.writeValueAsString(Map.of("amount", "130.00", "method", "CASH"))))
                 .andExpect(status().isOk());
 
+        var paymentPage = objectMapper.readTree(mockMvc.perform(get("/api/v1/payments")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .param("page", "0").param("size", "100"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
+        assertThat(paymentPage.path("content").isArray()).isTrue();
+        assertThat(paymentPage.path("content").toString())
+                .contains("Phase2 Supplier " + suffix)
+                .contains("Phase2 Customer " + suffix);
+
+        var purchasePage = objectMapper.readTree(mockMvc.perform(get("/api/v1/purchases")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .param("page", "0").param("size", "100"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
+        assertThat(purchasePage.path("content").isArray()).isTrue();
+        assertThat(purchasePage.path("content").toString()).contains("PO-");
+        assertThat(purchasePage.path("content").get(0).path("amountPaid").decimalValue())
+                .isEqualByComparingTo("300.00");
+
         // 3. Operating Expense (approved) -> 80.00
         long expId = objectMapper.readTree(mockMvc.perform(post("/api/v1/expenses")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)

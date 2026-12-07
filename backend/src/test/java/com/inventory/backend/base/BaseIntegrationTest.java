@@ -66,7 +66,9 @@ public abstract class BaseIntegrationTest {
         cleanup.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         cleanup.execute(status -> {
             jdbcTemplate.execute("TRUNCATE TABLE chapa_refunds, chapa_webhook_events, chapa_transactions, "
-                    + "payments, sale_order_items, sale_orders, stock_movements CASCADE");
+                    + "payments, journal_lines, journal_entries, purchase_order_items, purchase_orders, "
+                    + "expenses, return_order_items, return_orders, sale_order_items, sale_orders, "
+                    + "stock_movements CASCADE");
             return null;
         });
     }

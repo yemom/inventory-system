@@ -3,6 +3,7 @@ package com.inventory.backend.controller;
 import com.inventory.backend.dto.*;
 import com.inventory.backend.model.TaxRule;
 import com.inventory.backend.service.TaxService;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -125,7 +126,8 @@ public class TaxController {
 
     @PostMapping("/settlements")
     @PreAuthorize("hasAnyAuthority('TAX_RULE_MANAGE', 'ACCOUNTING_JOURNAL_POST', 'PAYMENT_CREATE')")
-    public ResponseEntity<ApiResponse<com.inventory.backend.model.Payment>> recordSettlement(
+    @Transactional
+    public ResponseEntity<ApiResponse<PaymentDTO>> recordSettlement(
             @RequestBody Map<String, Object> body) {
         BigDecimal amount = new BigDecimal(String.valueOf(body.get("amount")));
         String taxType = body.get("taxType") != null ? String.valueOf(body.get("taxType")) : "VAT";
@@ -134,6 +136,6 @@ public class TaxController {
         LocalDate date = body.get("settlementDate") != null
                 ? LocalDate.parse(String.valueOf(body.get("settlementDate"))) : LocalDate.now();
         return ResponseEntity.status(201).body(ApiResponse.ok("Tax settlement recorded and posted to ledger",
-                taxService.recordTaxSettlement(amount, taxType, ref, method, date)));
+                PaymentDTO.from(taxService.recordTaxSettlement(amount, taxType, ref, method, date))));
     }
 }

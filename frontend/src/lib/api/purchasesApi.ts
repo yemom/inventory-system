@@ -9,6 +9,7 @@ export interface PurchaseOrder {
   total?: number;
   status: string;
   paymentStatus?: string;
+  amountPaid?: number;
   paid?: number;
   date?: string;
   createdAt?: string;
@@ -27,12 +28,20 @@ export const purchasesApi = {
     const res = await apiClient.post('/purchases', data);
     return res.data?.data || res.data;
   },
+  approve: async (id: string | number, note?: string): Promise<any> => {
+    const res = await apiClient.post(`/purchases/${id}/approve`, { note });
+    return res.data?.data || res.data;
+  },
+  receive: async (id: string | number): Promise<any> => {
+    const res = await apiClient.post(`/purchases/${id}/receive`);
+    return res.data?.data || res.data;
+  },
+  cancel: async (id: string | number, reason?: string): Promise<any> => {
+    const res = await apiClient.post(`/purchases/${id}/cancel`, { reason });
+    return res.data?.data || res.data;
+  },
   update: async (id: string | number, data: any): Promise<any> => {
     const res = await apiClient.put(`/purchases/${id}`, data);
     return res.data?.data || res.data;
   },
-  delete: async (id: string | number): Promise<any> => {
-    const res = await apiClient.delete(`/purchases/${id}`);
-    return res.data;
-  }
 };

@@ -43,6 +43,7 @@ jest.mock('@/hooks/useProducts', () => ({
       {
         id: 5,
         sku: 'DEL-INSP-002',
+        barcode: '8851234567890',
         name: 'Dell Inspiron',
         sellingPrice: 100,
         quantity: 12,
@@ -181,6 +182,24 @@ describe('POS — server-side warehouse resolution', () => {
     });
   });
 
+  it('searches and scans products by barcode', async () => {
+    renderPos();
+
+    const search = await screen.findByPlaceholderText(/search by product name, sku, or barcode/i);
+    fireEvent.change(search, { target: { value: '8851234567890' } });
+    expect(screen.getByRole('button', { name: 'Dell Inspiron' })).toBeInTheDocument();
+
+    fireEvent.keyDown(search, { key: 'Enter', code: 'Enter' });
+    expect(await screen.findByRole('button', { name: 'Remove item' })).toBeInTheDocument();
+  });
+
+  it('shows the server-configured VAT without allowing a cashier to override it', async () => {
+    renderPos();
+
+    expect(await screen.findByText('VAT (15%)')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /include vat/i })).not.toBeInTheDocument();
+  });
+
   // ── Client cannot choose a warehouse ─────────────────────────────────
   it('omits warehouseId from the sale request', async () => {
     mockedWarehouses.mockResolvedValue([
@@ -195,6 +214,7 @@ describe('POS — server-side warehouse resolution', () => {
     await waitFor(() => expect(mockedCreate).toHaveBeenCalled());
     const payload = mockedCreate.mock.calls[0][0] as Record<string, unknown>;
     expect(payload).not.toHaveProperty('warehouseId');
+    expect(payload).not.toHaveProperty('tax');
   });
 
   // ── Single warehouse layout follows the same server-side contract ─────

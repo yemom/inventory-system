@@ -564,14 +564,31 @@ public class ReportService {
         LocalDateTime end = asOf.atTime(java.time.LocalTime.MAX);
         String branchId = BranchContext.getCurrentBranchId();
 
-        Map<String, List<PurchaseOrder>> bySupplier = purchaseOrderRepository
+        List<PurchaseOrder> payableOrders = purchaseOrderRepository
                 .findOutstandingPayables(end).stream()
                 .filter(po -> branchId == null
                         || (po.getBranch() != null && branchId.equals(po.getBranch().getId()))
                         || (po.getWarehouse() != null && po.getWarehouse().getBranch() != null
                                 && branchId.equals(po.getWarehouse().getBranch().getId())))
+                .toList();
+        Map<String, List<PurchaseOrder>> bySupplier = payableOrders.stream()
                 .collect(Collectors.groupingBy(p -> p.getSupplierName() == null
                         ? "Unattributed" : p.getSupplierName()));
+
+        List<Map<String, Object>> purchaseOrderRows = payableOrders.stream()
+                .map(po -> {
+                    BigDecimal balance = outstanding(po.getTotalAmount(), po.getAmountPaid());
+                    return row("id", po.getId(),
+                            "orderNumber", po.getOrderNumber(),
+                            "supplier", po.getSupplierName() == null ? "Unattributed" : po.getSupplierName(),
+                            "status", po.getStatus(),
+                            "orderTotal", nz(po.getTotalAmount()),
+                            "paid", nz(po.getAmountPaid()),
+                            "outstanding", balance,
+                            "dueDate", po.getDueDate() == null ? null : po.getDueDate().toString(),
+                            "overdue", po.getDueDate() != null && po.getDueDate().isBefore(asOf));
+                })
+                .toList();
 
         List<Map<String, Object>> rows = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
@@ -613,6 +630,7 @@ public class ReportService {
                 "columns", List.of("supplier", "orderCount", "orderTotal", "paid",
                         "outstanding", "oldestDueDate", "overdue"),
                 "rows", rows,
+                "purchaseOrders", purchaseOrderRows,
                 "totals", Map.of("totalOutstanding", total, "overdueAmount", overdue),
                 "note", "Only goods that have been received are included. "
                         + "An order still in transit is not yet a payable.");

@@ -27,6 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -143,6 +144,50 @@ class PosContextIntegrationTest extends BaseIntegrationTest {
         assertTrue(journal.isPresent(), "a successful sale must post a journal");
         assertEquals(0, journal.get().getTotalDebit().compareTo(journal.get().getTotalCredit()),
                 "the journal must balance");
+    }
+
+    @Test
+    @DisplayName("sale VAT is calculated from the server tax rule and client overrides are rejected")
+    void saleTaxIsCalculatedFromResolvedContext() throws Exception {
+        CategoryAndProduct product = createProduct();
+        BigDecimal subtotal = new BigDecimal("200.00");
+        BigDecimal taxRate = new BigDecimal(json.readTree(mockMvc.perform(get("/api/v1/sales/pos-context")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .path("data").path("taxRate").asText());
+        BigDecimal expectedTax = subtotal.multiply(taxRate).setScale(2, RoundingMode.HALF_UP);
+
+        CreateSaleOrderRequest request = new CreateSaleOrderRequest();
+        request.setItems(List.of(saleItem(product.productId(), 2)));
+        request.setPaymentMethod("CASH");
+        request.setPaymentStatus("PAID");
+        request.setIdempotencyKey(UUID.randomUUID().toString());
+
+        var response = json.readTree(mockMvc.perform(post("/api/v1/sales")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(request)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .path("data");
+        assertEquals(0, expectedTax.compareTo(new BigDecimal(response.path("tax").asText())));
+        assertEquals(0, subtotal.add(expectedTax).compareTo(new BigDecimal(response.path("finalAmount").asText())));
+
+        request.setTax(expectedTax.add(BigDecimal.ONE));
+        request.setIdempotencyKey(UUID.randomUUID().toString());
+        var rejected = json.readTree(mockMvc.perform(post("/api/v1/sales")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(request)))
+                .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString());
+        assertEquals("POS_TAX_MISMATCH", rejected.path("code").asText());
+    }
+
+    private CreateSaleOrderItem saleItem(Long productId, int quantity) {
+        CreateSaleOrderItem item = new CreateSaleOrderItem();
+        item.setProductId(productId);
+        item.setQuantity(quantity);
+        item.setUnitPrice(new BigDecimal("100.00"));
+        return item;
     }
 
     @Test

@@ -17,7 +17,6 @@ import { Card, CardContent } from '@/components/ui/Card';
 
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { reportsApi } from '@/lib/api/aiApi';
-import { usePurchases } from '@/hooks/usePurchases';
 import { useCreateSupplierPayment } from '@/hooks/useFinance';
 import { useToast } from '@/components/ui/ToastProvider';
 
@@ -52,6 +51,18 @@ interface PayableRow {
   orders: string[];
 }
 
+interface PayableOrder {
+  id: number;
+  orderNumber: string;
+  supplier: string;
+  status: string;
+  orderTotal: number;
+  paid: number;
+  outstanding: number;
+  dueDate?: string | null;
+  overdue: boolean;
+}
+
 /**
  * A starting reference for a supplier payment.
  *
@@ -82,52 +93,32 @@ export default function PayablesPage() {
   const [reference, setReference] = useState('');
 
   const rows: PayableRow[] = data?.rows ?? [];
+  const payableOrders: PayableOrder[] = data?.purchaseOrders ?? [];
   const totals = data?.totals ?? {};
-
-  // Loaded only so a payment can be attached to a specific order. The balance
-  // shown in the table never comes from here.
-  const { data: purchases = [] } = usePurchases();
 
   const openOrders = useMemo(() => {
     if (!selectedRow) return [];
     const needle = selectedRow.supplier.trim().toLowerCase();
-    return (purchases as any[])
-      .filter((order) => {
-        const status = String(order.status ?? '').toUpperCase();
-        // Goods not received are not a payable, so they cannot be paid against.
-        if (status === 'DRAFT' || status === 'ORDERED' || status === 'CANCELLED') {
-          return false;
-        }
-        const supplier = String(
-          order.supplierName ?? order.supplier?.name ?? '',
-        ).toLowerCase();
-        if (supplier !== needle) return false;
-        const total = Number(order.totalAmount ?? order.total ?? 0);
-        const paid = Number(order.amountPaid ?? 0);
-        return total - paid > 0.01;
-      })
+    return payableOrders
+      .filter((order) => order.supplier.trim().toLowerCase() === needle)
       .map((order) => ({
         id: String(order.id),
-        label: `${order.orderNumber ?? order.reference ?? order.id} — ${formatCurrency(
-          Number(order.totalAmount ?? 0) - Number(order.amountPaid ?? 0),
-        )} outstanding`,
+        label: `${order.orderNumber} — ${formatCurrency(order.outstanding)} outstanding`,
       }));
-  }, [selectedRow, purchases]);
+  }, [selectedRow, payableOrders]);
 
   const outstandingOnOrder = useMemo(() => {
-    const order = (purchases as any[]).find(
-      (o) => String(o.id) === selectedOrderId,
+    const order = payableOrders.find(
+      (item) => String(item.id) === selectedOrderId,
     );
-    if (!order) return 0;
-    return (
-      Number(order.totalAmount ?? 0) - Number(order.amountPaid ?? 0)
-    );
-  }, [purchases, selectedOrderId]);
+    return order?.outstanding ?? 0;
+  }, [payableOrders, selectedOrderId]);
 
-  const startPayment = (row: PayableRow) => {
+  const startPayment = (row: PayableRow, orderId?: number) => {
     setSelectedRow(row);
-    setSelectedOrderId('');
-    setAmount('');
+    setSelectedOrderId(orderId == null ? '' : String(orderId));
+    const order = payableOrders.find((item) => item.id === orderId);
+    setAmount(order ? String(order.outstanding) : '');
     setReference(suggestedReference('PAY'));
     setMethod('BANK');
     setOpen(true);
@@ -247,6 +238,32 @@ export default function PayablesPage() {
     },
   ];
 
+  const purchaseOrderColumns: Column<PayableOrder>[] = [
+    { key: 'orderNumber', label: 'Purchase order' },
+    { key: 'supplier', label: 'Supplier' },
+    { key: 'status', label: 'Receipt status' },
+    { key: 'orderTotal', label: 'Order total', render: (value) => formatCurrency(Number(value ?? 0)) },
+    { key: 'paid', label: 'Paid', render: (value) => formatCurrency(Number(value ?? 0)) },
+    {
+      key: 'outstanding',
+      label: 'Unpaid balance',
+      render: (value) => (
+        <span className="font-bold text-red-600 dark:text-red-400">
+          {formatCurrency(Number(value ?? 0))}
+        </span>
+      ),
+    },
+    {
+      key: 'dueDate',
+      label: 'Due',
+      render: (value, order) => order.dueDate
+        ? order.overdue
+          ? <span className="text-red-600 dark:text-red-400">{formatDate(order.dueDate)}</span>
+          : formatDate(order.dueDate)
+        : 'Not set',
+    },
+  ];
+
   if (error) {
     return (
       <ErrorState
@@ -322,6 +339,26 @@ export default function PayablesPage() {
         )}
       />
 
+      <section className="space-y-3">
+        <h2 className="font-semibold">Unpaid received purchase orders</h2>
+        <DataTable<PayableOrder>
+          columns={purchaseOrderColumns}
+          data={payableOrders}
+          loading={isLoading}
+          searchable
+          searchPlaceholder="Search purchase orders..."
+          actions={(order) => {
+            const supplierRow = rows.find((row) => row.supplier === order.supplier);
+            return supplierRow ? (
+              <Button size="sm" variant="outline" onClick={() => startPayment(supplierRow, order.id)}>
+                Pay this order
+              </Button>
+            ) : null;
+          }}
+          emptyTitle="No unpaid received purchase orders"
+        />
+      </section>
+
       {rows.length === 0 && !isLoading && (
         <Card>
           <CardContent className="py-6 text-center text-xs text-gray-400">
@@ -358,24 +395,18 @@ export default function PayablesPage() {
             value={selectedOrderId}
             onChange={(event) => {
               setSelectedOrderId(event.target.value);
-              const order = (purchases as any[]).find(
-                (o) => String(o.id) === event.target.value,
+              const order = payableOrders.find(
+                (item) => String(item.id) === event.target.value,
               );
               if (order) {
-                setAmount(
-                  String(
-                    Number(order.totalAmount ?? 0) - Number(order.amountPaid ?? 0),
-                  ),
-                );
+                setAmount(String(order.outstanding));
               }
             }}
           />
 
           {openOrders.length === 0 && (
             <p className="text-xs text-amber-600 dark:text-amber-400">
-              The unpaid orders for this supplier are not on the pages of the
-              purchases list that have loaded. Open the order from the purchases
-              screen to pay against it.
+              No unpaid received purchase orders are available for this supplier.
             </p>
           )}
 

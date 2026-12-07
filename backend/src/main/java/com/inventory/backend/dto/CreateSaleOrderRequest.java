@@ -48,6 +48,7 @@ public class CreateSaleOrderRequest {
     @DecimalMin(value = "0.00", message = "discount cannot be negative")
     private BigDecimal discount;
 
+    /** Optional compatibility amount; when supplied it must match the server tax rule. */
     @DecimalMin(value = "0.00", message = "tax cannot be negative")
     private BigDecimal tax;
 

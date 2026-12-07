@@ -301,7 +301,7 @@ class PosNegativeIntegrationTest extends BaseIntegrationTest {
     void duplicateSubmissionIsIdempotent() throws Exception {
         Long productId = product("DUP");
         String key = UUID.randomUUID().toString();
-        CreateSaleOrderRequest request = sale(productId, 1, new BigDecimal("100.00"), null, "CASH", new BigDecimal("100"));
+        CreateSaleOrderRequest request = sale(productId, 1, new BigDecimal("100.00"), null, "CASH", new BigDecimal("115"));
         request.setIdempotencyKey(key);
         String body = json.writeValueAsString(request);
         mockMvc.perform(post("/api/v1/sales")

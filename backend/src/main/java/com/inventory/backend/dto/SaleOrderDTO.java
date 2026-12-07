@@ -16,7 +16,7 @@ public class SaleOrderDTO {
     private BigDecimal totalAmount;
     // discount applied on the whole order
     private BigDecimal discount;
-    // finalAmount = totalAmount - discount
+    // finalAmount = totalAmount - discount + tax
     private BigDecimal finalAmount;
     // "total" mirrors finalAmount for backward-compat with frontend
     private BigDecimal total;

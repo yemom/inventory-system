@@ -481,14 +481,18 @@ public class PurchaseOrderService {
         String storedPaymentStatus = o.getPaymentStatus();
         if (storedPaymentStatus != null && !storedPaymentStatus.isBlank()) {
             dto.setPaymentStatus(storedPaymentStatus.toLowerCase());
-            dto.setPaid(o.getAmountPaid() != null ? o.getAmountPaid() : BigDecimal.ZERO);
+            BigDecimal paid = o.getAmountPaid() != null ? o.getAmountPaid() : BigDecimal.ZERO;
+            dto.setPaid(paid);
+            dto.setAmountPaid(paid);
         } else if ("RECEIVED".equals(o.getStatus())) {
             // Legacy row: RECEIVED → assume it was paid at the time.
             dto.setPaymentStatus("paid");
             dto.setPaid(o.getTotalAmount());
+            dto.setAmountPaid(o.getTotalAmount());
         } else {
             dto.setPaymentStatus("unpaid");
             dto.setPaid(BigDecimal.ZERO);
+            dto.setAmountPaid(BigDecimal.ZERO);
         }
 
         if (o.getItems() != null) {

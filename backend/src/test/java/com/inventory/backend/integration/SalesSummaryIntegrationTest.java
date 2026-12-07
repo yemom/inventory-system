@@ -133,7 +133,7 @@ class SalesSummaryIntegrationTest extends BaseIntegrationTest {
                 assertEquals(0, new BigDecimal(mine.path("netSales").asText()).compareTo(new BigDecimal("200.00")),
                                 "the cashier's single 2 × 100 order is their net sales");
                 assertEquals(0, new BigDecimal(mine.path("amountCollected").asText())
-                                .compareTo(new BigDecimal("200.00")),
+                                .compareTo(new BigDecimal("230.00")),
                                 "a PAID order is collected money, not just an order that exists");
 
                 assertTrue(everyone.path("ordersCreated").asInt() > mine.path("ordersCreated").asInt(),
