@@ -1,8 +1,15 @@
 # StockFlow Database Audit & Relational Integrity Assessment
 
+> **Historical snapshot:** this audit records findings from the repository and
+> environment reviewed when it was written. Versions and findings below may no
+> longer describe the current checkout. Check the current Flyway migrations and
+> application configuration before using this as an operational assessment.
+
 ## Executive Summary
 
-StockFlow is a multi-role inventory management, purchasing, point-of-sale, and financial reporting system backed by Spring Boot 3.2.3, Hibernate 6, PostgreSQL 15/16, and Redis 7. 
+At the time of this audit, StockFlow was a multi-role inventory management,
+purchasing, point-of-sale, and financial reporting system backed by Spring Boot,
+Hibernate, PostgreSQL, and Redis.
 
 This audit evaluates the current schema, entity modeling, constraints, index coverage, transaction boundaries, and schema lifecycle management. While the business logic in the service layer is structured with domain separation (e.g., `FinancialCalculations`, `StockLedgerService`, `WarehouseStockService`), the database layer currently exhibits critical architectural risks stemming from:
 1. Complete reliance on `spring.jpa.hibernate.ddl-auto=update` without versioned database migration scripts (Flyway/Liquibase).

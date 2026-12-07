@@ -4,6 +4,11 @@
 **Branch:** main (commit 6e4a4b5)  
 **Working Tree:** clean
 
+> **Historical snapshot:** this status report describes the repository and
+> verification state on the date above. It is not a current release or
+> production-readiness guarantee; re-run the relevant checks against the commit
+> and environment being evaluated.
+
 ---
 
 ## 📦 Repository Security

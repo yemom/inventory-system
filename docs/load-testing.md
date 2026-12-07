@@ -1,232 +1,92 @@
-# Load Testing
+# Load-testing guide
 
-## Overview
+This guide describes how to plan a safe, repeatable load test for StockFlow.
+It is a procedure, not a claim that load-test scripts or a scheduled load-test
+workflow are currently included in the repository.
 
-This document describes the load testing strategy for the StockFlow API. Load tests measure actual performance under concurrent load and identify bottlenecks.
+## Safety and scope
 
-## Tooling
+- Run load tests only against an isolated test or explicitly approved staging
+  environment. Never target production without written operational approval.
+- Do not use real customer, employee, payment, or financial data.
+- Use dedicated test accounts and credentials supplied through an approved
+  local secret store or environment variables. Do not commit credentials or
+  tokens to test scripts.
+- Begin with read-only requests. Mutating tests require isolated fixtures,
+  unique data per virtual user, and a verified cleanup/reset strategy.
+- Set a rate and concurrency limit with the service owner before running.
+  Login and authenticated API rate limits can shape results or trigger `429`
+  responses.
+- Stop the test if error rates, database saturation, or resource consumption
+  exceed the agreed safety limits.
 
-Use **k6** (Grafana k6) for load testing. It's scriptable in JavaScript and produces detailed metrics.
+## Repository status
 
-```bash
-# Install k6
-brew install k6  # macOS
-choco install k6  # Windows
+There are no tracked `tests/load/` scripts and no load-test workflow under
+`.github/workflows/` at the time of writing. The `k6` command examples below
+therefore use a placeholder path; they will work only after a project-specific
+script has been added and reviewed.
 
-# Run a test
-k6 run tests/load/login.js
+## Test plan
+
+1. **Record the baseline.** Note the commit, environment, database size,
+   service limits, configuration, and the test account/roles used.
+2. **Smoke test.** Send a small number of requests to confirm the target,
+   credentials, and test data are valid.
+3. **Baseline.** Measure expected traffic at a low, steady request rate.
+4. **Ramp.** Increase virtual users gradually while observing latency, error
+   rates, `429` responses, database connections, and CPU/memory.
+5. **Soak or contention test.** Run only when the workload, duration, fixtures,
+   and cleanup behavior are explicitly defined.
+6. **Report.** Include the exact commit, environment, data volume, test
+   parameters, results, and any cleanup performed.
+
+Do not copy generic latency thresholds into a release gate. Define targets from
+the expected workload and the capacity of the target environment.
+
+## Metrics
+
+| Metric | Why it matters |
+|---|---|
+| Requests per second | Effective throughput at the tested load |
+| p50, p95, and p99 latency | Typical and tail response times |
+| HTTP status distribution | Separates application errors from rate limiting |
+| Error rate | Indicates failed requests and reliability under load |
+| CPU and memory | Identifies application or container saturation |
+| Database connections and query latency | Reveals pool pressure and slow persistence operations |
+| Redis health and latency | Shows cache or rate-limit dependency behavior |
+
+## Running a reviewed k6 script
+
+Install k6 using the instructions for your operating system. Once a reviewed
+script exists, run it from the repository root with its target and test
+credentials supplied through environment variables:
+
+```powershell
+k6 run .\tests\load\<reviewed-script>.js
 ```
 
-## Test Scenarios
+Keep the target URL and any token/password configuration outside the script.
+Avoid putting secrets directly on a command line where shell history or process
+inspection could expose them.
 
-### 1. Login Load Test
+## Adding a load-test script
 
-**File:** `tests/load/login.js`
+Before adding a script:
 
-```javascript
-import http from 'k6/http';
-import { check, sleep } from 'k6';
+- Confirm the route and request contract against the current backend
+  controller/DTO and its permission rules.
+- Use a read-only route for an initial capacity test; authenticated routes need
+  a valid test identity and appropriate permissions.
+- For write workloads, use unique idempotency keys and pre-created test data.
+  Never assume a sample product, customer, or warehouse ID exists.
+- Ensure that every run is isolated and repeatable, and document the expected
+  rate-limit behavior.
+- Validate the script at a low rate before increasing concurrency.
 
-export const options = {
-  stages: [
-    { duration: '30s', target: 10 },   // Ramp up to 10 users
-    { duration: '1m', target: 50 },    // Ramp up to 50 users
-    { duration: '1m', target: 100 },   // Ramp up to 100 users
-    { duration: '30s', target: 0 },    // Ramp down
-  ],
-  thresholds: {
-    http_req_duration: ['p(95)<500'],  // 95% of requests under 500ms
-    http_req_failed: ['rate<0.01'],    // Error rate under 1%
-  },
-};
+## Automation
 
-export default function () {
-  const payload = JSON.stringify({
-    identifier: `user_${__VU}@test.com`,
-    password: 'TestPass123!',
-  });
-  const res = http.post('http://localhost:8081/api/v1/auth/login', payload, {
-    headers: { 'Content-Type': 'application/json' },
-  });
-  check(res, {
-    'status is 200 or 401': (r) => r.status === 200 || r.status === 401,
-  });
-  sleep(1);
-}
-```
-
-### 2. Product Listing Load Test
-
-**File:** `tests/load/products.js`
-
-```javascript
-import http from 'k6/http';
-import { check, sleep } from 'k6';
-
-export const options = {
-  stages: [
-    { duration: '30s', target: 50 },
-    { duration: '1m', target: 200 },
-    { duration: '30s', target: 0 },
-  ],
-  thresholds: {
-    http_req_duration: ['p(95)<200'],
-    http_req_failed: ['rate<0.01'],
-  },
-};
-
-export default function () {
-  const res = http.get('http://localhost:8081/api/v1/products?size=25');
-  check(res, {
-    'status is 200': (r) => r.status === 200,
-  });
-  sleep(1);
-}
-```
-
-### 3. Dashboard Load Test
-
-**File:** `tests/load/dashboard.js`
-
-```javascript
-import http from 'k6/http';
-import { check, sleep } from 'k6';
-
-export const options = {
-  stages: [
-    { duration: '30s', target: 10 },
-    { duration: '1m', target: 50 },
-    { duration: '30s', target: 0 },
-  ],
-  thresholds: {
-    http_req_duration: ['p(95)<300'],
-    http_req_failed: ['rate<0.01'],
-  },
-};
-
-export default function () {
-  const res = http.get('http://localhost:8081/api/v1/dashboard/stats');
-  check(res, {
-    'status is 200': (r) => r.status === 200,
-  });
-  sleep(1);
-}
-```
-
-### 4. Concurrent Sales Load Test
-
-**File:** `tests/load/sales.js`
-
-Tests that concurrent sales don't oversell stock.
-
-```javascript
-import http from 'k6/http';
-import { check, sleep } from 'k6';
-
-export const options = {
-  stages: [
-    { duration: '30s', target: 10 },
-    { duration: '1m', target: 50 },
-    { duration: '30s', target: 0 },
-  ],
-  thresholds: {
-    http_req_duration: ['p(95)<500'],
-    http_req_failed: ['rate<0.05'],  // Allow some failures (insufficient stock)
-  },
-};
-
-export default function () {
-  const payload = JSON.stringify({
-    customerName: 'Load Test Customer',
-    discount: 0,
-    tax: 0,
-    paymentMethod: 'CASH',
-    paymentStatus: 'PAID',
-    idempotencyKey: `load-${__VU}-${__ITER}`,
-    items: [{ productId: 1, quantity: 1, unitPrice: 100, discount: 0 }],
-  });
-  const res = http.post('http://localhost:8081/api/v1/sales', payload, {
-    headers: { 'Content-Type': 'application/json' },
-  });
-  check(res, {
-    'status is 201 or 400': (r) => r.status === 201 || r.status === 400,
-  });
-  sleep(1);
-}
-```
-
-## Metrics to Report
-
-For every load test, report:
-
-| Metric | Description |
-|--------|-------------|
-| Requests/sec | Throughput |
-| Average latency | Mean response time |
-| p50 latency | Median response time |
-| p95 latency | 95th percentile |
-| p99 latency | 99th percentile |
-| Error rate | % of failed requests |
-| 429 rate | % of rate-limited requests |
-| DB CPU | Database CPU usage |
-| DB connections | Active database connections |
-| Cache hit ratio | Redis cache hit rate |
-
-## Running Load Tests
-
-```bash
-# 10 users
-k6 run --vus 10 --duration 30s tests/load/login.js
-
-# 50 users
-k6 run --vus 50 --duration 1m tests/load/products.js
-
-# 100 users
-k6 run --vus 100 --duration 1m tests/load/dashboard.js
-
-# 250 users
-k6 run --vus 250 --duration 2m tests/load/sales.js
-
-# 500 users
-k6 run --vus 500 --duration 3m tests/load/products.js
-```
-
-## Interpreting Results
-
-### Good Results
-- p95 latency under target
-- Error rate < 1%
-- No 429s (rate limiting not triggered)
-- DB connections stable
-
-### Warning Signs
-- p95 latency degrading with load → bottleneck
-- Error rate > 1% → investigate errors
-- 429s appearing → rate limiting working, but may need tuning
-- DB connections maxed out → increase pool or optimize queries
-- Cache hit ratio < 80% → review cache strategy
-
-## Continuous Load Testing
-
-Integrate load tests into CI:
-
-```yaml
-# .github/workflows/load-test.yml
-name: Load Test
-on:
-  schedule:
-    - cron: '0 2 * * *'  # Daily at 2 AM
-jobs:
-  load-test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Start services
-        run: docker compose up -d --build
-      - name: Wait for health
-        run: sleep 60
-      - name: Run k6
-        run: |
-          docker run --rm -v $(pwd)/tests/load:/tests \
-            grafana/k6 run /tests/login.js
-```
+The current CI workflow runs backend and frontend tests, Docker builds, and
+browser E2E tests; it does not run load tests. Add a scheduled or release-gated
+load workflow only after defining the target environment, resource budget,
+credentials, data reset policy, and failure thresholds.

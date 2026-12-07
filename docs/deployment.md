@@ -57,7 +57,7 @@ Copy `.env-example` → `.env`. **Never commit `.env`.**
 
 | Variable | Purpose | Notes |
 |----------|---------|-------|
-| `DATABASE_URL` | PostgreSQL connection string | A `jdbc:postgresql://…` URL **or** a `postgres://user:pw@host:5432/db` URI — both work (see below) |
+| `DATABASE_URL` | PostgreSQL connection string | Use a provider URI or JDBC URL; keep credentials in environment variables or a secret manager. |
 | `DATABASE_USERNAME` / `DATABASE_PASSWORD` | DB credentials | Use a dedicated least-privilege role |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | Redis connection | Rate limiting degrades gracefully if unset/unreachable |
 | `CORS_ALLOWED_ORIGINS` | Allowed browser origins | **Required in production.** Comma-separated exact origins the frontend is served from |
@@ -169,8 +169,8 @@ curl -i -X OPTIONS "$API/api/v1/auth/login" \
 Managed platforms usually hand you a **URI**, not a JDBC URL:
 
 ```
-postgres://user:password@host:5432/dbname      # Render, Heroku, Neon, Supabase, …
-jdbc:postgresql://user:password@host:5432/db   # Docker Compose, local
+postgres://<HOST>:5432/<DATABASE>  # managed provider URI; credentials are configured separately
+jdbc:postgresql://<HOST>:5432/<DATABASE>  # local/container JDBC URL
 ```
 
 `DataSourceUrlNormalizer` reconciles them at startup: it adds the `jdbc:` prefix the
@@ -444,8 +444,8 @@ and retention guidance in `docs/database-scaling.md`.
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | `Unable to determine Dialect without JDBC metadata` | The DataSource could not open a connection, so Hibernate got no JDBC metadata. A **misleading symptom**, not a missing URL setting | Scroll up in the log for `Unable to connect to PostgreSQL at …` from `DataSourceReadinessVerifier` — it names the host and the real cause. Check: DB running, internal vs public hostname, credentials, IP allow list, TLS |
-| `Unable to connect to PostgreSQL at jdbc:postgresql://db:5432… / UnknownHostException: db` | Hostname `db` is the Docker Compose container name, which only exists locally and cannot be resolved on Render | On Render, set `DATABASE_URL` in your Web Service's **Environment** tab to your Render PostgreSQL database's **Internal Database URL** (`postgres://stockflow:pw@dpg-…:5432/stockflow_db`). When using `render.yaml` Blueprint, `DATABASE_URL` is now linked automatically via `fromDatabase: connectionString` |
-| `Driver org.postgresql.Driver claims to not accept jdbcUrl, postgres://…` | A platform URI was used verbatim as a JDBC URL | Should be fixed automatically by `DataSourceUrlNormalizer`. If it still appears, the running image predates that fix — redeploy |
+| Database hostname cannot be resolved | The configured database host is not reachable from the backend service | Use the provider-supported internal database endpoint and verify network access and DNS from the backend environment. |
+| PostgreSQL rejects the configured JDBC URL | A provider URI may have been supplied in the wrong format | Use a JDBC URL or a provider URI supported by `DataSourceUrlNormalizer`; keep credentials out of logs. |
 | `Refusing to start: required secrets are missing or unsafe` | `JWT_SECRET` and/or `SUPER_ADMIN_PASSWORD` unset, too short, or still the old committed placeholder | `openssl rand -hex 32` for the signing key; set an admin password ≥ 12 chars |
 | Login shows "Backend unavailable" and DevTools shows no response / "Network Error" | Almost always CORS: the browser got a 403 preflight with no `Access-Control-Allow-Origin`. The browser deliberately hides this | Add this frontend's exact origin to `CORS_ALLOWED_ORIGINS` and restart. Verify with the `curl -i -X OPTIONS` command in §2 |
 | Every request returns 503, empty body | `/actuator/health` is `DOWN`, so the platform pulled the instance from rotation | Read the service logs — the failing component names itself. Most often the database is suspended/expired |

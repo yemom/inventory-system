@@ -1,200 +1,129 @@
-# Architecture
+# System architecture
 
-A Spring Boot 3.2.3 API and a Next.js 15 frontend, PostgreSQL for persistence
-and Redis for rate limiting and caching.
+StockFlow is a modular web application: a Next.js frontend calls a Spring Boot
+REST API, which owns business rules and persists operational records to
+PostgreSQL. The application is deployed as frontend and backend processes, not
+as independently versioned domain microservices.
 
-```
-┌──────────────────────────┐
-│  Next.js frontend (3005) │
-└────────────┬─────────────┘
-             │ HTTPS / JSON, JWT bearer token
-┌────────────▼─────────────────────────────────────────────┐
-│  Spring Boot API (8080)                                   │
-│                                                          │
-│  controller/   HTTP, authorisation, serialisation        │
-│  service/      business rules, transactions              │
-│  finance/      ← the single source of financial truth    │
-│  ai/           ← read-only: forecast, alerts, assistant  │
-│  security/     roles → permissions, JWT                  │
-│  repository/   Spring Data JPA                           │
-└──────┬─────────────────────────────┬─────────────────────┘
-       │                             │
-┌──────▼────────┐            ┌───────▼────────┐
-│  PostgreSQL   │            │  Redis         │
-│  (transactions│            │  rate limits,  │
-│   + ledger)   │            │  cache         │
-└───────────────┘            └────────────────┘
+## Runtime shape
+
+```text
+Browser
+  └── Next.js App Router
+        └── JSON / REST requests with bearer JWT
+              └── Spring Boot API
+                    ├── PostgreSQL: ERP records and Flyway-managed schema
+                    ├── Redis: cache and rate-limit support
+                    ├── Chapa: optional hosted checkout and payment callbacks
+                    └── Compatible LLM provider: optional assistant phrasing
 ```
 
-## The three layers that matter
+The browser-facing API URL is configured with `NEXT_PUBLIC_API_BASE_URL`.
+Server-side Next.js requests can use `API_INTERNAL_BASE_URL` for an address
+reachable inside the container network. The browser must use the public URL,
+not a Compose-only hostname. Local Compose ports and startup instructions are
+listed in the [project README](../README.md); deployment-specific settings are
+in the [deployment guide](deployment.md).
 
-Most of the application's value is concentrated in three places. Everything else
-is ordinary CRUD around them.
+Redis, Chapa, and the language-model provider are integrations, not sources of
+truth for ERP records. Chapa is only used when enabled and configured. Assistant
+phrasing through an external provider is optional; deterministic application
+logic remains responsible for financial figures and business decisions.
 
-### 1. `finance/FinancialCalculations` — the only place a formula lives
+## Request and data flow
 
-Pure, static, no database, no clock. Every figure on every screen comes from
-here. Unit-tested directly.
+1. A page in `frontend/src/app/` loads or mutates data through a domain API
+   module in `frontend/src/lib/api/`, commonly called by a React Query hook.
+2. The shared Axios client adds the stored bearer token and, when selected,
+   `X-Branch-Id`. It handles API errors, session expiration, and safe retries
+   for read-only requests.
+3. Spring controllers bind HTTP requests and return API DTOs. Services validate
+   and coordinate business operations; repositories query and persist JPA
+   entities.
+4. Flyway SQL migrations under
+   `backend/src/main/resources/db/migration/` evolve the PostgreSQL schema.
+   Database entities and repositories are not the public API contract.
 
-This exists because the previous implementation calculated financials in the
-browser, once per screen, slightly differently each time. The full reasoning is
-in [financial-calculations.md](financial-calculations.md).
+The shared response type is `ApiResponse`, but authentication and integration
+callbacks have endpoint-specific response shapes. For endpoints, inspect the
+controller and DTO rather than assuming every response has an identical
+envelope. The endpoint audit is a point-in-time reference, not a generated
+OpenAPI contract.
 
-`FinancialCalculationService` assembles a `FinancialSummary` — one fetch per
-source record, no N+1 — and every report, the dashboard and the assistant read
-that same summary.
+## Business data flows
 
-### 2. `service/StockLedgerService` — the only place a movement row is written
+- **Sales and inventory:** sales workflows validate and persist orders. Stock
+  mutations are coordinated through the stock-ledger and warehouse-stock
+  services; those services track warehouse deltas, movement groups, stock
+  availability, and moving weighted-average cost. Transfers record paired
+  warehouse legs within a transaction.
+- **Purchasing and payables:** purchase workflows distinguish an order from
+  received goods. Receipt and payment status affect stock and outstanding
+  balances through separate business operations.
+- **Finance and accounting:** `FinancialCalculationService` assembles a
+  period-based operational summary using `FinancialCalculations` for its
+  arithmetic. `AccountingService` separately manages journal entries, periods,
+  reconciliations, and accounting synchronization. The operational summary is
+  not a substitute for validating the complete double-entry posting lifecycle.
+- **Tax and payroll:** dedicated services calculate summaries and process
+  payroll states. Their configured rules and statutory treatment require
+  qualified local review; see the [tax and payroll rule register](ethiopian-tax-payroll-rule-register.md).
+- **Decision support:** forecasting, anomaly detection, inventory advice,
+  compliance analysis, and chatbot tools are separate from transactional
+  commands. Their output must not be treated as an approval or a posted record.
 
-Every quantity change in the system goes through it, in one transaction: sale,
-transfer, issue, adjustment, count, damage, expiry, return.
+For package-level responsibilities and implementation details, see the
+[backend architecture](backend-architecture.md) and
+[frontend architecture](frontend-architecture.md).
 
-A transfer writes two legs sharing a `movementGroup`, so the report shows one
-transfer with both ends rather than two unexplained rows.
+## Security and organization boundaries
 
-`WarehouseStockService` maintains per-warehouse stock with locking, recalculating
-the weighted-average cost on every goods receipt and republishing
-`Product.quantity` from those rows so every existing screen keeps working.
+The backend uses stateless JWT authentication, BCrypt password hashing, and
+method-level permission checks. `X-Branch-Id` is an untrusted selector: the
+branch filter verifies that a selected branch is active in the authenticated
+user's tenant and enforces branch assignment for non-super-admin users before
+setting the request's branch context. The frontend's route guards and
+permission-aware navigation are usability controls, not security boundaries.
 
-`StockShortfallPolicy` holds a distinction that predates this work: approved
-adjustments and counts clamp at zero (a count must be correctable), while
-operational movements refuse a shortfall (letting a sale drive stock negative
-would quietly understate cost).
+Tenant handling is implemented through a request tenant context and Hibernate
+tenant identifiers on entities that use `TenantScopedEntity` (with tenant
+identity also present on `User`). Not every entity uses the shared base class,
+and branch filtering does not automatically prove that every repository query
+is correctly scoped. Verify tenant and branch isolation for each sensitive
+record type and role before production use.
 
-### 3. `ai/` — read-only analysis
+## Persistence and consistency
 
-Forecasting, anomaly detection, inventory advice, financial explanations and the
-assistant. No write methods, no outbound calls, no provider credentials. It reads
-the same tables under the same permissions as the reports.
+The model is stored in PostgreSQL and represented by JPA entities and Spring
+Data repositories. Flyway migrations are the schema-change history; add new
+versioned migrations rather than editing migrations that have already been
+applied. Constraints and indexes are defined across the migration set.
 
-Fully described in [intelligence.md](intelligence.md).
+Transactional boundaries and concurrency controls are selective. For example,
+stock operations lock warehouse-stock rows and some aggregate entities use
+optimistic versions. Do not assume every write path has the same lock strategy:
+preserve the existing service and repository workflow when changing a domain.
 
-## Data model
+The warehouse-stock quantity is the per-warehouse operational balance. The
+stock service also synchronizes the legacy product-wide quantity field for
+existing consumers. Stock movements retain transaction context and cost
+snapshots; a return, adjustment, or transfer must follow the corresponding
+domain workflow rather than directly editing a product quantity.
 
-Entities are grouped by what they are for.
+## Verification and limitations
 
-**Trading documents** — `SaleOrder`, `SaleOrderItem`, `PurchaseOrder`,
-`PurchaseOrderItem`, `ReturnOrder`, `ReturnOrderItem`, `Payment`, `Expense`.
-Each carries `transactionDate` as well as `createdAt`, because the date a
-transaction happened is not the date it was keyed in.
-
-**Stock** — `WarehouseStock` (per-warehouse quantity and average cost),
-`StockMovement` (the ledger, written only by `StockLedgerService`),
-`Product`, `Warehouse`.
-
-**Intelligence bookkeeping** — `AiModelVersion` (training period, sample size,
-measured error, candidate scores) and `AiQueryLog` (question, intent, resolved
-parameters, outcome). Both exist so a figure already reported can be traced back
-to the model and the records that produced it.
-
-### Cost snapshots
-
-`SaleOrderItem.unitCost` and `StockMovement.unitCost` are written at the moment
-of the transaction and never recomputed. A price change affects future sales;
-it cannot rewrite history, and a closed period cannot be restated.
-
-### Reconciliation of `Product.quantity`
-
-`Product.quantity` is a business-wide total, republished from the
-`WarehouseStock` rows on every movement. It is kept rather than removed because
-every existing screen and test reads it. The warehouse rows are the record; this
-is a projection of them.
-
-## Security
-
-Authentication is JWT; authorisation is role → permission, resolved in
-`RolePermissionCatalog` and enforced with `@PreAuthorize` on every endpoint. The
-frontend's navigation is gated on the same permission strings, read from the
-token — it decides what to *show*, while the endpoint's own check is what
-actually protects the data.
-
-Financial reporting moved off `DASHBOARD_VIEW` — which every role holds — onto
-`FINANCIAL_REPORT_VIEW`, `PROFIT_LOSS_READ`, `RECEIVABLE_READ` and
-`PAYABLE_READ`. A cashier sees the operational dashboard and is told why the
-money is not there, rather than being sent to a screen that would not load.
-
-AI permissions were added: `AI_INSIGHT_VIEW`, `AI_FORECAST_VIEW`,
-`AI_ASSISTANT_USE`, `AI_MODEL_VIEW`, `AI_QUERY_LOG_VIEW`. There are deliberately
-**no AI write or approve permissions**, because the AI layer has no write
-methods to gate.
-
-See [roles-and-permissions.md](roles-and-permissions.md).
-
-## API shape
-
-| Prefix | Purpose |
-|---|---|
-| `/api/v1/sales`, `/purchases`, `/returns`, `/payments`, `/expenses` | Transaction documents |
-| `/api/v1/inventory`, `/stock-movements`, `/warehouses`, `/transfers` | Stock |
-| `/api/v1/dashboard/stats` | Operational counts. `DASHBOARD_VIEW`. No money. |
-| `/api/v1/dashboard/financial` | The financial picture. `FINANCIAL_REPORT_VIEW`. |
-| `/api/v1/dashboard/insights` | Alerts and advice. `AI_INSIGHT_VIEW`. |
-| `/api/v1/finance/*` | Summary, cash flow, receivables, periods |
-| `/api/v1/reports/*` | Fourteen reports and CSV/PDF export |
-| `/api/v1/ai/*` | Forecast, anomalies, reorder, stockouts, assistant, models |
-
-Responses are wrapped in `ApiResponse`. Exports are produced on the server from
-the same endpoint that serves the screen, so an exported file can never contain
-a figure the screen did not show.
-
-## Reporting
-
-`ReportService` returns a consistent shape for every report:
-
-```json
-{ "report": "...", "from": "...", "to": "...",
-  "columns": [...], "rows": [...], "totals": {...} }
-```
-
-One shape means one frontend component can render all fourteen
-(`ReportScreen`), which is why adding a report is a controller method and a
-column list rather than a new page. Every report takes a date filter, and the
-totals are computed by the same code that produced the rows, so the footer always
-adds up.
-
-Exports use OpenPDF and hand-written CSV — no extra dependency for two formats,
-and the output is produced from the same data as the screen.
-
-## Frontend
-
-Next.js App Router, React Query for server state, Tailwind for styling.
-
-The important structural change is that financial pages no longer compute. The
-dashboard, profit and loss, receivables, payables and every report now read
-backend figures; the browser formats and links, and does not add. Where a figure
-needs a permission the reader does not hold, the panel says so rather than
-showing a number or silently rendering nothing.
-
-`components/reports/ReportScreen.tsx` renders any report from its column list,
-with pagination, search, date filtering, CSV/PDF export, and distinct loading,
-empty and error states — the last being the one that matters most, because an
-empty table for "no transactions" and an empty table for "the request failed"
-look identical and mean opposite things.
-
-## Testing
-
-**Backend: 362 tests across 58 classes**, all passing. Unit tests for the
-financial formulas and the time-series statistics; integration tests against a
-real PostgreSQL via Testcontainers for sales persistence, purchasing and
-warehousing, returns and expenses, authorisation and approval workflows, and the
-intelligence layer.
-
-**Frontend: 191 tests across 16 suites**, all passing, plus a clean
-`type-check`, `lint` (0 errors) and production `build`.
-
-Test data is written by fixtures that stamp `TESTDATA-` on every reference they
-create, and live only under `src/test/java`.
-
-## Deliberate limitations
-
-- **No lot or batch tracking.** Goods are fungible, so costing is a moving
-  weighted average. FIFO would require data that is not captured.
-- **Supplier lead times are a default.** They are not yet measured from order
-  dates; every recommendation says so explicitly.
-- **Seasonality is weekly only.** Annual seasonality needs more than a few years
-  of history, which most of this data does not yet have.
-- **No multi-currency arithmetic.** `currency` is carried on orders for
-  provenance; conversion is not performed.
-- **Forecasts are recomputed per request** rather than on a schedule. They are
-  fast at this data volume and stay correct as new sales arrive; a scheduled job
-  with cached results would be the next step for a large deployment.
+- Local and automated test commands are documented in
+  [automated testing](testing.md). The test suite includes unit, PostgreSQL-backed
+  integration, and Playwright browser coverage; a passing local run is not
+  evidence of an unrun remote workflow or a live deployment.
+- Tax receipt files currently use application-host local storage. Durable,
+  access-controlled storage, backup, and recovery must be established for
+  replaceable or multi-instance deployments.
+- Tax, payroll, accounting, and financial outputs require reconciliation with
+  business policy and source records. This application does not claim
+  statutory certification or independent financial audit.
+- Forecasts depend on the quality and volume of recorded history; they are
+  estimates, not guarantees.
+- The [database guide](database-design.md), [permissions guide](roles-and-permissions.md),
+  [financial calculations](financial-calculations.md), and
+  [business intelligence guide](intelligence.md) provide domain detail.

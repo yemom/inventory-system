@@ -12,7 +12,7 @@
       "timeoutSeconds": 180
     },
     {
-      "name": "frontend-tests",
+      "name": "tests-pass",
       "kind": "process",
       "command": "npm",
       "args": ["test"],
@@ -43,6 +43,11 @@
         "-File",
         "..\\scripts\\test-e2e.ps1"
       ],
+      "env": {
+        "PLAYWRIGHT_API_BASE_URL": "http://127.0.0.1:18082/api/v1",
+        "PLAYWRIGHT_BASE_URL": "http://127.0.0.1:13000",
+        "PLAYWRIGHT_NEXT_DIST_DIR": ".next-e2e"
+      },
       "verificationMethod": "exit-code",
       "expected": "0",
       "timeoutSeconds": 600
@@ -50,11 +55,10 @@
     {
       "name": "login-route-serves",
       "kind": "http-probe",
-      "startCommand": "npm",
+      "startCommand": "node",
       "startArgs": [
-        "run",
+        "node_modules\\next\\dist\\bin\\next",
         "dev",
-        "--",
         "--hostname",
         "127.0.0.1",
         "--port",
