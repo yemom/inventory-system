@@ -1,763 +1,1089 @@
-# StockFlow
-### AI-Integrated Inventory Management and Business Transaction System
+# StockFlow — Intelligent Inventory & Enterprise Resource Planning System
 
-<p align="center">
-  <strong>A smarter way to manage inventory, sales, purchasing, and business performance.</strong>
-</p>
+**An integrated, multi-tenant business management platform for inventory, sales, purchasing, finance, workforce operations, and data-driven business intelligence.**
 
 <p align="center">
   <a href="https://github.com/yemom/inventory-system">GitHub Repository</a> ·
+  <a href="https://yemom-inventory-system.vercel.app/">Web Application</a> ·
   <a href="https://esrom12-portfolio.vercel.app/">Developer Portfolio</a>
 </p>
 
 ---
 
-## 1. Project Overview
+## Table of Contents
 
-**StockFlow** is a full-stack inventory management and business transaction platform designed to help medium-sized stores and businesses manage their daily operations through one centralized system.
-
-In many businesses, inventory records, sales transactions, purchasing activities, financial information, and reporting are handled using separate tools or manual processes. This can lead to inaccurate stock records, inconsistent financial information, limited visibility into business performance, and difficulty making informed decisions.
-
-StockFlow addresses these challenges by bringing essential business operations together in a single application.
-
-The platform enables authorized users to manage products, warehouses, suppliers, customers, purchases, sales, payments, expenses, stock movements, and financial reports. It also includes a read-only business intelligence layer that analyzes historical business records to generate forecasts, detect unusual activity, recommend inventory actions, and explain business performance.
-
-Rather than treating inventory as a simple quantity stored against a product, StockFlow uses a transaction-based approach. Stock changes are recorded through a centralized movement ledger, financial calculations are performed by backend services, and sensitive operations are protected through role-based and permission-based authorization.
-
-The goal is to give business owners and employees a clearer, more reliable picture of what is happening across their operations.
-
-## 2. Key Features
-
-### Inventory and Warehouse Management
-- Centralized product and category management.
-- SKU and barcode-based product identification.
-- Multiple warehouse support.
-- Warehouse-specific stock quantities and inventory valuation.
-- Stock receiving, issuing, adjustments, and transfers.
-- Stock movement history and audit records.
-- Low-stock and out-of-stock identification.
-- Opening stock management.
-- Damaged, expired, lost, and shrinkage movement tracking.
-- Approval workflows for sensitive stock adjustments and counts.
-
-### Sales and Point of Sale
-- Product search and category filtering.
-- Shopping cart and quantity management.
-- Customer selection.
-- Discounts and tax calculations.
-- Cash, bank, and mobile payment methods.
-- Persistent sales transaction records.
-- Payment status and outstanding balance tracking.
-- Receipt generation and printing.
-- Sales history and reporting.
-- Cashier-specific sales visibility.
-- Approval workflows for sale voids and refunds.
-
-### Purchasing and Supplier Management
-- Supplier information management.
-- Purchase order creation and management.
-- Goods receiving and inventory updates.
-- Purchase item and quantity tracking.
-- Supplier balances and payment records.
-- Purchase returns and approval workflows.
-- Tracking of goods received versus goods still outstanding.
-
-### Customer Management
-- Customer profiles and contact information.
-- Customer types and account information.
-- Credit limits and outstanding balances.
-- Customer-associated sales.
-- Customer return records.
-- Customer support through the business chatbot.
-
-### Financial Management
-- Centralized financial calculations.
-- Sales revenue and sales return tracking.
-- Cost of Goods Sold (COGS).
-- Gross profit and net profit.
-- Operating expenses.
-- Cash inflows and outflows.
-- Accounts receivable and accounts payable.
-- Inventory valuation.
-- Stock loss and shrinkage valuation.
-- Financial summaries and detailed reports.
-
-### Reporting and Business Intelligence
-- Fourteen documented business reports.
-- Date-range filtering.
-- Server-generated CSV and PDF exports.
-- Sales and purchasing performance analysis.
-- Inventory valuation and low-stock reports.
-- Profit and loss reporting.
-- Sales and product demand forecasting.
-- Statistical anomaly detection.
-- Inventory optimization recommendations.
-- Financial explanations based on recorded transactions.
-- Model evaluation and historical query logging.
-
-### Business Assistant and Chatbot
-- Natural-language questions about business information.
-- Answers generated from trusted backend calculations.
-- Staff and customer conversation support.
-- Permission-aware business queries.
-- Customer-specific order information.
-- Conversation history and retention controls.
-- Optional OpenAI-compatible response phrasing.
-- Deterministic fallback when an external provider is unavailable.
-
-### Security and Access Control
-- JWT-based authentication.
-- BCrypt password hashing.
-- Role-based access control (RBAC).
-- Fine-grained permission-based authorization.
-- Backend-enforced access restrictions.
-- Protected financial and operational endpoints.
-- Audit logging for important business operations.
-- Rate limiting and request validation.
-- Secure environment-based configuration.
+- [Overview](#overview)
+- [Product Objectives](#product-objectives)
+- [Core ERP Modules](#core-erp-modules)
+- [System Architecture](#system-architecture)
+- [Technology Stack](#technology-stack)
+- [Business Workflows](#business-workflows)
+- [POS and Inventory Integrity](#pos-and-inventory-integrity)
+- [AI and Business Intelligence](#ai-and-business-intelligence)
+- [Accounting and Financial Management](#accounting-and-financial-management)
+- [Payments](#payments)
+- [Security and Access Control](#security-and-access-control)
+- [Database and Data Integrity](#database-and-data-integrity)
+- [REST API](#rest-api)
+- [Repository Structure](#repository-structure)
+- [Getting Started](#getting-started)
+- [Environment Configuration](#environment-configuration)
+- [Running the Application](#running-the-application)
+- [Testing and Quality Assurance](#testing-and-quality-assurance)
+- [Deployment](#deployment)
+- [Production Readiness](#production-readiness)
+- [Known Limitations and Future Development](#known-limitations-and-future-development)
+- [Project Documentation](#project-documentation)
+- [Development Guidelines](#development-guidelines)
+- [Security Guidelines](#security-guidelines)
+- [Contributing](#contributing)
+- [Author](#author)
+- [License](#license)
 
 ---
 
-## 3. Technology Stack
+## Overview
 
-StockFlow uses a modern full-stack architecture with a Java backend, a Next.js frontend, and PostgreSQL for persistent business data.
+StockFlow is a full-stack inventory management and Enterprise Resource Planning (ERP) application designed to connect the essential operational activities of a business through one integrated platform.
 
-| Layer | Technology | Purpose |
-|---|---|---|
-| Backend language | Java 17 | Business logic and API development |
-| Backend framework | Spring Boot 3.2.3 | REST API and application services |
-| Security | Spring Security | Authentication and authorization |
-| Authentication | JWT | Stateless authentication |
-| Password security | BCrypt | Secure password hashing |
-| ORM | Spring Data JPA / Hibernate | Database access and persistence |
-| Database | PostgreSQL | Transactional business data |
-| Caching | Redis | Caching and distributed rate-limiting support |
-| Frontend framework | Next.js | Web application |
-| UI library | React | Component-based interface |
-| Frontend language | TypeScript | Type-safe development |
-| Styling | Tailwind CSS | Responsive user interface |
-| API communication | Axios | HTTP requests |
-| Server state | TanStack React Query | API data fetching and caching |
-| Client state | Zustand | Application state management |
-| Form handling | React Hook Form | Form management |
-| Validation | Zod | Data validation |
-| Charts | Recharts | Business data visualization |
-| Backend testing | JUnit, Mockito, Testcontainers | Unit and integration testing |
-| Frontend testing | Jest, React Testing Library | Component and application testing |
-| Containerization | Docker, Docker Compose | Development and deployment |
-| Backend hosting configuration | Render | Backend deployment |
-| Frontend hosting configuration | Vercel | Frontend deployment |
+Traditional inventory applications often focus on product registration and stock quantities while leaving sales, purchasing, warehouse operations, financial records, and business reporting disconnected.
 
----
+StockFlow addresses this problem by connecting these business processes through a centralized backend, relational database, permission-controlled REST API, and modern web interface.
 
-## 4. System Architecture
+The system is designed to support businesses operating across multiple branches and warehouses, with organization-scoped data, controlled employee access, transaction traceability, and analytical capabilities.
 
-StockFlow follows a layered client-server architecture. The frontend communicates with the backend through REST APIs, while the backend manages authentication, authorization, business rules, transaction processing, and database operations.
+It combines:
 
-```text
-                  STOCKFLOW APPLICATION
-                           |
-             +-------------+-------------+
-             |                           |
-             v                           v
-      NEXT.JS FRONTEND              SPRING BOOT API
-             |                           |
-       React Components             REST Controllers
-             |                           |
-       React Query / Zustand        Spring Security
-             |                           |
-       Axios API Client             JWT Authentication
-             |                           |
-             +---------- HTTPS ----------+
-                                         |
-                                         v
-                                  Business Services
-                                         |
-                      +------------------+------------------+
-                      |                  |                  |
-                      v                  v                  v
-                Inventory /         Finance /          Intelligence /
-                Warehouse           Transactions       Chatbot
-                      |                  |                  |
-                      +------------------+------------------+
-                                         |
-                                         v
-                                  Repository Layer
-                                         |
-                                         v
-                                    PostgreSQL
-                                         |
-                                         v
-                                  Persistent Records
+- Inventory and warehouse management.
+- Point-of-sale (POS) and sales order management.
+- Purchasing and supplier management.
+- Customer and payment management.
+- Financial management and accounting.
+- Expense management.
+- Payroll and tax-rule configuration.
+- Business reports and operational dashboards.
+- Statistical forecasting and inventory optimization.
+- AI-assisted business insights.
+- Chapa hosted checkout integration.
+- Multi-tenant organization and branch management.
 
-                             Redis
-                    Caching / Rate Limiting
-```
+StockFlow is built around the principle that operational transactions should produce consistent, traceable business records—not simply update numbers displayed in a user interface.
 
-### Backend Architecture
+**Repository:** https://github.com/yemom/inventory-system
 
-The backend uses a layered architecture to separate responsibilities and make the application easier to maintain and extend.
-
-```text
-HTTP Request
-     |
-     v
-JWT Authentication Filter
-     |
-     v
-Spring Security
-     |
-     v
-Permission Validation
-     |
-     v
-Controller
-     |
-     v
-Service Layer
-     |
-     v
-Repository Layer
-     |
-     v
-PostgreSQL
-```
-
-Each layer has a specific responsibility:
-
-- **Controller:** Receives HTTP requests and returns API responses.
-- **Service:** Implements business rules, transaction processing, and validations.
-- **Repository:** Handles database operations.
-- **Entity:** Represents persistent business information.
-- **DTO:** Defines structured data exchanged through the API.
-- **Security:** Handles authentication, permissions, and access restrictions.
-
-This separation prevents business logic from being scattered across controllers and frontend components.
+**Application:** https://yemom-inventory-system.vercel.app/
 
 ---
 
-## 5. User Roles and Permissions
+## Product Objectives
 
-StockFlow uses role-based access control combined with fine-grained permissions.
+StockFlow aims to provide a connected business-management environment that helps organizations:
 
-Each user receives access according to their assigned role and the permissions associated with that role. The backend enforces these permissions, so hiding a menu item in the frontend is never treated as the actual security boundary.
+1. Maintain accurate inventory quantities across warehouses.
+2. Track purchases, sales, returns, and stock movements.
+3. Control which employees can perform sensitive business operations.
+4. Reduce manual work through connected business workflows.
+5. Maintain traceable financial and operational records.
+6. Understand sales performance and inventory demand.
+7. Identify low-stock products and potential operational problems.
+8. Generate reports for business decision-making.
+9. Support branch-level and organization-level operations.
+10. Improve operational visibility through statistical forecasting and business intelligence.
 
-### Supported roles
+### Design principles
 
-| Role | Main responsibilities |
+| Principle | Implementation direction |
 |---|---|
-| Super Admin | Complete system administration and access to all permissions. |
-| Manager | Manages operational staff, products, inventory, and business operations. |
-| Supervisor | Supervises operational activities and approves authorized requests. |
-| Cashier | Handles customer sales, POS operations, and personal sales records. |
-| Inventory Staff | Handles inventory operations, stock receiving, and authorized stock adjustments. |
-
-### Role-specific restrictions
-
-- A Manager can create Supervisors, Cashiers, and Inventory Staff, but cannot create another Manager or a Super Admin.
-- A Supervisor can approve authorized stock adjustments, counts, sale voids, and refunds.
-- A Supervisor does not automatically receive access to profit and loss or inventory valuation.
-- A Cashier can access their own sales but cannot automatically view other employees' sales or business-wide financial reports.
-- Inventory Staff cannot create sales or access restricted sales and financial reports.
-- Super Admin permissions are resolved as full access.
-- Legacy Accountant accounts are retained for compatibility but Accountant is not part of the currently assignable five-role model.
-- STOREKEEPER is a deprecated alias for INVENTORY_STAFF.
-
-### Approval workflows
-
-Some business operations require a second authorized user to review and approve them.
-
-For example:
-
-```text
-Inventory Staff
-      |
-      v
-Submit Stock Adjustment
-      |
-      v
-Pending Approval
-      |
-      v
-Supervisor / Manager
-      |
-      +------------------+
-      |                  |
-      v                  v
-   Approve             Reject
-      |                  |
-      v                  v
-Update Stock       Stock Unchanged
-```
-
-A similar approval process applies to authorized sale voids and refunds.
-
-These workflows help reduce unauthorized changes and improve accountability.
-
-For the exact permission matrix, see [docs/roles-and-permissions.md](docs/roles-and-permissions.md).
+| Data integrity | Transactions, constraints, validation, and controlled stock mutations |
+| Security | JWT authentication and backend-enforced permissions |
+| Traceability | Business records, stock movements, audit information, and historical snapshots |
+| Modularity | Separated backend business services and frontend API modules |
+| Multi-tenancy | Organization-scoped business data and access boundaries |
+| Maintainability | DTOs, service layers, reusable components, and documented contracts |
+| Reliability | Integration testing, database migrations, and transaction management |
+| Transparency | Explicit forecasting limitations and documented tax-rule verification status |
 
 ---
 
-## 6. Core Business Modules
+## Core ERP Modules
 
-### 6.1 Product and Category Management
+StockFlow brings together the following business domains.
 
-Products are the foundation of the inventory system.
+### 1. Organization and Branch Management
 
-Product information includes:
+Supports the organizational foundation required for multi-branch operations.
 
-- Product name and description.
-- SKU and barcode.
-- Category and unit.
-- Purchase price and selling price.
-- Minimum selling price.
-- Reorder and stock-level settings.
-- Active or inactive status.
-- Stock information.
+Capabilities include:
 
-Categories support parent-child relationships, allowing businesses to organize products into meaningful groups.
+- Organization management.
+- Branch management.
+- Organization-scoped business records.
+- Branch association for users and transactions.
+- Branch-specific selling warehouse configuration.
+- Organization and branch context resolution.
+- Tenant and branch isolation.
 
-Example:
+The organization and branch model is supported by database migrations that establish tenant relationships and branch-scoped business identifiers.
+
+### 2. User and Employee Management
+
+Provides controlled access to the application through user accounts, roles, permissions, and employee-related information.
+
+Capabilities include:
+
+- User registration and authentication.
+- Employee account management.
+- Role assignment.
+- Account activation and deactivation.
+- Permission enforcement.
+- User-level permission overrides.
+- Auditability of sensitive operations.
+
+### 3. Product and Catalog Management
+
+Provides centralized product information for inventory and sales operations.
+
+Capabilities include:
+
+- Product registration and editing.
+- SKU and barcode identification.
+- Product categories.
+- Product pricing.
+- Cost information.
+- Stock visibility.
+- Warehouse-scoped product availability.
+- Product search and filtering.
+- Inventory valuation inputs.
+
+### 4. Inventory and Warehouse Management
+
+Maintains stock information and records inventory movements.
+
+Capabilities include:
+
+- Warehouse management.
+- Warehouse-level stock balances.
+- Stock receipts.
+- Stock issues.
+- Inventory adjustments.
+- Stock counts and approval workflows.
+- Inter-warehouse transfers.
+- Stock movement history.
+- Low-stock monitoring.
+- Stock valuation.
+- Non-negative stock enforcement.
+- Concurrency protection for stock updates.
+
+`WarehouseStockService` and the stock-ledger mechanisms centralize important inventory operations.
+
+### 5. Point of Sale and Sales Management
+
+StockFlow includes a POS workflow for cashiers and other authorized sales personnel.
+
+Capabilities include:
+
+- POS context resolution.
+- Product search by name, SKU, and barcode.
+- Warehouse-specific stock visibility.
+- Cart and order calculations.
+- Tax configuration.
+- Discount policy enforcement.
+- Sales order creation.
+- Payment recording.
+- Receipt information.
+- Sales history.
+- Sales detail pages.
+- Sales void and refund approval workflows.
+
+The POS uses backend-resolved organization, branch, warehouse, cashier, tax, and discount policy information rather than trusting browser-supplied business authority.
+
+### 6. Purchasing and Supplier Management
+
+Supports purchasing operations and supplier-related records.
+
+Capabilities include:
+
+- Supplier management.
+- Purchase order creation.
+- Purchase order items.
+- Purchase receipt processing.
+- Inventory increases from receipts.
+- Supplier payment records.
+- Purchase history.
+- Purchase returns and related workflows.
+
+Purchasing operations connect inventory and financial records through the backend business services.
+
+### 7. Customer Management
+
+Provides customer records and customer-related business transaction information.
+
+Capabilities include:
+
+- Customer registration and management.
+- Customer information.
+- Customer-associated sales.
+- Customer payment records.
+- Receivable-related information.
+
+### 8. Payments and Cash Management
+
+Supports payment records associated with business transactions.
+
+Payment capabilities include:
+
+- Cash payments.
+- Bank transfers.
+- Supported mobile-money payment methods.
+- Customer payments.
+- Supplier payments.
+- Payment history.
+- Payment status tracking.
+- Chapa hosted checkout integration.
+- Payment reconciliation information.
+
+### 9. Expense Management
+
+Supports business expense recording and approval.
+
+Capabilities include:
+
+- Expense creation.
+- Expense records.
+- Expense approval.
+- Expense rejection.
+- Expense reporting.
+- Permission-controlled approval operations.
+- Financial synchronization for approved expenses.
+
+### 10. Accounting and Financial Management
+
+StockFlow includes financial and accounting capabilities intended to connect operational transactions with financial records.
+
+Documented functionality includes:
+
+- Chart of accounts.
+- Journal entries.
+- Journal entry lines.
+- Double-entry balance validation.
+- Journal reversals.
+- Revenue and cost tracking.
+- Accounts receivable.
+- Accounts payable.
+- Profit and loss reporting.
+- Balance sheet reporting.
+- Trial balance.
+- General ledger.
+- Financial reconciliation.
+- AI-assisted financial insights.
+
+The accounting integration documentation describes synchronization for sales, purchases, supplier payments, customer payments, returns, approved expenses, and payroll.
+
+However, not every accounting scenario should be considered independently audited or fully production-validated. Review the financial audit and reconciliation documents before relying on the system for statutory accounting.
+
+### 11. Payroll and Tax Management
+
+The repository includes payroll and tax-rule functionality.
+
+Documented capabilities include:
+
+- Payroll profiles.
+- Payroll periods.
+- Payroll items.
+- Gross salary calculations.
+- Employee deductions.
+- Employee and employer pension fields.
+- Employment tax configuration.
+- VAT calculations.
+- Withholding tax configuration.
+- Tax receipts.
+- Tax summaries.
+- Configurable tax rules.
+- Rule verification status.
+
+**Important:** The system must not be represented as fully certified for Ethiopian tax or payroll compliance. Configured rates and calculation assumptions require review and approval by a qualified Ethiopian tax and payroll professional.
+
+See [TAX_RULE_VALIDATION.md](TAX_RULE_VALIDATION.md) and [docs/ethiopian-tax-payroll-rule-register.md](docs/ethiopian-tax-payroll-rule-register.md).
+
+### 12. Reports and Business Analytics
+
+Provides operational and financial reporting capabilities.
+
+Documented report areas include:
+
+- Sales.
+- Purchases.
+- Inventory.
+- Stock movements.
+- Warehouse operations.
+- Low-stock products.
+- Inventory valuation.
+- Expenses.
+- Financial performance.
+- Profit and loss.
+- Receivables and payables.
+- Business insights.
+
+The reporting implementation includes CSV and PDF export capabilities, with server-side calculations and permission-controlled access.
+
+### 13. AI and Business Intelligence
+
+StockFlow includes a deterministic, data-driven analytics and forecasting engine.
+
+Capabilities documented in the repository include:
+
+- Revenue forecasting.
+- Product demand forecasting.
+- Time-series analysis.
+- Model selection and backtesting.
+- Anomaly detection.
+- Inventory optimization.
+- Reorder recommendations.
+- Stock-out projections.
+- Financial insights.
+- Business assistant functionality.
+- Model performance information.
+- AI query logging.
+
+The AI subsystem is designed to use business data rather than depend entirely on externally generated responses.
+
+See [docs/intelligence.md](docs/intelligence.md) and [docs/AI_FORECASTING_ENGINEERING_REPORT.md](docs/AI_FORECASTING_ENGINEERING_REPORT.md).
+
+---
+
+## System Architecture
+
+StockFlow follows a full-stack client-server architecture.
 
 ```text
-Electronics
-    |
-    +-- Computers
-    |      |
-    |      +-- Laptops
-    |      +-- Desktop Computers
-    |
-    +-- Accessories
-           |
-           +-- Keyboards
-           +-- Mouse
+                    STOCKFLOW APPLICATION
+                             |
+              +--------------+--------------+
+              |                             |
+              v                             v
+       Next.js Frontend               External Clients
+              |                             |
+              +--------------+--------------+
+                             |
+                             v
+                     REST API Layer
+                         /api/v1
+                             |
+                             v
+                 Spring Boot Application
+                             |
+       +---------------------+---------------------+
+       |                     |                     |
+       v                     v                     v
+ Authentication        Business Services       AI Services
+ and Authorization     and Domain Logic        and Analytics
+       |                     |                     |
+       +---------------------+---------------------+
+                             |
+                             v
+                      Repository Layer
+                             |
+                             v
+                       PostgreSQL
+                             |
+                 +-----------+-----------+
+                 |                       |
+                 v                       v
+            Redis Cache             Flyway
+            and Rate Limits         Migrations
+                 |
+                 v
+          Monitoring and Metrics
+
+External Integration:
+       |
+       +---- Chapa Hosted Checkout
+       |
+       +---- Optional AI Provider Configuration
 ```
 
-Products can be searched by name, SKU, or barcode. Product deactivation is used instead of physical deletion through the product delete operation.
+### Backend architecture
 
-### 6.2 Multi-Warehouse Inventory
+The backend is organized around Spring Boot components.
 
-StockFlow supports inventory management across multiple warehouses.
+| Layer | Responsibility |
+|---|---|
+| Controllers | HTTP endpoints and request handling |
+| DTOs | API request and response contracts |
+| Services | Business rules and transaction orchestration |
+| Repositories | Database access |
+| Entities | Persistent business-domain models |
+| Security | Authentication, authorization, and access policies |
+| Configuration | Application configuration and infrastructure integration |
+| AI | Forecasting, anomaly detection, optimization, and assistant logic |
+| Chapa | Hosted checkout, callbacks, payment verification, and refunds |
 
-The authoritative stock balance is stored per warehouse in `WarehouseStock`, rather than relying exclusively on one quantity field on the product.
+### Frontend architecture
 
-The stock movement process is centralized through `StockLedgerService`.
+The frontend uses the Next.js App Router and separates pages, reusable components, API modules, hooks, and providers.
+
+| Area | Responsibility |
+|---|---|
+| `app/` | Application routes and pages |
+| `components/` | Reusable user-interface components |
+| `contexts/` | Application context and authentication state |
+| `hooks/` | Reusable application and data-fetching hooks |
+| `lib/api/` | Centralized backend API integration |
+| `providers/` | Application-level providers |
+| `store/` | Client-side application state |
+| `__tests__/` | Frontend test coverage |
+
+### Application communication
+
+The frontend communicates with the backend using REST APIs under:
 
 ```text
-Stock Operation
-      |
-      v
-StockLedgerService
-      |
-      v
-WarehouseStock Update
-      |
-      v
-Stock Movement Record
-      |
-      v
-Updated Inventory Balance
+/api/v1
 ```
 
-Supported stock operations include:
+Authentication is based on JWT bearer tokens.
 
-- Receiving stock.
-- Issuing stock.
-- Warehouse transfers.
-- Stock adjustments.
-- Stock counts.
-- Sales-related stock deductions.
-- Returns.
-- Damage, expiry, loss, and shrinkage.
+The backend remains responsible for authorization, business validation, financial calculations, and inventory integrity.
 
-A warehouse transfer records both the outgoing and incoming movement under a shared movement group.
+---
 
-This makes it possible to trace where inventory came from and where it went.
+## Technology Stack
 
-### 6.3 Sales and Point of Sale
+The following versions are based on the repository's current dependency manifests and engineering documentation.
 
-The POS module supports the checkout process, including product selection, cart management, customer selection, discounts, payment methods, and receipt generation.
+### Backend
 
-A completed sale is represented by persistent backend transaction records rather than being treated only as temporary frontend data.
+| Technology | Purpose |
+|---|---|
+| Java 17 | Backend programming language |
+| Spring Boot 3.5.16 | Application framework |
+| Spring Web | REST API development |
+| Spring Data JPA | Persistence and ORM |
+| Spring Security | Authentication and authorization |
+| Hibernate | ORM implementation |
+| PostgreSQL JDBC | Database connectivity |
+| Flyway | Database schema migrations |
+| Redis | Caching and distributed rate limiting |
+| JWT / JJWT | Token-based authentication |
+| Jakarta Validation | Request validation |
+| Micrometer | Metrics and observability |
+| Prometheus Registry | Metrics integration |
+| OpenPDF | PDF report generation |
+| Lombok | Boilerplate reduction |
+| Maven | Build and dependency management |
 
-The general workflow is:
+### Frontend
+
+| Technology | Purpose |
+|---|---|
+| Next.js 16.3.6 | React application framework |
+| React 18.3.1 | UI library |
+| TypeScript | Static typing |
+| Tailwind CSS | Styling |
+| TanStack React Query | Server-state management |
+| Zustand | Client-side state management |
+| React Hook Form | Form handling |
+| Zod | Schema validation |
+| Axios | HTTP client |
+| Recharts | Data visualization |
+| Radix UI | UI primitives |
+| Lucide React | Icons |
+
+### Testing and Quality
+
+| Technology | Purpose |
+|---|---|
+| JUnit | Backend testing |
+| Mockito | Unit testing and mocking |
+| Spring Boot Test | Application and integration tests |
+| Spring Security Test | Security testing |
+| Jest | Frontend unit testing |
+| React Testing Library | Component testing |
+| Playwright | Browser end-to-end testing |
+| ESLint | Frontend code quality |
+| TypeScript Compiler | Static type checking |
+
+### Infrastructure
+
+| Technology | Purpose |
+|---|---|
+| Docker | Containerization |
+| Docker Compose | Local multi-service orchestration |
+| PostgreSQL | Relational database |
+| Redis | Cache and rate limiting |
+| Render | Backend deployment configuration |
+| Vercel | Frontend deployment |
+| GitHub Actions | CI/CD workflows |
+| GitHub Container Registry | Container image publishing |
+
+---
+
+## Business Workflows
+
+StockFlow is designed to connect operational transactions with their downstream business effects.
+
+### Sales workflow
 
 ```text
-Search Product
-      |
-      v
-Add to Cart
-      |
-      v
-Select Customer
-      |
-      v
-Choose Warehouse
-      |
-      v
-Apply Discount and Tax
-      |
-      v
-Select Payment Method
-      |
-      v
-Complete Sale
-      |
-      v
-Persist Transaction
-      |
-      v
-Update Inventory
-      |
-      v
-Generate Receipt
+Cashier Authentication
+         |
+         v
+Resolve POS Context
+         |
+         v
+Resolve Branch and Selling Warehouse
+         |
+         v
+Search Products and Check Stock
+         |
+         v
+Create Cart
+         |
+         v
+Validate Discounts, Tax and Prices
+         |
+         v
+Submit Sale
+         |
+         v
+Backend Transaction Processing
+         |
+         +---- Sale Order
+         |
+         +---- Inventory Deduction
+         |
+         +---- Stock Movement
+         |
+         +---- Payment Record
+         |
+         +---- Accounting Synchronization
+         |
+         v
+Persisted Sale and Receipt
 ```
 
-Sales are associated with the user who recorded them, and access to sales records is scoped according to permissions.
-
-**Warehouse selection note:** The multi-warehouse transaction flow must use a clearly identified source warehouse. The current implementation documentation identifies first-active-warehouse resolution as an outstanding operational decision; verify the desired behavior before relying on it for multi-warehouse production operations.
-
-### 6.4 Purchasing and Supplier Management
-
-The purchasing module supports purchase order management and receiving goods from suppliers.
-
-A purchase order records the items ordered, quantities, supplier, warehouse, and related purchasing information.
-
-The receiving process updates inventory and the relevant supplier and financial records.
+### Purchasing workflow
 
 ```text
 Supplier
-    |
-    v
+   |
+   v
 Purchase Order
-    |
-    v
+   |
+   v
 Purchase Items
-    |
-    v
+   |
+   v
 Receive Goods
-    |
-    +-----------> Update Warehouse Stock
-    |
-    +-----------> Update Average Cost
-    |
-    +-----------> Record Transaction
+   |
+   +---- Inventory Increase
+   |
+   +---- Stock Movement
+   |
+   +---- Purchase Financial Records
+   |
+   v
+Supplier Payment
+   |
+   v
+Accounts Payable Update
 ```
 
-Goods that have not yet been received are not treated as available inventory.
+### Stock adjustment approval workflow
 
-### 6.5 Returns and Refunds
+```text
+Stock Count or Adjustment
+           |
+           v
+     Submit Request
+           |
+           v
+       PENDING
+           |
+       +---+---+
+       |       |
+       v       v
+    Approve   Reject
+       |       |
+       v       v
+Update Stock  No Stock Change
+       |
+       v
+Record Approver and Audit Information
+```
 
-Returns are stored as business documents with approval states.
+### Sales void and refund workflow
 
-Raising a return records the request but does not immediately reverse the original transaction.
+The permission model supports request-and-approval workflows so that a cashier cannot automatically approve their own sensitive transaction reversal.
 
-Approval posts the required stock movement and financial reversal together.
-
-This helps prevent duplicate returns and ensures that returned quantities are validated against the original transaction.
-
-### 6.6 Payments and Expenses
-
-Payments are linked to the relevant business documents.
-
-Sales payments and purchase payments update their associated balances. Refunds are recorded as separate outgoing financial events.
-
-Payments cannot simply be created as arbitrary amounts without a corresponding business document.
-
-Expenses also include approval and transaction information. Only approved expenses are included in the financial calculation rules.
+```text
+Cashier Requests Void or Refund
+              |
+              v
+          PENDING
+              |
+              v
+     Authorized Supervisor
+              |
+         +----+----+
+         |         |
+         v         v
+       Approve   Reject
+         |
+         v
+ Restore or Reverse the Relevant
+ Inventory and Financial Effects
+```
 
 ---
 
-## 7. Financial Calculation Engine
+## POS and Inventory Integrity
 
-One of StockFlow's important engineering decisions is that financial figures are calculated centrally in the backend.
+The POS implementation has several important server-side safeguards.
 
-The frontend does not independently calculate business-wide profit, cash flow, or account balances from incomplete paginated lists.
+### Backend-owned POS context
 
-The calculation logic is centralized in:
+The POS context endpoint is:
 
-```text
-backend/src/main/java/com/inventory/backend/finance/
-    FinancialCalculations.java
-    FinancialCalculationService.java
-    FinancialSummary.java
+```http
+GET /api/v1/sales/pos-context
 ```
 
-### Costing method: Moving Weighted Average
+It resolves the authenticated user's business context.
 
-StockFlow uses moving weighted average costing.
+The documented response information includes:
 
-The average cost is recalculated when new goods are received.
+- Organization.
+- Branch.
+- Selling warehouse.
+- Cashier.
+- Currency.
+- Tax rate.
+- Tax-enabled state.
+- Maximum discount percentage.
+- Selling permission.
 
-```text
-New Average Cost =
-(Value of Existing Stock + Cost of Received Stock)
----------------------------------------------------
-(Existing Quantity + Received Quantity)
-```
+### Warehouse resolution
 
-The cost is also frozen onto each sale line when the sale occurs.
+The selling warehouse is resolved from the configured branch context.
 
-This is important because changing a product's purchase price later should not silently rewrite the historical cost of an earlier sale.
+The backend validates:
 
-### Financial metrics
+- Branch availability.
+- Organization relationship.
+- Default selling warehouse configuration.
+- Warehouse activity.
+- Warehouse selling eligibility.
+- Client-supplied warehouse consistency.
 
-| Metric | Calculation approach |
-|---|---|
-| Net Sales | Gross sales minus approved sales returns. |
-| COGS | Cost of quantities sold using the recorded sale-line cost. |
-| Gross Profit | Net sales minus COGS. |
-| Gross Margin | Gross profit divided by net sales. |
-| Operating Expenses | Approved expenses in the reporting period. |
-| Net Profit | Gross profit minus operating expenses. |
-| Net Margin | Net profit divided by net sales. |
-| Net Cash Flow | Completed incoming payments minus completed outgoing payments. |
-| Accounts Receivable | Outstanding balances from sales. |
-| Accounts Payable | Outstanding balances for received purchase orders. |
-| Inventory Value | Warehouse quantities multiplied by their average cost. |
+The client cannot override the authoritative selling warehouse by submitting an arbitrary warehouse ID.
 
-### Financial integrity principles
+### Stock integrity
 
-StockFlow deliberately distinguishes between:
+Stock operations are centralized through warehouse stock and ledger services.
 
-- Revenue and collected cash.
-- Purchase orders and goods actually received.
-- Approved expenses and pending expenses.
-- Sales and warehouse transfers.
-- Sales tax and business revenue.
-- Pending returns and approved returns.
+Important protections include:
 
-These distinctions help prevent incorrect financial reporting.
+- Warehouse-specific stock balances.
+- Pessimistic stock-row locking.
+- Non-negative stock policy.
+- Movement history.
+- Transactional stock updates.
+- Historical sale-line cost information.
+- Branch and tenant validation.
 
-The complete calculation rules are documented in [docs/financial-calculations.md](docs/financial-calculations.md).
+### Discount policy
+
+Discount limits are enforced on the backend for both line-item and order-level discounts.
+
+A user without the appropriate approval permission cannot bypass the configured policy by modifying a browser request.
+
+For implementation details, see [docs/POS_ENGINEERING_REPORT.md](docs/POS_ENGINEERING_REPORT.md).
 
 ---
 
-## 8. Business Intelligence and AI
+## AI and Business Intelligence
 
-StockFlow includes a read-only business intelligence layer implemented inside the Java backend.
+StockFlow's AI subsystem combines statistical forecasting and operational analytics.
 
-It analyzes historical business records to help users understand business performance and make better operational decisions.
+It is important to distinguish deterministic statistical models from generative AI.
 
-**Important:** The forecasting and anomaly-detection engine is implemented using Java-based statistical methods. It does not depend on an external AI provider to perform its core calculations.
+### Demand and revenue forecasting
 
-### 8.1 Sales Forecasting
+The forecasting implementation uses time-series techniques documented in:
 
-The forecasting module analyzes historical sales and demand patterns to estimate future performance.
+- `TimeSeries.java`
+- `ForecastingService.java`
+- `AiModelRegistry.java`
 
-The model-selection process evaluates several approaches:
+Documented candidate algorithms include:
 
-- Naive forecasting.
-- Moving average.
-- Holt level and trend.
-- Holt forecasting with weekly seasonality.
+1. Naive forecasting.
+2. Moving average.
+3. Holt's linear exponential smoothing.
 
-Models are evaluated using chronological backtesting rather than random data splitting.
+Model selection uses rolling-origin validation and records evaluation information such as:
 
-Forecast results can include:
+- MAE.
+- RMSE.
+- MAPE.
+- Sample size.
+- Selected algorithm.
+- Hyperparameters.
+- Training window.
 
-- Predicted sales or demand.
-- Prediction intervals.
-- Mean Absolute Error (MAE).
-- Root Mean Squared Error (RMSE).
-- Mean Absolute Percentage Error (MAPE), where applicable.
-- Model evaluation information.
+### Insufficient historical data
 
-The system also recognizes when there is insufficient historical information to produce a meaningful forecast.
+The forecasting engine is designed to report when insufficient historical observations are available instead of inventing confident-looking forecasts.
 
-### 8.2 Anomaly Detection
+The documented default minimum demand observation threshold is 28, configurable through application properties.
 
-The anomaly detection module identifies unusual business activity that may require investigation.
+### Inventory optimization
 
-Examples include:
+The inventory optimization module supports operational recommendations such as:
 
-- Unusual changes in revenue.
-- Unexpected expense movements.
-- Large stock adjustments.
-- Repeated stock loss patterns.
-- Unusual inventory activity.
-
-The system uses robust statistical techniques, including median absolute deviation and modified z-scores.
-
-Alerts are investigation prompts, not automatic conclusions of fraud or misconduct.
-
-### 8.3 Inventory Optimization
-
-The inventory optimization module analyzes product demand and available stock to calculate useful replenishment information.
-
-It can provide:
-
-- Average daily demand.
-- Safety stock.
-- Reorder points.
-- Suggested replenishment quantities.
-- Estimated days of stock remaining.
+- Reorder suggestions.
 - Stock-out projections.
+- Inventory demand analysis.
+- Slow-moving stock insights.
+- Warehouse turnover analysis.
 
-Supplier lead time currently uses a configurable default assumption rather than measured historical supplier performance. Recommendations communicate this limitation instead of presenting the assumption as a confirmed fact.
+### Anomaly detection
 
-### 8.4 Financial Insights
+The anomaly detection subsystem analyzes business data to identify unusual operational patterns.
 
-The financial insight service explains business performance using figures from the centralized financial calculation service.
+### Financial insights and assistant
 
-For example, it can explain changes in sales, profitability, expenses, and cash flow.
+The application also includes financial insight and business assistant services.
 
-The insight layer does not create a second independent financial calculation engine. It uses the same financial summary that powers the reports.
+These capabilities are subject to permission checks. AI assistant access does not automatically grant permission to access confidential financial information.
 
-### 8.5 Business Assistant
+### AI limitations
 
-The business assistant allows authorized users to ask questions about recorded business information.
+- Forecast quality depends on historical data quality and availability.
+- New products may not have sufficient demand history.
+- Statistical forecasts should support, not replace, business judgment.
+- Forecasting is not a guarantee of future demand.
+- Generative AI output, where configured, must not be treated as an authoritative accounting or tax decision.
+- Production AI functionality must be independently verified against the deployed backend.
 
-Examples:
-
-- What were our net sales this month?
-- Which products need replenishment?
-- How did our expenses change?
-- What is our current inventory value?
-- How does this month compare with the previous month?
-
-The assistant identifies the question, checks the relevant permissions, and retrieves the answer through trusted backend services.
-
-Responses include relevant periods, assumptions, structured data, and report links where available.
-
-### 8.6 Read-Only AI Design
-
-The intelligence package is designed to read and analyze business information.
-
-It does not have methods for approving payments, issuing refunds, changing stock, or posting accounting entries.
-
-This separation is intentional: the intelligence layer provides recommendations and explanations, while authorized human users remain responsible for business decisions.
-
-More information: [docs/intelligence.md](docs/intelligence.md).
+See [docs/intelligence.md](docs/intelligence.md), [docs/chatbot.md](docs/chatbot.md), and [docs/AI_FORECASTING_ENGINEERING_REPORT.md](docs/AI_FORECASTING_ENGINEERING_REPORT.md).
 
 ---
 
-## 9. Business Chatbot
+## Accounting and Financial Management
 
-StockFlow includes a chatbot for staff and customer interactions.
+The accounting domain includes a chart of accounts, journal entries, journal lines, reporting, and operational transaction synchronization.
 
-The chatbot uses structured backend services to answer supported questions instead of allowing generated text to independently invent business figures or execute business operations.
+### Double-entry principles
 
-### Staff chatbot
+Journal entries are expected to maintain:
 
-Staff members authenticate through the normal JWT-based authentication system.
+```text
+Total Debits = Total Credits
+```
 
-The chatbot checks both the permission to use the assistant and the permissions required by the specific information requested.
+The documented implementation includes validation of balanced journal entries and traceable reversal records.
 
-For example, having permission to use the assistant does not automatically grant access to profit and loss information.
+### Documented synchronization areas
 
-### Customer chatbot
-
-Customers use a separate session-based authentication flow.
-
-Customer conversations and order-related queries are scoped to the authenticated customer session.
-
-An order number alone does not grant access to another customer's information.
-
-### Optional language-model integration
-
-An optional OpenAI-compatible provider can improve how validated chatbot answers are phrased.
-
-The distinction is important:
-
-1. The backend obtains the actual figures through trusted business services.
-2. The optional language model may rephrase the response.
-3. A number guard checks generated numbers against the trusted results.
-4. If the provider fails or produces unsupported figures, the system falls back to a deterministic response.
-
-The default chatbot configuration is deterministic and does not require an external API key.
-
-Provider credentials remain server-side and must never be exposed through frontend code or API responses.
-
-Setting `CHATBOT_LLM_PHRASED=false` guarantees that the application makes no outbound language-model requests.
-
-See [docs/chatbot.md](docs/chatbot.md) for configuration, security, and implementation details.
-
----
-
-## 10. Reporting and Data Export
-
-StockFlow provides fourteen documented reports covering business operations, inventory, sales, purchasing, and financial performance.
-
-Reports support date filtering and server-side calculation.
-
-The report export service supports:
-
-- CSV exports.
-- PDF exports.
-- Consistent report data between the UI and downloaded files.
-- Export row limits.
-- CSV formula-injection neutralization.
-
-Financial and operational report access is controlled by permissions.
-
-The reports are generated from persisted business records, rather than independently reconstructed from incomplete frontend data.
-
----
-
-## 11. Database Design
-
-StockFlow uses PostgreSQL as its primary relational database.
-
-Its business model includes the following major entities:
-
-| Entity | Responsibility |
+| Source transaction | Documented accounting treatment |
 |---|---|
-| User | Stores system users and employee information. |
-| Role | Defines user roles. |
-| Permission | Defines authorized system actions. |
-| Product | Stores product information. |
-| Category | Organizes products. |
-| Warehouse | Represents a stock storage location. |
-| WarehouseStock | Stores authoritative stock quantities and average costs per warehouse. |
-| StockMovement | Records inventory changes. |
-| Supplier | Stores supplier information. |
-| Customer | Stores customer information. |
-| PurchaseOrder | Records purchasing transactions. |
-| PurchaseOrderItem | Records purchased products and quantities. |
-| SaleOrder | Records sales transactions. |
-| SaleOrderItem | Records products and quantities sold. |
-| Payment | Records incoming and outgoing financial transactions. |
-| Expense | Records business expenses. |
-| ReturnOrder | Records return requests and approvals. |
-| AiModelVersion | Stores intelligence model evaluation information. |
-| AiQueryLog | Records assistant query metadata and outcomes. |
+| Sales | Revenue, receivables, VAT, and cost of goods sold |
+| Purchases | Inventory, accounts payable, and input VAT treatment |
+| Customer payments | Cash and receivable reduction |
+| Supplier payments | Payable reduction and cash outflow |
+| Sales returns | Revenue and VAT reversal with inventory restoration |
+| Purchase returns | Purchase and payable reversal |
+| Approved expenses | Expense posting |
+| Payroll | Payroll-related accounting entries |
 
-### Important data integrity decisions
+### Financial calculations
 
-- Warehouse stock is the authoritative per-location balance.
-- Stock movements are written through a centralized ledger service.
-- Sale-line costs are preserved for historical financial accuracy.
-- Payments are associated with business documents.
-- Return approvals connect inventory and financial changes.
-- Sensitive actions are recorded through audit mechanisms.
+The financial calculation documentation describes:
+
+- Revenue net of returns and excluding sales tax.
+- Cost of goods sold based on historical sale-line cost.
+- Cash flow based on actual payment records.
+- Moving weighted-average inventory costing.
+- Historical cost preservation.
+
+### Important limitations
+
+The repository's financial and accounting audit documents identify areas requiring additional verification, including inventory adjustments, write-offs, transfers, tax settlements, and reconciliation completeness.
+
+Accounting reports should not be treated as independently audited financial statements without appropriate validation.
+
+See [docs/financial-calculations.md](docs/financial-calculations.md), [docs/existing-system-financial-audit-2026-10.md](docs/existing-system-financial-audit-2026-10.md), and [docs/data-reconciliation-report.md](docs/data-reconciliation-report.md).
 
 ---
 
-## 12. Project Structure
+## Payments
 
-The repository separates the backend, frontend, and supporting infrastructure.
+### Supported payment categories
+
+The system's payment domain includes manual payment methods and an integration with Chapa hosted checkout.
+
+### Chapa integration
+
+The repository documents a Chapa sandbox payment implementation.
+
+The documented integration includes:
+
+- Checkout initialization.
+- Hosted checkout URL validation.
+- Callback handling.
+- Webhook processing.
+- Server-side payment verification.
+- HMAC-SHA256 webhook signature verification.
+- Idempotency and retry handling.
+- Tenant isolation.
+- Concurrency-safe payment recording.
+- Refund-related persistence and workflows.
+
+The application must not mark a payment as successful solely because the browser returns from a hosted checkout page.
+
+The backend must verify the payment through the appropriate server-side verification process.
+
+**Sandbox implementation is not proof of live payment-provider approval or production transaction verification.**
+
+For complete configuration and testing instructions, see [docs/payments-chapa.md](docs/payments-chapa.md) and [docs/ENGINEERING-REPORT-chapa.md](docs/ENGINEERING-REPORT-chapa.md).
+
+---
+
+## Security and Access Control
+
+StockFlow uses stateless JWT authentication and backend-enforced role and permission checks.
+
+### Authentication
+
+The backend uses:
+
+- JWT bearer tokens.
+- Spring Security.
+- Password hashing.
+- Authentication filters.
+- Permission-based endpoint protection.
+
+Example authenticated request:
+
+```http
+Authorization: Bearer YOUR_JWT_TOKEN
+```
+
+### Documented business roles
+
+| Role | General responsibility |
+|---|---|
+| `SUPER_ADMIN` | Full system administration |
+| `MANAGER` | Business and staff management |
+| `SUPERVISOR` | Operational oversight and approvals |
+| `CASHIER` | Authorized sales operations |
+| `INVENTORY_STAFF` | Inventory operations |
+
+Legacy role compatibility is documented in the permission guide.
+
+The actual permission catalogue in:
+
+```text
+backend/src/main/java/com/inventory/backend/security/RolePermissionCatalog.java
+```
+
+is the source of truth for the documented role matrix.
+
+### Important permission boundaries
+
+- Managers cannot assign Super Admin privileges.
+- Supervisors do not automatically receive sensitive financial reporting permissions.
+- Cashiers are restricted to their permitted sales visibility.
+- Inventory staff cannot automatically perform sales operations.
+- Sensitive void, refund, and stock-adjustment operations have approval boundaries.
+- AI permissions are distinct from financial reporting permissions.
+
+### Tenant and branch isolation
+
+The security architecture includes tenant and branch filters and service-level access validation.
+
+Frontend visibility is not the security boundary. The backend must enforce authorization on every protected operation.
+
+See [docs/roles-and-permissions.md](docs/roles-and-permissions.md) and [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md).
+
+---
+
+## Database and Data Integrity
+
+StockFlow uses PostgreSQL as its relational database.
+
+### Important data domains
+
+| Domain | Example records |
+|---|---|
+| Identity | Users, roles, permissions |
+| Organization | Organizations and branches |
+| Catalog | Products and categories |
+| Inventory | Warehouses, warehouse stock, stock movements |
+| Sales | Sale orders and sale items |
+| Purchasing | Purchase orders and purchase items |
+| Relationships | Suppliers and customers |
+| Finance | Payments, expenses, accounts, journals |
+| Payroll | Payroll profiles, periods, and items |
+| Tax | Tax rules and tax receipts |
+| AI | Model versions and query logs |
+| Payments | Chapa transactions and refund records |
+
+### Database migrations
+
+Flyway manages versioned schema migrations.
+
+The database engineering report documents migrations `V1` through `V15`, covering:
+
+- Initial business schema.
+- Performance indexes.
+- Integrity constraints.
+- Tax and payroll tables.
+- Accounting ledger tables.
+- User permission overrides.
+- Chapa payments.
+- Chapa retry and idempotency.
+- Chapa refunds.
+- Sales branch snapshots.
+- Tenant and organization foundations.
+- Tenant-scoped business identifiers.
+- Branch and tenant relationships.
+- POS branch and warehouse resolution.
+- Version column defaults.
+
+The report records a successful clean migration verification against a disposable PostgreSQL database. This is historical local verification, not a guarantee that every production database has the same schema.
+
+### Concurrency and integrity
+
+The repository documents:
+
+- Non-negative product quantity constraints.
+- Warehouse stock row locking.
+- Optimistic version fields on selected business entities.
+- Transactional stock movements.
+- Database-level constraints.
+- Idempotency protections in relevant payment and accounting flows.
+
+See [docs/database-design.md](docs/database-design.md), [docs/database-operations.md](docs/database-operations.md), and [docs/DATABASE_AND_MIGRATION_REPORT.md](docs/DATABASE_AND_MIGRATION_REPORT.md).
+
+---
+
+## REST API
+
+The backend exposes REST endpoints under:
+
+```text
+/api/v1
+```
+
+Local development base URL:
+
+```text
+http://localhost:8081/api/v1
+```
+
+### Main API domains
+
+The API endpoint audit dated December 1, 2026, documents 27 backend controllers and 22 frontend API modules.
+
+The main API domains include:
+
+| Domain | Example route | Purpose |
+|---|---|---|
+| Authentication | `/auth/login` | User login |
+| Organizations | `/organizations` | Organization management |
+| Products | `/products` | Product management |
+| Categories | `/categories` | Category management |
+| Warehouses | `/warehouses` | Warehouse operations |
+| Inventory | `/inventory` | Stock and movement operations |
+| Suppliers | `/suppliers` | Supplier management |
+| Customers | `/customers` | Customer management |
+| Sales | `/sales` | Sales orders and POS |
+| Purchasing | `/purchase-orders` | Purchasing workflows |
+| Payments | `/payments` | Payment records |
+| Expenses | `/expenses` | Expense management |
+| Finance | `/finance` | Financial operations |
+| Reports | `/reports` | Business reports |
+| AI | `/ai` | Forecasting and intelligence |
+| Dashboard | `/dashboard` | Operational summaries |
+| Chapa | `/chapa` | Payment gateway operations |
+
+This table is an overview, not a complete OpenAPI contract. The exact implemented routes and frontend integration should be checked in:
+
+- [docs/API_ENDPOINT_AUDIT.md](docs/API_ENDPOINT_AUDIT.md)
+- [docs/route-api-inventory.json](docs/route-api-inventory.json)
+
+### Authentication example
+
+```http
+POST /api/v1/auth/login
+Content-Type: application/json
+```
+
+```json
+{
+  "identifier": "username-or-email",
+  "password": "your-password"
+}
+```
+
+The actual request and response DTOs in the backend define the API contract.
+
+### POS context example
+
+```http
+GET /api/v1/sales/pos-context
+Authorization: Bearer YOUR_JWT_TOKEN
+```
+
+The authenticated backend resolves the user's selling context.
+
+### Product listing example
+
+```http
+GET /api/v1/products?warehouseId=1
+Authorization: Bearer YOUR_JWT_TOKEN
+```
+
+The optional warehouse scope is used for warehouse-specific stock visibility. Authorization and organization ownership must still be enforced by the backend.
+
+---
+
+## Repository Structure
+
+The following is a high-level representation of the repository. It is intended to explain the main application boundaries, not to replace the actual repository tree.
 
 ```text
 inventory-system/
+│
+├── .github/
+│   └── workflows/
+│       ├── ci.yml
+│       └── cd.yml
 │
 ├── backend/
 │   ├── src/
 │   │   ├── main/
 │   │   │   ├── java/com/inventory/backend/
+│   │   │   │   ├── ai/
+│   │   │   │   ├── cache/
+│   │   │   │   ├── chapa/
 │   │   │   │   ├── config/
 │   │   │   │   ├── controller/
 │   │   │   │   ├── dto/
 │   │   │   │   ├── entity/
 │   │   │   │   ├── repository/
-│   │   │   │   ├── service/
 │   │   │   │   ├── security/
-│   │   │   │   ├── finance/
-│   │   │   │   └── ai/
+│   │   │   │   └── service/
 │   │   │   └── resources/
+│   │   │       └── db/migration/
 │   │   └── test/
-│   ├── pom.xml
-│   └── Dockerfile
+│   ├── Dockerfile
+│   ├── mvnw
+│   ├── mvnw.cmd
+│   └── pom.xml
 │
 ├── frontend/
 │   ├── public/
@@ -776,115 +1102,56 @@ inventory-system/
 │
 ├── docs/
 │   ├── architecture.md
-│   ├── financial-calculations.md
-│   ├── intelligence.md
-│   ├── chatbot.md
-│   ├── roles-and-permissions.md
+│   ├── database-design.md
 │   ├── deployment.md
+│   ├── intelligence.md
+│   ├── roles-and-permissions.md
 │   └── ...
 │
-├── .github/
-│   └── workflows/
-│       ├── ci.yml
-│       └── cd.yml
-│
+├── scripts/
+├── Dockerfile
 ├── docker-compose.yml
+├── docker-compose.test.yml
 ├── render.yaml
 ├── .env-example
-├── .gitignore
+├── INITIAL_ASSESSMENT.md
+├── PROJECT_STATUS.md
+├── TAX_RULE_VALIDATION.md
 └── README.md
 ```
 
-The exact contents may evolve as the application develops.
-
 ---
 
-## 13. REST API
-
-The backend exposes RESTful endpoints under the following base path:
-
-```text
-/api/v1
-```
-
-Local development API:
-
-```text
-http://localhost:8081/api/v1
-```
-
-### Main API groups
-
-| Module | Example endpoint | Purpose |
-|---|---|---|
-| Authentication | `POST /auth/login` | User authentication. |
-| Registration | `POST /auth/register` | User registration with supported default role. |
-| Products | `/products` | Product management. |
-| Categories | `/categories` | Product category management. |
-| Suppliers | `/suppliers` | Supplier management. |
-| Customers | `/customers` | Customer management. |
-| Sales | `/sales` | Sales transactions and records. |
-| Payments | `/payments` | Document-associated payments and refunds. |
-| Dashboard | `/dashboard/stats` | Operational dashboard statistics. |
-| Finance | `/dashboard/financial` | Permission-protected financial summary. |
-| Insights | `/dashboard/insights` | Business intelligence information. |
-| Reports | `/reports` | Business reporting and exports. |
-| Chatbot | `/chatbot` | Staff and customer assistant endpoints. |
-
-### Example login request
-
-```http
-POST /api/v1/auth/login
-Content-Type: application/json
-```
-
-```json
-{
-  "identifier": "username-or-email",
-  "password": "your-password"
-}
-```
-
-Authenticated requests use the following header:
-
-```http
-Authorization: Bearer YOUR_JWT_TOKEN
-```
-
-The API enforces authorization on the backend. The endpoint examples above are representative; consult the controllers and API documentation for the complete request and response contracts.
-
----
-
-## 14. Local Development Setup
+## Getting Started
 
 ### Prerequisites
 
-Install the following tools:
+Install the following tools before running StockFlow locally.
 
 | Tool | Requirement |
 |---|---|
-| Git | Latest stable version |
+| Git | Current stable release |
 | Java | 17 |
-| Maven | 3.9+ |
-| Node.js | 20.9+ |
-| npm | Compatible with installed Node.js |
-| PostgreSQL | Compatible PostgreSQL release |
+| Maven | Use the included Maven Wrapper |
+| Node.js | 20.9 or later |
+| npm | Version compatible with Node.js |
+| PostgreSQL | PostgreSQL 16 is used in the documented local verification |
+| Redis | Required for the configured cache and rate-limiting infrastructure |
 | Docker Desktop | Recommended |
-| Docker Compose | Recommended |
+| Docker Compose | Compose v2 |
 
-Verify the installations:
+Verify your environment:
 
 ```bash
-java -version
-mvn -version
-node -version
-npm -version
 git --version
+java -version
+node --version
+npm --version
 docker --version
 docker compose version
 ```
 
-### Step 1: Clone the repository
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/yemom/inventory-system.git
@@ -892,9 +1159,15 @@ git clone https://github.com/yemom/inventory-system.git
 cd inventory-system
 ```
 
-### Step 2: Configure environment variables
+### 2. Configure environment variables
 
-Start with the example environment file:
+The repository provides:
+
+```text
+.env-example
+```
+
+Create a local environment file:
 
 ```bash
 cp .env-example .env
@@ -906,19 +1179,19 @@ On Windows PowerShell:
 Copy-Item .env-example .env
 ```
 
-Edit `.env` and provide the required local configuration.
+Review the example file and configure the required database, Redis, JWT, administrator, and application settings.
 
-Generate a strong JWT secret:
+Generate a strong random JWT secret rather than using a sample value.
+
+For example:
 
 ```bash
 openssl rand -hex 32
 ```
 
-Provide your own secure database and administrator credentials. The backend intentionally refuses to start with an unsafe default JWT secret or missing required administrator credentials.
+Never commit a real `.env` file or production credentials.
 
-**Never commit `.env` or real credentials to GitHub.**
-
-### Step 3: Start the application with Docker Compose
+### 3. Start the application
 
 From the repository root:
 
@@ -926,22 +1199,13 @@ From the repository root:
 docker compose up --build
 ```
 
-To run in the background:
+To start in the background:
 
 ```bash
 docker compose up -d --build
 ```
 
-The documented local service addresses are:
-
-| Service | Address |
-|---|---|
-| Frontend | http://localhost:3005 |
-| Backend | http://localhost:8081 |
-| REST API | http://localhost:8081/api/v1 |
-| PostgreSQL | localhost:5434 |
-
-Check running containers:
+Check the service status:
 
 ```bash
 docker compose ps
@@ -959,57 +1223,58 @@ Stop the application:
 docker compose down
 ```
 
-To stop containers and remove database volumes:
+**Warning:** `docker compose down -v` removes Docker volumes and can delete local database data. Only use it when you intentionally want to reset the local environment.
 
-```bash
-docker compose down -v
-```
+### 4. Access the application
 
-**Warning:** The `-v` option removes persistent Docker volumes and can permanently delete local database data. Use it only when you intend to reset the environment.
+The documented local application ports are:
 
-### Step 4: Run the backend independently
+| Service | Address |
+|---|---|
+| Frontend | http://localhost:3005 |
+| Backend | http://localhost:8081 |
+| REST API | http://localhost:8081/api/v1 |
+| PostgreSQL | localhost:5434 |
+| Redis | localhost:6379 |
 
-If you want to run the backend outside Docker, ensure PostgreSQL is running and configure the backend environment.
+The actual container and port mappings are defined in `docker-compose.yml`.
+
+---
+
+## Running the Application
+
+### Backend independently
+
+Open a terminal:
 
 ```bash
 cd backend
-
-mvn clean install
-
-mvn spring-boot:run
 ```
 
-Backend:
+Windows:
 
-```text
-http://localhost:8081
+```powershell
+.\mvnw.cmd spring-boot:run
 ```
 
-Health check:
+Linux or macOS:
 
-```text
-http://localhost:8081/actuator/health
+```bash
+./mvnw spring-boot:run
 ```
 
-### Step 5: Run the frontend independently
+The backend requires its configured PostgreSQL and Redis infrastructure.
+
+### Frontend independently
 
 Open another terminal:
 
 ```bash
 cd frontend
-
-npm install
-
-npm run dev
+npm ci
 ```
 
-Frontend:
-
-```text
-http://localhost:3005
-```
-
-The frontend API URL is configured through:
+Create `frontend/.env.local` with the local public application configuration:
 
 ```env
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8081/api/v1
@@ -1017,389 +1282,660 @@ NEXT_PUBLIC_APP_NAME=StockFlow
 NEXT_PUBLIC_APP_URL=http://localhost:3005
 ```
 
-Create or update `frontend/.env.local` with the appropriate values.
+Start the development server:
 
-Remember that `NEXT_PUBLIC_*` variables are included in the browser bundle at build time. They are public configuration values, not secrets. Changing them requires restarting the development server or rebuilding the frontend.
+```bash
+npm run dev
+```
+
+Open:
+
+```text
+http://localhost:3005
+```
+
+### Important frontend configuration note
+
+`NEXT_PUBLIC_*` environment variables are public browser configuration and are embedded during the frontend build.
+
+They must never contain passwords, private API keys, database credentials, or other secrets.
+
+After changing a production frontend environment variable, rebuild and redeploy the frontend.
 
 ---
 
-## 15. Testing and Quality Assurance
+## Environment Configuration
 
-Testing is an important part of StockFlow because inventory and financial operations must produce consistent results.
+The root `.env-example` is the primary starting point for local infrastructure and backend environment configuration.
 
-### Backend testing
+Important configuration categories include:
 
-The backend uses:
+| Category | Purpose |
+|---|---|
+| Database | PostgreSQL URL and credentials |
+| JWT | Token signing and authentication |
+| Bootstrap administrator | Initial administrator configuration |
+| CORS | Allowed frontend origins |
+| Redis | Cache and rate-limiting connectivity |
+| Performance | Database pool and cache configuration |
+| Chapa | Payment gateway configuration |
+| AI | Forecasting and optional provider settings |
+| Application | Runtime and application settings |
 
-- JUnit.
-- Mockito.
-- Spring Boot Test.
-- Spring Security Test.
-- Testcontainers.
+### Database
 
-Run backend tests:
+Example variable names:
+
+```env
+DATABASE_URL=
+DATABASE_USERNAME=
+DATABASE_PASSWORD=
+```
+
+Use the correct connection URL for the environment in which the backend runs.
+
+### Authentication
+
+```env
+JWT_SECRET=
+```
+
+Use a cryptographically strong secret and keep it outside version control.
+
+### Frontend
+
+```env
+NEXT_PUBLIC_API_BASE_URL=
+NEXT_PUBLIC_APP_URL=
+NEXT_PUBLIC_APP_NAME=StockFlow
+```
+
+### Chapa
+
+Chapa configuration is documented in:
+
+[docs/payments-chapa.md](docs/payments-chapa.md)
+
+Use sandbox credentials for sandbox testing. Do not publish real payment credentials.
+
+The exact supported variable names and validation rules are defined in `.env-example` and the backend configuration classes.
+
+---
+
+## Testing and Quality Assurance
+
+StockFlow includes backend, frontend, integration, and browser-based test infrastructure.
+
+### Backend tests
+
+From the repository root:
 
 ```bash
 cd backend
-
-mvn test
 ```
 
-Run the complete verification lifecycle:
+Windows:
+
+```powershell
+.\mvnw.cmd test
+```
+
+Linux or macOS:
 
 ```bash
-mvn clean verify
+./mvnw test
 ```
 
-Integration tests using Testcontainers require a working Docker daemon.
+Full Maven verification:
 
-### Frontend testing
+```bash
+./mvnw clean verify
+```
 
-The frontend uses:
+The repository's CI configuration provisions a PostgreSQL service for backend verification. Local test configuration must use a dedicated disposable test database, not production data.
 
-- Jest.
-- React Testing Library.
-- jest-dom.
-- jsdom.
-
-Run frontend tests:
+### Frontend tests
 
 ```bash
 cd frontend
-
+npm ci
 npm test -- --ci
 ```
 
-Run TypeScript checks:
+### TypeScript verification
 
 ```bash
 npm run type-check
 ```
 
-Run linting:
+### Linting
 
 ```bash
 npm run lint
 ```
 
-Build the production frontend:
+### Production build
 
 ```bash
 npm run build
 ```
 
-### Repository-documented test results
+### Playwright end-to-end tests
 
-The repository README documents the following results from its reported test run:
+Install the required browser if it is not already installed:
 
-| Test / Check | Documented result |
+```bash
+npx playwright install chromium
+```
+
+Run the Chrome project:
+
+```bash
+npm run test:e2e:chrome
+```
+
+Run tests with a visible browser:
+
+```bash
+npm run test:e2e:headed
+```
+
+Open Playwright UI:
+
+```bash
+npm run test:e2e:ui
+```
+
+Debug browser tests:
+
+```bash
+npm run test:e2e:debug
+```
+
+Show the HTML report:
+
+```bash
+npm run test:e2e:report
+```
+
+### Test coverage priorities
+
+The test suite should cover:
+
+- Authentication and authorization.
+- Organization and tenant isolation.
+- Branch and warehouse resolution.
+- Product and catalog operations.
+- Stock movements.
+- Concurrent inventory operations.
+- Sales and POS.
+- Discounts and tax calculations.
+- Returns and approvals.
+- Purchases and receipts.
+- Payments and idempotency.
+- Expense approvals.
+- Accounting synchronization.
+- AI forecasting and model selection.
+- Frontend permissions and route protection.
+- API error handling.
+- Browser-based business workflows.
+
+### Verification status
+
+The repository contains historical engineering reports documenting local test results, including a December 1 report that records:
+
+| Verification | Result reported in the engineering report |
 |---|---|
-| Backend tests | 452 tests, 0 failures, 0 errors |
-| Frontend tests | 225 tests across 22 suites, all passing |
-| TypeScript | Clean type check |
-| ESLint | 0 errors, 55 warnings |
-| Frontend production build | Compiled successfully and routes prerendered |
+| Backend Maven suite | 655 tests, 0 failures, 0 errors, 0 skipped |
+| Frontend Jest | 31 suites, 283 tests passed |
+| TypeScript | 0 errors |
+| ESLint | 0 errors, 140 warnings |
+| Frontend production build | 63 static routes and 1 dynamic route |
+| Chrome Playwright | 6 tests passed |
+| Flyway clean migration | 15 migrations passed |
 
-These are repository-documented results, not a new test run performed while preparing this README. Re-run the commands above against the current checkout to verify the latest state.
+These are historical, commit-specific local verification claims, not a guarantee of the current checkout's status.
 
-**Testing note:** The repository recommends running backend and frontend test suites separately because running both worker-heavy suites simultaneously can exhaust available memory. Backend integration tests also require Docker for Testcontainers.
+A later local test attempt may produce different results. Always run the test commands against the exact commit being evaluated and record the commit SHA with the results.
 
 ---
 
-## 16. Deployment
+## Deployment
 
-StockFlow includes configuration for a separate frontend and backend deployment.
+StockFlow contains Docker, Render, Vercel, and GitHub Actions deployment configuration.
 
-| Component | Deployment configuration |
+### Deployment architecture
+
+| Component | Deployment target |
 |---|---|
-| Backend | Render |
+| Backend | Render configuration |
 | Frontend | Vercel |
 | Database | Managed PostgreSQL |
-| Cache / rate limiting | Redis |
-| Containerization | Docker |
+| Cache and rate limiting | Redis |
+| CI/CD | GitHub Actions |
 
-### Backend configuration
+The actual deployment environment and service settings must be confirmed in the hosting dashboards.
 
-The backend requires secure environment variables, including:
+### Backend deployment
 
-```env
-DATABASE_URL=your_database_connection
-DATABASE_USERNAME=your_database_username
-DATABASE_PASSWORD=your_database_password
+The backend requires:
 
-JWT_SECRET=your_generated_secret
+- A reachable PostgreSQL database.
+- Correct database credentials.
+- A strong JWT secret.
+- Correct CORS origins.
+- Redis configuration appropriate to the deployment.
+- Correct application environment variables.
+- Successful database migrations.
+- Working health checks.
 
-SUPER_ADMIN_USERNAME=your_admin_username
-SUPER_ADMIN_PASSWORD=your_secure_admin_password
+The repository includes `render.yaml` and backend Docker configuration.
 
-CORS_ALLOWED_ORIGINS=https://your-frontend-domain
-```
+Do not assume that a deployment manifest alone proves the live hosting service is configured correctly.
 
-Optional chatbot configuration:
+### Frontend deployment
 
-```env
-CHATBOT_PROVIDER=deterministic
-CHATBOT_LLM_PHRASED=false
-```
-
-The deterministic chatbot does not require an external API key.
-
-### Frontend configuration
-
-Configure the following in the Vercel project settings:
+Configure the Vercel environment variables:
 
 ```env
-NEXT_PUBLIC_API_BASE_URL=https://your-backend-domain/api/v1
-NEXT_PUBLIC_APP_URL=https://your-frontend-domain
+NEXT_PUBLIC_API_BASE_URL=https://YOUR-BACKEND-DOMAIN/api/v1
+NEXT_PUBLIC_APP_URL=https://YOUR-FRONTEND-DOMAIN
 ```
 
-The frontend API URL is compiled into the browser bundle during the build. Redeploy after changing it.
+The exact URLs must match the deployed services.
 
-### Health checks
+Rebuild and redeploy the frontend after changing build-time public variables.
 
-The backend exposes:
+### Health verification
 
-```text
+The backend exposes the documented Spring Boot health endpoint:
+
+```http
 GET /actuator/health
+```
+
+The application also documents:
+
+```http
 GET /api/v1/dashboard/health
 ```
 
-### Deployment verification
+Check service logs and database connectivity if the health endpoint reports an error or times out.
 
-A deployment should not be considered successful merely because a hosting service reports a successful build.
+### Production deployment checklist
 
-Verify:
+- [ ] Correct backend service is deployed.
+- [ ] Database provider and connection URL are verified.
+- [ ] Database credentials are stored securely.
+- [ ] Database migrations complete successfully.
+- [ ] JWT secret is strong and private.
+- [ ] CORS allows only the intended frontend origin.
+- [ ] Redis configuration is verified.
+- [ ] Frontend API URL points to the correct backend.
+- [ ] Production build contains no unintended localhost API URL.
+- [ ] Login works with a real test account.
+- [ ] Permission enforcement is verified.
+- [ ] POS context resolves correctly.
+- [ ] Sales and stock changes are verified in staging.
+- [ ] AI forecast endpoints return appropriate data or honest unavailable states.
+- [ ] Payment sandbox is verified.
+- [ ] Database backups and restoration are tested.
+- [ ] Monitoring and error logging are configured.
 
-- Backend health.
-- Database connectivity.
-- Frontend-to-backend communication.
-- CORS configuration.
-- Authentication.
-- Permission enforcement.
-- Core business transactions.
-- Reports and exports.
-- Backup and recovery procedures.
-
-The repository contains deployment configuration and documentation, but a configured deployment URL should not be interpreted as proof that every production workflow has been independently verified.
-
-See [docs/deployment.md](docs/deployment.md) for the detailed deployment guide.
-
----
-
-## 17. Known Limitations and Future Improvements
-
-StockFlow has a substantial set of implemented business workflows, but several areas require additional development or operational decisions.
-
-| Area | Current limitation | Possible improvement |
-|---|---|---|
-| Batch and lot tracking | No complete lot-level tracking. | Add batch identification and expiry-aware stock allocation. |
-| Supplier lead time | Replenishment uses a configurable default. | Learn lead times from historical purchasing records. |
-| Seasonality | Forecasting focuses on weekly seasonality. | Add annual and longer-term seasonal analysis when sufficient history exists. |
-| Multi-currency | Currency is stored for transaction provenance, but conversion arithmetic is not implemented. | Add exchange-rate management and multi-currency accounting rules. |
-| Forecast execution | Forecasts are calculated per request. | Introduce scheduled forecasting and cached model results as scale requires. |
-| Database migrations | Hibernate schema update is currently used. | Adopt Flyway or Liquibase for controlled production schema changes. |
-| Concurrent updates | Some non-stock entities do not have optimistic version fields. | Add version-based concurrency control where required. |
-| Dashboard customization | Dashboard is a defined operational view. | Consider customizable widgets and role-specific workspaces. |
-| Warehouse selection | Multi-warehouse transaction behavior needs a confirmed business decision. | Make the selected warehouse explicit where operationally required. |
-
-These improvements should be prioritized according to actual business requirements, data quality, and deployment scale.
+See [docs/deployment.md](docs/deployment.md) and [docs/PRODUCTION_CONNECTIVITY.md](docs/PRODUCTION_CONNECTIVITY.md).
 
 ---
 
-## 18. Security Considerations
+## Production Readiness
 
-StockFlow handles business transactions and potentially sensitive financial information. Security must therefore be applied throughout the application.
+Production readiness must be established through reproducible testing and live environment verification.
 
-Current security mechanisms include:
+The repository's December 1, 2026 production-readiness report classified the project as:
 
-- JWT-based stateless authentication.
-- BCrypt password hashing.
-- Role-based and permission-based authorization.
-- Backend endpoint protection.
-- Service-level authorization checks.
-- Request validation.
-- CORS configuration.
-- Rate limiting.
-- Audit records for important operations.
-- Server-side handling of chatbot credentials.
-- Customer-specific chatbot session isolation.
+**NOT PRODUCTION-READY — local engineering verification documented; live infrastructure and deployment verification blocked.**
 
-### Important security practices
+The report identified:
 
-1. Never commit `.env` files or production secrets.
-2. Use strong JWT signing keys.
-3. Rotate credentials that may have been exposed.
-4. Restrict database access.
-5. Use HTTPS in production.
-6. Configure CORS with exact trusted origins.
-7. Back up the database and test restoration.
-8. Review role permissions before creating staff accounts.
-9. Do not expose server-side credentials through frontend variables.
-10. Use controlled database migrations before production schema changes.
+| Area | Reported status |
+|---|---|
+| Backend local tests | Locally verified in that report |
+| Frontend unit tests | Locally verified in that report |
+| TypeScript and lint | Locally verified in that report |
+| Frontend production build | Locally verified in that report |
+| Chrome E2E | Locally verified in that report |
+| Flyway migrations | Locally verified in that report |
+| Vercel frontend | Partially verified |
+| Render backend | Blocked by timeouts |
+| Production database connectivity | Not verified |
+| Live production POS and AI workflows | Not verified |
+| Git push and deployment access | Blocked at the time of the report |
 
----
+The report identified Render connectivity, database configuration, live CORS verification, and deployment access as important remaining work.
 
-## 19. Development Guidelines
+**Do not interpret the existence of a live URL, successful local tests, or a successful frontend build as proof of production readiness.**
 
-To keep the codebase maintainable, new features should follow the existing architecture.
+The latest production verification should be recorded in an updated engineering report after the live environment has been tested.
 
-### Backend development flow
-
-```text
-Business Requirement
-       |
-       v
-Entity / Data Model
-       |
-       v
-DTO and Validation
-       |
-       v
-Repository
-       |
-       v
-Service and Business Logic
-       |
-       v
-Permission Enforcement
-       |
-       v
-Controller / REST API
-       |
-       v
-Unit and Integration Tests
-```
-
-### Frontend development flow
-
-```text
-User Interface
-       |
-       v
-Reusable Components
-       |
-       v
-Hooks / React Query
-       |
-       v
-Centralized API Client
-       |
-       v
-Backend REST API
-```
-
-### Git commit convention
-
-Use descriptive commit messages:
-
-```text
-feat: add warehouse management
-fix: correct inventory stock calculation
-refactor: improve financial calculation service
-test: add sales integration tests
-docs: update project documentation
-```
-
-Create a feature branch before implementing a change:
-
-```bash
-git checkout -b feature/new-feature
-
-git add .
-
-git commit -m "feat: implement new feature"
-
-git push origin feature/new-feature
-```
+See [docs/FINAL_PRODUCTION_READINESS_REPORT.md](docs/FINAL_PRODUCTION_READINESS_REPORT.md).
 
 ---
 
-## 20. Contribution
+## Known Limitations and Future Development
 
-Contributions, suggestions, and constructive feedback are welcome.
+The following items are documented areas for validation, improvement, or further development. Their status should be rechecked before each release.
 
-To contribute:
+### Accounting and financial integrity
 
-1. Fork the repository.
-2. Create a feature branch.
-3. Implement your changes.
-4. Add or update tests.
-5. Run backend and frontend verification.
-6. Commit your changes with a meaningful message.
-7. Push your branch.
-8. Open a pull request describing the change.
+- Complete accounting coverage for all inventory adjustments, write-offs, and transfers requires verification.
+- Tax settlement accounting requires further validation.
+- Reconciliation coverage should be expanded and verified.
+- Financial reports need review against real business accounting cases.
 
-Please include the business problem, implementation details, and testing performed when submitting a contribution.
+### Ethiopian tax and payroll
+
+- Configured VAT rules require professional verification.
+- Employment income tax rates and thresholds require confirmation.
+- Pension contribution rules require confirmation.
+- Withholding tax applicability requires confirmation.
+- Effective dates, exemptions, rounding, and reporting requirements require professional validation.
+
+StockFlow must not claim complete Ethiopian statutory compliance until qualified professionals verify the relevant rules.
+
+### Inventory and warehouse operations
+
+- Complete batch and lot-level traceability is not documented as implemented.
+- Expiry-aware stock allocation requires additional development.
+- Multi-warehouse concurrency should continue to be tested under realistic load.
+- Historical stock valuation and reconciliation require ongoing validation.
+
+### Forecasting and analytics
+
+- Forecast accuracy depends on available historical data.
+- Seasonal analysis is limited by the history available.
+- Sparse product data requires explicit handling.
+- Forecast quality should be evaluated using actual business outcomes.
+- Forecasts must not be presented as guaranteed results.
+
+### Production operations
+
+- Live Render connectivity must be verified.
+- Production database backups and restoration must be tested.
+- Production monitoring and alerting require operational configuration.
+- Payment provider live-mode approval and testing must be completed separately from sandbox testing.
+
+These limitations are not hidden: they are documented so that future engineering work can be prioritized transparently.
 
 ---
 
-## 21. Project Documentation
+## Project Documentation
 
-For deeper technical information, refer to the documentation directory.
+The repository includes a dedicated documentation directory covering architecture, ERP implementation, financial calculations, security, database operations, deployment, AI, API contracts, payment integration, and engineering audits.
+
+Use the following documents as the technical reference library.
+
+### A. Architecture and product design
 
 | Document | Description |
 |---|---|
-| [docs/architecture.md](docs/architecture.md) | Application architecture, data model, and design decisions. |
-| [docs/financial-calculations.md](docs/financial-calculations.md) | Financial formulas, costing method, and accounting rules. |
-| [docs/intelligence.md](docs/intelligence.md) | Forecasting, anomaly detection, inventory optimization, and business assistant. |
-| [docs/chatbot.md](docs/chatbot.md) | Chatbot architecture, configuration, security, and fallback behavior. |
-| [docs/roles-and-permissions.md](docs/roles-and-permissions.md) | Role and permission matrix with approval workflows. |
-| [docs/deployment.md](docs/deployment.md) | Environment configuration and deployment instructions. |
+| [Architecture](docs/architecture.md) | Overall application architecture and major design decisions |
+| [ERP Implementation Ledger](docs/erp-implementation-ledger.md) | ERP implementation tracking and implementation details |
+| [ERP Transformation Roadmap](docs/erp-transformation-roadmap.md) | ERP transformation direction and planned development |
+| [Performance Architecture](docs/performance-architecture.md) | Performance design and optimization considerations |
+
+### B. API and integration
+
+| Document | Description |
+|---|---|
+| [API Endpoint Audit](docs/API_ENDPOINT_AUDIT.md) | Backend controller and frontend API integration audit |
+| [Route API Inventory](docs/route-api-inventory.json) | Machine-readable route and API inventory |
+| [Chapa Payments](docs/payments-chapa.md) | Chapa configuration, checkout, callbacks, webhooks, and testing |
+| [Chapa Engineering Report](docs/ENGINEERING-REPORT-chapa.md) | Chapa implementation and engineering verification |
+
+### C. POS, permissions, and security
+
+| Document | Description |
+|---|---|
+| [POS Engineering Report](docs/POS_ENGINEERING_REPORT.md) | POS context, warehouse resolution, discount rules, and POS verification |
+| [Roles and Permissions](docs/roles-and-permissions.md) | Role matrix, permission catalogue, and approval workflows |
+| [Security Audit](docs/SECURITY_AUDIT.md) | Authentication, authorization, isolation, and security findings |
+| [Rate Limiting](docs/rate-limiting.md) | Rate-limiting configuration and behavior |
+
+### D. AI and business intelligence
+
+| Document | Description |
+|---|---|
+| [Intelligence](docs/intelligence.md) | Forecasting, anomaly detection, optimization, and business intelligence |
+| [Chatbot](docs/chatbot.md) | Assistant architecture, configuration, and fallback behavior |
+| [AI Forecasting Engineering Report](docs/AI_FORECASTING_ENGINEERING_REPORT.md) | Forecasting implementation and reported verification |
+
+### E. Accounting, finance, tax, and payroll
+
+| Document | Description |
+|---|---|
+| [Financial Calculations](docs/financial-calculations.md) | Financial formulas and calculation rules |
+| [Existing System Financial Audit](docs/existing-system-financial-audit-2026-10.md) | Financial implementation audit and findings |
+| [Data Reconciliation Report](docs/data-reconciliation-report.md) | Business and financial reconciliation findings |
+| [Ethiopian Tax and Payroll Rule Register](docs/ethiopian-tax-payroll-rule-register.md) | Tax and payroll assumptions and review status |
+| [Tax Rule Validation](TAX_RULE_VALIDATION.md) | Ethiopian tax-rule validation and professional review requirements |
+
+### F. Database engineering and operations
+
+| Document | Description |
+|---|---|
+| [Database Design](docs/database-design.md) | Data model and database design |
+| [Database Audit](docs/database-audit.md) | Database integrity and engineering audit |
+| [Database Operations](docs/database-operations.md) | Database configuration and operational guidance |
+| [Database Scaling](docs/database-scaling.md) | Database scaling, backup, and operational considerations |
+| [Database and Migration Report](docs/DATABASE_AND_MIGRATION_REPORT.md) | Flyway migrations and database remediation report |
+
+### G. Deployment, performance, and testing
+
+| Document | Description |
+|---|---|
+| [Deployment Guide](docs/deployment.md) | Local, container, and production deployment |
+| [Production Connectivity](docs/PRODUCTION_CONNECTIVITY.md) | Production database and service connectivity troubleshooting |
+| [Load Testing](docs/load-testing.md) | Load testing and performance verification |
+| [Testing Guide](docs/testing.md) | Test setup and execution guidance |
+
+### H. Engineering audits and project status
+
+| Document | Description |
+|---|---|
+| [Initial Assessment](INITIAL_ASSESSMENT.md) | Initial engineering and system assessment |
+| [Project Status](PROJECT_STATUS.md) | Project status snapshot; check its last-updated date |
+| [Comprehensive Audit](docs/STOCKFLOW_COMPREHENSIVE_AUDIT.md) | Broad system audit and engineering findings |
+| [Final Engineering Report](docs/FINAL_ENGINEERING_REPORT.md) | Consolidated engineering report |
+| [Final Production Readiness Report](docs/FINAL_PRODUCTION_READINESS_REPORT.md) | Production-readiness classification and blockers |
+
+**Documentation maintenance:** These reports are historical snapshots unless explicitly updated. When implementation changes, update the relevant document and its verification date rather than treating an old audit as proof of current behavior.
 
 ---
 
-## 22. About the Project
+## Development Guidelines
 
-StockFlow was developed as a software engineering project to address practical challenges in inventory management and business operations.
+StockFlow uses a layered backend architecture and modular frontend structure.
 
-The project focuses on more than building CRUD screens. It emphasizes the engineering decisions behind reliable business software: transaction consistency, historical cost accuracy, secure authorization, auditability, financial integrity, and useful data-driven insights.
+### Backend development
 
-It brings together backend engineering, frontend development, database design, security, testing, and statistical analysis in one application.
+A typical backend feature should follow:
 
-The project is also an opportunity to explore how software engineering can help businesses make better operational decisions using accurate and accessible information.
+```text
+Business Requirement
+        |
+        v
+Domain Entity / Model
+        |
+        v
+DTO and Validation
+        |
+        v
+Repository
+        |
+        v
+Service and Business Rules
+        |
+        v
+Authorization and Tenant Validation
+        |
+        v
+REST Controller
+        |
+        v
+Unit and Integration Tests
+```
+
+Important guidelines:
+
+- Keep business logic in services rather than controllers.
+- Validate requests at the API boundary.
+- Enforce permissions on the backend.
+- Scope data to the authenticated organization and branch.
+- Use transactions for multi-step business operations.
+- Use centralized inventory mutation services.
+- Preserve historical transaction values.
+- Add database migrations for schema changes.
+- Add regression tests for defects.
+- Avoid exposing entity graphs or sensitive properties in API responses.
+
+### Frontend development
+
+A typical frontend feature should follow:
+
+```text
+Page / Route
+     |
+     v
+Reusable UI Components
+     |
+     v
+Hooks and State Management
+     |
+     v
+Centralized API Module
+     |
+     v
+Backend REST API
+```
+
+Important guidelines:
+
+- Keep components focused and reusable.
+- Use typed request and response contracts.
+- Centralize API communication.
+- Handle loading, empty, and error states.
+- Enforce user experience permissions without relying on them for security.
+- Clear cached user data when the session expires or the user logs out.
+- Avoid duplicating backend business calculations.
+
+### Git workflow
+
+Create a feature branch:
+
+```bash
+git switch -c feature/your-feature-name
+```
+
+Commit meaningful changes:
+
+```bash
+git add .
+git commit -m "feat: describe the implemented feature"
+```
+
+Push the feature branch:
+
+```bash
+git push -u origin feature/your-feature-name
+```
+
+Use pull requests and verification before merging into `main`.
+
+Suggested commit prefixes:
+
+| Prefix | Purpose |
+|---|---|
+| `feat:` | New functionality |
+| `fix:` | Bug fixes |
+| `refactor:` | Code restructuring |
+| `test:` | Test additions or improvements |
+| `docs:` | Documentation changes |
+| `chore:` | Maintenance and tooling |
 
 ---
 
-## 23. Author
+## Security Guidelines
 
-**Esrom Basazinaw**  
-Software Engineering Student  
-Addis Ababa Institute of Technology (AAiT)  
-Addis Ababa, Ethiopia
+StockFlow handles business, employee, inventory, and financial information.
+
+Follow these rules:
+
+1. Never commit `.env` files or real credentials.
+2. Never expose JWT secrets or payment-provider keys in frontend code.
+3. Use strong passwords and secure JWT signing secrets.
+4. Use HTTPS for production traffic.
+5. Restrict CORS to trusted origins.
+6. Use least-privilege database credentials.
+7. Protect sensitive financial and payroll endpoints.
+8. Enforce tenant and branch ownership on the backend.
+9. Verify payment notifications server-side.
+10. Preserve audit trails for sensitive operations.
+11. Back up the database and test restoration.
+12. Review dependencies and security findings before releases.
+
+If a credential has ever been committed to Git history, rotating it is necessary; removing it from the current file alone does not invalidate the exposed credential.
+
+---
+
+## Contributing
+
+Contributions and constructive feedback are welcome.
+
+To contribute:
+
+1. Fork the repository or create an authorized feature branch.
+2. Understand the relevant business workflow and documentation.
+3. Implement the change following the existing architecture.
+4. Add or update tests.
+5. Run backend and frontend verification.
+6. Update affected documentation.
+7. Submit a pull request with a clear description.
+
+A useful pull request should explain:
+
+- The problem being solved.
+- The implementation approach.
+- The affected modules.
+- Database migration changes, if any.
+- Security and permission implications.
+- Tests performed.
+- Remaining limitations.
+
+---
+
+## Author
+
+**Esrom Basazinaw**
+
+Software Engineering — Addis Ababa Institute of Technology (AAiT)
 
 - GitHub: [@yemom](https://github.com/yemom)
-- Portfolio: [esrom12-portfolio.vercel.app](https://esrom12-portfolio.vercel.app/)
 - LinkedIn: [Esrom Basazinaw](https://www.linkedin.com/in/esrom-basazinew-65102a339/)
+- Portfolio: [https://esrom12-portfolio.vercel.app/](https://esrom12-portfolio.vercel.app/)
 
 ---
 
-## 24. Repository
+## Repository
 
 [https://github.com/yemom/inventory-system](https://github.com/yemom/inventory-system)
 
----
-
 ## License
 
-No open-source license is currently specified for this repository. If the project is intended for public reuse and distribution, add an appropriate license and make its terms clear.
+No license file was identified in the repository root during this review. Until an explicit license is added, do not imply that the project is released under an open-source license or that unrestricted reuse is permitted.
 
 ---
 
 <p align="center">
-  <strong>StockFlow — Turning Business Operations into Clear, Connected Information.</strong>
+  <strong>StockFlow</strong>
+  <br />
+  Connected Operations. Reliable Inventory. Informed Business Decisions.
 </p>
-
-## Chapa sandbox payments (optional)
-
-StockFlow can accept payments through **Chapa**'s official API in **TEST/SANDBOX mode** as an
-additional payment method on sales/POS, alongside existing manual methods (CASH, BANK_TRANSFER,
-MOBILE_MONEY, ...). Chapa hosted checkout is used; nothing is marked paid until the backend
-server-side verifies the transaction. Webhook signature verification (HMAC-SHA256), idempotency,
-tenant isolation, and concurrency-safe exactly-once payment recording are built in. Chapa
-gateway refund execution and supplier payouts are **not** implemented; refunds keep the existing
-authorized/manual process. **No keys are committed.**
-
-Set CHAPA_ENABLED=true, CHAPA_MODE=sandbox, CHAPA_SECRET_KEY (Chapa **test** key,
-CHASECK_TEST-...), CHAPA_BASE_URL, CHAPA_CALLBACK_URL, CHAPA_RETURN_URL,
-CHAPA_WEBHOOK_SECRET. Full setup, sandbox testing, webhook details, troubleshooting, and
-live-mode rollout: **[docs/payments-chapa.md](docs/payments-chapa.md)**.
