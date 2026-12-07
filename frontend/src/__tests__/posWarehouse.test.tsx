@@ -228,6 +228,26 @@ describe('POS — server-side warehouse resolution', () => {
     expect(mockedWarehouses).not.toHaveBeenCalled();
   });
 
+  it('guides administrators to configure a missing branch default warehouse', async () => {
+    (salesApi.posContext as jest.Mock).mockRejectedValue({
+      response: {
+        data: {
+          code: 'NO_DEFAULT_SELLING_WAREHOUSE',
+          message: "Branch 'Main Branch' has no configured default selling warehouse.",
+        },
+      },
+    });
+
+    renderPos();
+
+    expect(await screen.findByText(/Branch 'Main Branch' has no configured default selling warehouse/))
+      .toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Configure default warehouse' }))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/An authorized administrator must assign your branch and configure its default selling warehouse before sales can be recorded/))
+      .not.toBeInTheDocument();
+  });
+
   // ── Display server's resolved warehouse in the receipt ─────────────────
   it('shows the backend-resolved warehouse in the saved sales order', async () => {
     mockedWarehouses.mockResolvedValue([{ id: 7, name: 'Only Warehouse', active: true }]);

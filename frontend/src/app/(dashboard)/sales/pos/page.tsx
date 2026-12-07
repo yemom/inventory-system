@@ -90,6 +90,7 @@ export default function POSPage() {
   const canCreateSale = hasPermission("SALE_CREATE");
   const canCreatePayment = hasPermission("PAYMENT_CREATE");
   const canOverrideDiscount = hasPermission("PRICE_CHANGE_APPROVE");
+  const canManageSettings = hasPermission("SYSTEM_SETTINGS_MANAGE");
   const { data: chapaEnabled = false } = useChapaEnabled();
   const queryClient = useQueryClient();
 
@@ -98,6 +99,7 @@ export default function POSPage() {
   const [context, setContext] = useState<PosContext | null>(null);
   const [contextLoading, setContextLoading] = useState(true);
   const [contextError, setContextError] = useState<string | null>(null);
+  const [contextErrorCode, setContextErrorCode] = useState<string | null>(null);
 
   const resolvedWarehouseId = context?.warehouse?.id ? Number(context.warehouse.id) : undefined;
   const {
@@ -135,6 +137,7 @@ export default function POSPage() {
       const posContext = await salesApi.posContext();
       setContext(posContext);
       setContextError(null);
+      setContextErrorCode(null);
     } catch (error: unknown) {
       const e = error as {
         response?: { data?: { message?: string; code?: string } };
@@ -146,6 +149,7 @@ export default function POSPage() {
         "Your POS context could not be resolved. Contact an administrator.";
       setContext(null);
       setContextError(String(message));
+      setContextErrorCode(e.response?.data?.code ?? null);
     } finally {
       setContextLoading(false);
     }
@@ -458,9 +462,21 @@ export default function POSPage() {
             <AlertCircle size={16} className="mt-0.5 shrink-0" />
             <div>
               <span className="font-semibold">POS context unavailable.</span>{" "}
-              {contextError ?? "No selling context was returned."} An authorized
-              administrator must assign your branch and configure its default
-              selling warehouse before sales can be recorded.
+              {contextError ?? (
+                "No selling context was returned. An authorized administrator must assign your branch and configure its default selling warehouse before sales can be recorded."
+              )}
+              {contextErrorCode === "NO_DEFAULT_SELLING_WAREHOUSE" && canManageSettings && (
+                <div className="mt-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => router.push("/settings")}
+                  >
+                    Configure default warehouse
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         ) : (

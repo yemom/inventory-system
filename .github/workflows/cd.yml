@@ -83,8 +83,8 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/backend:${{ github.sha }}
             ${{ vars.ENABLE_DOCKERHUB == 'true' && format('{0}/backend:latest', vars.DOCKERHUB_USERNAME) || '' }}
             ${{ vars.ENABLE_DOCKERHUB == 'true' && format('{0}/backend:{1}', vars.DOCKERHUB_USERNAME, github.sha) || '' }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
 
       # ── Frontend ──────────────────────────────────────────────────────────
       - name: Build & push frontend (GHCR; Docker Hub only if enabled)
@@ -98,8 +98,8 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/frontend:${{ github.sha }}
             ${{ vars.ENABLE_DOCKERHUB == 'true' && format('{0}/frontend:latest', vars.DOCKERHUB_USERNAME) || '' }}
             ${{ vars.ENABLE_DOCKERHUB == 'true' && format('{0}/frontend:{1}', vars.DOCKERHUB_USERNAME, github.sha) || '' }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
 
       - name: Record deployment
         run: |

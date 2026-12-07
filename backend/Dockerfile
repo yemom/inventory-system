@@ -8,14 +8,22 @@ WORKDIR /app
 # Copy Maven configuration first for better Docker layer caching
 COPY pom.xml .
 
-# Download dependencies
-RUN mvn dependency:go-offline -B
+# Download dependencies, retrying transient Maven Central rate limits (HTTP 429).
+RUN mvn -B \
+    -Daether.transport.http.retryHandler.count=5 \
+    -Daether.transport.http.retryHandler.interval=5000 \
+    -Daether.transport.http.retryHandler.intervalMax=60000 \
+    dependency:go-offline
 
 # Copy source code
 COPY src ./src
 
 # Build application
-RUN mvn clean package -DskipTests -B
+RUN mvn -B \
+    -Daether.transport.http.retryHandler.count=5 \
+    -Daether.transport.http.retryHandler.interval=5000 \
+    -Daether.transport.http.retryHandler.intervalMax=60000 \
+    clean package -DskipTests
 
 
 # ============================================================
