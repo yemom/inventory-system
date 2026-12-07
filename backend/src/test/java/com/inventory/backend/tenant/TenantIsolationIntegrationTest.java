@@ -226,7 +226,9 @@ class TenantIsolationIntegrationTest extends BaseIntegrationTest {
                             + "VALUES ('default', ?, 10, 0, 0, 10, 10, 5, 'PAID', 'PAID', 'CASH', ?, 'Test A'), "
                             + "('default', ?, 20, 0, 0, 20, 20, 10, 'PAID', 'PAID', 'CASH', ?, 'Test B')",
                     orderA, branchA, orderB, branchB);
-            jdbcTemplate.update("INSERT INTO purchase_orders (tenant_id, order_number, warehouse_id, total_amount, status, payment_status) VALUES ('default', ?, ?, 10, 'ORDERED', 'UNPAID'), ('default', ?, ?, 20, 'ORDERED', 'UNPAID')",
+            // landed_cost_total is NOT NULL on purchase_orders (entity default 0);
+            // the raw-SQL fixture must supply it too rather than weakening the constraint.
+            jdbcTemplate.update("INSERT INTO purchase_orders (tenant_id, order_number, warehouse_id, total_amount, landed_cost_total, status, payment_status) VALUES ('default', ?, ?, 10, 0, 'ORDERED', 'UNPAID'), ('default', ?, ?, 20, 0, 'ORDERED', 'UNPAID')",
                     purchaseA, warehouseA, purchaseB, warehouseB);
             return List.of(warehouseA, warehouseB);
         });

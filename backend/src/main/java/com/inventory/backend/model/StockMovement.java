@@ -191,6 +191,10 @@ public class StockMovement extends TenantScopedEntity {
     public static final String TYPE_EXPIRY = "EXPIRY";
     /** Stock lost to theft, spillage or an unaccounted difference. */
     public static final String TYPE_LOSS = "LOSS";
+    /** Raw materials issued to a production order. */
+    public static final String TYPE_PRODUCTION_CONSUMPTION = "PRODUCTION_CONSUMPTION";
+    /** Finished product received from a production order. */
+    public static final String TYPE_PRODUCTION_RECEIPT = "PRODUCTION_RECEIPT";
 
     /** Types that increase stock. */
     public static boolean isInbound(String type) {
@@ -199,6 +203,7 @@ public class StockMovement extends TenantScopedEntity {
                 || TYPE_PURCHASE_RECEIPT.equals(type)
                 || TYPE_TRANSFER_IN.equals(type)
                 || TYPE_SALES_RETURN.equals(type)
+                || TYPE_PRODUCTION_RECEIPT.equals(type)
                 || "RECEIPT".equals(type)
                 || "RECEIVE".equals(type);
     }
@@ -212,6 +217,7 @@ public class StockMovement extends TenantScopedEntity {
                 || TYPE_DAMAGE.equals(type)
                 || TYPE_EXPIRY.equals(type)
                 || TYPE_LOSS.equals(type)
+                || TYPE_PRODUCTION_CONSUMPTION.equals(type)
                 || "ISSUE".equals(type);
     }
 
@@ -234,6 +240,7 @@ public class StockMovement extends TenantScopedEntity {
             TYPE_OUT, TYPE_TRANSFER_OUT, TYPE_TRANSFER_IN, TYPE_TRANSFER,
             TYPE_SALES_RETURN, TYPE_PURCHASE_RETURN,
             TYPE_DAMAGE, TYPE_EXPIRY, TYPE_LOSS,
+            TYPE_PRODUCTION_CONSUMPTION, TYPE_PRODUCTION_RECEIPT,
             TYPE_ADJUSTMENT, TYPE_STOCK_COUNT);
 
     public boolean isPending() {

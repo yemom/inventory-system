@@ -38,7 +38,17 @@
     "**/*.tsx",
     "next-env.d.ts",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-e2e/types/**/*.ts",
+    ".next-e2e/dev/types/**/*.ts",
+    ".next-deploy-check/types/**/*.ts",
+    ".next-deploy-check/dev/types/**/*.ts",
+    ".next-e2e-validation/types/**/*.ts",
+    ".next-e2e-validation/dev/types/**/*.ts",
+    ".next-e2e-validation2/types/**/*.ts",
+    ".next-e2e-validation2/dev/types/**/*.ts",
+    ".next-e2e-validation4/types/**/*.ts",
+    ".next-e2e-validation4/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

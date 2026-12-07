@@ -30,7 +30,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import PayablesPage from '@/app/(dashboard)/finance/payables/page';
 import { reportsApi } from '@/lib/api/aiApi';
-import { usePurchases } from '@/hooks/usePurchases';
 import { useCreateSupplierPayment } from '@/hooks/useFinance';
 
 jest.mock('@/lib/api/aiApi', () => ({
@@ -41,7 +40,6 @@ jest.mock('@/lib/api/aiApi', () => ({
   returnsApi: {},
 }));
 
-jest.mock('@/hooks/usePurchases');
 jest.mock('@/hooks/useFinance', () => ({
   useCreateSupplierPayment: jest.fn(),
 }));
@@ -50,7 +48,6 @@ jest.mock('@/components/ui/ToastProvider', () => ({
 }));
 
 const mockedGet = reportsApi.get as jest.MockedFunction<typeof reportsApi.get>;
-const mockedUsePurchases = usePurchases as jest.MockedFunction<typeof usePurchases>;
 const mockedUseCreateSupplierPayment =
   useCreateSupplierPayment as jest.MockedFunction<typeof useCreateSupplierPayment>;
 
@@ -71,7 +68,11 @@ function payable(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function report(rows: unknown[], totals: Record<string, unknown> = {}) {
+function report(
+  rows: unknown[],
+  totals: Record<string, unknown> = {},
+  purchaseOrders: unknown[] = [],
+) {
   const summed = rows.reduce<number>(
     (sum, row) => sum + Number((row as any).outstanding ?? 0),
     0,
@@ -85,6 +86,7 @@ function report(rows: unknown[], totals: Record<string, unknown> = {}) {
     asOf: '2026-10-13',
     columns: ['supplier', 'orderCount', 'orderTotal', 'paid', 'outstanding'],
     rows,
+    purchaseOrders,
     totals: {
       totalOutstanding: summed,
       overdueAmount: overdue,
@@ -107,13 +109,22 @@ function purchase(overrides: Record<string, unknown> = {}) {
 }
 
 function renderWith(rows: unknown[], purchases: unknown[] = []) {
-  mockedGet.mockResolvedValue(report(rows) as any);
-  mockedUsePurchases.mockReturnValue({
-    data: purchases,
-    isLoading: false,
-    error: null,
-    refetch: jest.fn(),
-  } as any);
+  const purchaseOrders = purchases
+    .map((order: any) => ({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      supplier: order.supplierName,
+      status: order.status,
+      orderTotal: Number(order.totalAmount ?? order.total ?? 0),
+      paid: Number(order.amountPaid ?? order.paid ?? 0),
+      outstanding: Number(order.totalAmount ?? order.total ?? 0)
+        - Number(order.amountPaid ?? order.paid ?? 0),
+      dueDate: order.dueDate ?? null,
+      overdue: false,
+    }))
+    .filter((order) => ['RECEIVED', 'PARTIALLY_RECEIVED'].includes(order.status)
+      && order.outstanding > 0);
+  mockedGet.mockResolvedValue(report(rows, {}, purchaseOrders) as any);
 
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -184,6 +195,27 @@ describe('Payables page — renders the balances the server computed', () => {
     expect(screen.getByText('Gamma')).toBeInTheDocument();
   });
 
+  it('lists each unpaid received purchase order with its balance', async () => {
+    renderWith([payable()], [
+      purchase({
+        id: 7,
+        orderNumber: 'PO-000007',
+        status: 'RECEIVED',
+        totalAmount: 50000,
+        amountPaid: 30000,
+      }),
+    ]);
+
+    const orderRow = await screen.findByRole(
+      'row',
+      { name: /PO-000007/ },
+      { timeout: 5000 },
+    );
+    expect(orderRow).toHaveTextContent('Acme Supplies');
+    expect(orderRow).toHaveTextContent(/20,000/);
+    expect(within(orderRow).getByRole('button', { name: 'Pay this order' })).toBeVisible();
+  });
+
   it('collapses several orders for one supplier into a single row', async () => {
     // The grouping is the server's job now: one row per supplier with the order
     // references listed beneath it.
@@ -201,7 +233,7 @@ describe('Payables page — renders the balances the server computed', () => {
     const rows = await screen.findAllByText('Mega Corp');
     expect(rows).toHaveLength(1);
 
-    const table = screen.getByRole('table');
+    const table = screen.getAllByRole('table')[0];
     expect(within(table).getByText(/50,000/)).toBeInTheDocument();
   });
 });
@@ -267,7 +299,7 @@ describe('Payables page — an order in transit is not a payable', () => {
     // No unpaid order was offered, and the form says so rather than silently
     // disabling itself.
     expect(
-      within(dialog).getByText(/not on the pages of the purchases list/i),
+      within(dialog).getByText(/no unpaid received purchase orders/i),
     ).toBeInTheDocument();
     expect(
       within(dialog).getByRole('button', { name: /^record payment$/i }),
@@ -307,7 +339,7 @@ describe('Payables page — an order in transit is not a payable', () => {
     const dialog = await screen.findByRole('dialog');
 
     expect(
-      within(dialog).getByText(/not on the pages of the purchases list/i),
+      within(dialog).getByText(/no unpaid received purchase orders/i),
     ).toBeInTheDocument();
   });
 });
@@ -387,13 +419,6 @@ describe('Payables page — loading and error states', () => {
     // A promise that has not settled yet: the page must show neither a table nor
     // an empty result while it is waiting.
     mockedGet.mockReturnValue(new Promise(() => {}) as any);
-    mockedUsePurchases.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: jest.fn(),
-    } as any);
-
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -408,13 +433,6 @@ describe('Payables page — loading and error states', () => {
 
   it('shows an error state when the report fails, and offers a retry', async () => {
     mockedGet.mockRejectedValue(new Error('Server unavailable') as any);
-    mockedUsePurchases.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-      refetch: jest.fn(),
-    } as any);
-
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>

@@ -95,6 +95,21 @@ describe('Payments page — reads the API instead of a hardcoded empty array', (
     expect(screen.getByText('Made (Out)')).toBeInTheDocument();
   });
 
+  it('uses the direction and linked party when legacy payment aliases are absent', async () => {
+    renderWith([
+      apiPayment({
+        type: undefined,
+        direction: 'OUT',
+        orderReference: undefined,
+        supplier: { companyName: 'Linked Supplier' },
+      }),
+    ]);
+
+    await screen.findByText('PAY-1791123285823-1');
+    expect(screen.getByText('Made (Out)')).toBeInTheDocument();
+    expect(screen.getByText('Linked Supplier')).toBeInTheDocument();
+  });
+
   it('shows the amount and the method', async () => {
     renderWith([apiPayment({ amount: 138000, paymentMethod: 'BANK' })]);
 

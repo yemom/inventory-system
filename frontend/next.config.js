@@ -5,6 +5,7 @@ const path = require('path');
 const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   // Windows sandboxed builds can reject parallel .next writes. Keep local
   // Windows builds serial while leaving Linux deployment builds parallel.
   experimental: {

@@ -1,6 +1,7 @@
 package com.inventory.backend.controller;
 
 import com.inventory.backend.dto.ApiResponse;
+import com.inventory.backend.dto.PaymentDTO;
 import com.inventory.backend.model.Payment;
 import com.inventory.backend.service.FinanceService;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +12,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,7 +38,8 @@ public class PaymentController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('PAYMENT_READ')")
-    public ResponseEntity<ApiResponse<Page<Payment>>> list(
+    @Transactional(readOnly = true)
+    public ResponseEntity<ApiResponse<Page<PaymentDTO>>> list(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String direction,
@@ -46,7 +49,7 @@ public class PaymentController {
             @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(ApiResponse.ok("Payments retrieved",
                 financeService.listPayments(startOf(from), endOf(to), direction, partyType,
-                        status, pageOf(page, size))));
+                        status, pageOf(page, size)).map(PaymentDTO::from)));
     }
 
     /**
@@ -58,7 +61,8 @@ public class PaymentController {
      */
     @PostMapping("/sales/{saleOrderId}")
     @PreAuthorize("hasAuthority('PAYMENT_CREATE')")
-    public ResponseEntity<ApiResponse<Payment>> recordForSale(
+    @Transactional
+    public ResponseEntity<ApiResponse<PaymentDTO>> recordForSale(
             @PathVariable Long saleOrderId,
             @RequestBody Map<String, Object> body) {
         Payment payment = financeService.recordSalePayment(
@@ -67,13 +71,14 @@ public class PaymentController {
                 string(body, "method"),
                 string(body, "reference"),
                 string(body, "notes"));
-        return ResponseEntity.ok(ApiResponse.ok("Payment recorded", payment));
+        return ResponseEntity.ok(ApiResponse.ok("Payment recorded", PaymentDTO.from(payment)));
     }
 
     /** Records money paid to a supplier against a purchase order. */
     @PostMapping("/purchases/{purchaseOrderId}")
     @PreAuthorize("hasAuthority('PAYMENT_CREATE')")
-    public ResponseEntity<ApiResponse<Payment>> recordForPurchase(
+    @Transactional
+    public ResponseEntity<ApiResponse<PaymentDTO>> recordForPurchase(
             @PathVariable Long purchaseOrderId,
             @RequestBody Map<String, Object> body) {
         Payment payment = financeService.recordSupplierPayment(
@@ -82,7 +87,7 @@ public class PaymentController {
                 string(body, "method"),
                 string(body, "reference"),
                 string(body, "notes"));
-        return ResponseEntity.ok(ApiResponse.ok("Supplier payment recorded", payment));
+        return ResponseEntity.ok(ApiResponse.ok("Supplier payment recorded", PaymentDTO.from(payment)));
     }
 
     /**
@@ -94,14 +99,15 @@ public class PaymentController {
      */
     @PostMapping("/refunds")
     @PreAuthorize("hasAuthority('PAYMENT_CREATE')")
-    public ResponseEntity<ApiResponse<Payment>> refund(@RequestBody Map<String, Object> body) {
+    @Transactional
+    public ResponseEntity<ApiResponse<PaymentDTO>> refund(@RequestBody Map<String, Object> body) {
         Object saleId = body.get("saleOrderId");
         Payment payment = financeService.recordRefund(
                 saleId == null ? null : Long.valueOf(String.valueOf(saleId)),
                 amount(body),
                 string(body, "method"),
                 string(body, "notes"));
-        return ResponseEntity.ok(ApiResponse.ok("Refund recorded", payment));
+        return ResponseEntity.ok(ApiResponse.ok("Refund recorded", PaymentDTO.from(payment)));
     }
 
     private static BigDecimal amount(Map<String, Object> body) {

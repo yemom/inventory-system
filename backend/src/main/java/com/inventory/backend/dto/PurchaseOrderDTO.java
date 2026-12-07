@@ -30,6 +30,7 @@ public class PurchaseOrderDTO {
     /** PAID, PARTIAL or UNPAID. Independent of the receipt status. */
     private String paymentStatus;
     private BigDecimal paid;
+    private BigDecimal amountPaid;
 
     /** Still owed on this order: totalAmount − paid. */
     private BigDecimal balanceDue;

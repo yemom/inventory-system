@@ -123,10 +123,10 @@ class ReturnsAndExpensesIntegrationTest extends BaseIntegrationTest {
         assertEquals(0, new BigDecimal("200.00").compareTo(summary.cashRefunded()),
                 "the refund must appear as cash leaving the business");
         // 1000 collected on the sale; 200 of it then went back out as a refund.
-        assertEquals(0, new BigDecimal("1000.00").compareTo(summary.cashReceived()),
+        assertEquals(0, new BigDecimal("1150.00").compareTo(summary.cashReceived()),
                 "the sale itself was paid in cash");
-        assertEquals(0, new BigDecimal("800.00").compareTo(summary.netCashFlow()),
-                "1000 received less 200 refunded");
+        assertEquals(0, new BigDecimal("950.00").compareTo(summary.netCashFlow()),
+                "1150 received less 200 refunded");
         // Revenue was reduced by the return document alone. The refund is the
         // cash side of the same event and must not reduce it a second time.
         assertEquals(0, new BigDecimal("800.00").compareTo(summary.netSales()));

@@ -33,8 +33,6 @@ interface PurchaseLine {
   unitCost: number;
 }
 
-type PaymentStatus = "paid" | "partial" | "unpaid";
-
 /* =========================================================
    Page
 ========================================================= */
@@ -65,13 +63,7 @@ export default function NewPurchasePage() {
 
   const [warehouseId, setWarehouseId] = useState("");
 
-  const [orderDate, setOrderDate] = useState(
-    new Date().toISOString().slice(0, 10),
-  );
-
-  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("unpaid");
-
-  const [notes, setNotes] = useState("");
+  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState("");
 
   const [lines, setLines] = useState<PurchaseLine[]>([]);
 
@@ -287,16 +279,6 @@ export default function NewPurchasePage() {
     }
 
     /* -----------------------------------------------------
-       Validate date
-    ----------------------------------------------------- */
-
-    if (!orderDate) {
-      toast("error", "Date required", "Select the purchase date.");
-
-      return;
-    }
-
-    /* -----------------------------------------------------
        Validate products
     ----------------------------------------------------- */
 
@@ -358,13 +340,6 @@ export default function NewPurchasePage() {
 
     /* -----------------------------------------------------
        Find warehouse
-
-       We use the warehouse here for validation and
-       future backend support.
-
-       IMPORTANT:
-       The current backend purchase request does not
-       accept warehouseId yet.
     ----------------------------------------------------- */
 
     const warehouse = warehouses.find(
@@ -381,27 +356,11 @@ export default function NewPurchasePage() {
       return;
     }
 
-    /* -----------------------------------------------------
-       Current backend purchase payload
-
-       Supported fields:
-
-       supplierName
-       status
-       items[]
-
-       The current backend does NOT accept:
-
-       warehouseId
-       paymentStatus
-       orderDate
-       notes
-    ----------------------------------------------------- */
-
     const payload = {
+      supplierId: Number(supplier.id),
       supplierName,
-      status: "RECEIVED",
-      paymentStatus: paymentStatus.toUpperCase(), // PAID | PARTIAL | UNPAID
+      warehouseId: Number(warehouse.id),
+      expectedDeliveryDate: expectedDeliveryDate || undefined,
 
       items: lines.map((line) => ({
         productId: Number(line.productId),
@@ -422,8 +381,8 @@ export default function NewPurchasePage() {
 
       toast(
         "success",
-        "Purchase recorded",
-        `${reference} was successfully saved and stock was updated.`,
+        "Purchase order created",
+        `${reference} was saved. Inventory changes when the order is received.`,
       );
 
       router.push("/purchases");
@@ -489,7 +448,7 @@ export default function NewPurchasePage() {
 
       <PageHeader
         title="New Purchase Order"
-        subtitle="Record goods received from a supplier and update inventory."
+        subtitle="Create an order for a supplier. Stock is updated only after the goods are received."
       />
 
       {/* ===================================================
@@ -544,14 +503,13 @@ export default function NewPurchasePage() {
             required
           />
 
-          {/* Purchase date */}
+          {/* Expected delivery date */}
 
           <Input
-            label="Purchase Date"
+            label="Expected Delivery Date"
             type="date"
-            value={orderDate}
-            onChange={(event) => setOrderDate(event.target.value)}
-            required
+            value={expectedDeliveryDate}
+            onChange={(event) => setExpectedDeliveryDate(event.target.value)}
           />
         </div>
 
@@ -686,46 +644,10 @@ export default function NewPurchasePage() {
         </div>
 
         {/* =================================================
-            Payment + notes
+            Summary
         ================================================= */}
-
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <div className="space-y-4">
-            <Select
-              label="Payment Status"
-              options={[
-                {
-                  value: "unpaid",
-                  label: "Unpaid",
-                },
-                {
-                  value: "partial",
-                  label: "Partially Paid",
-                },
-                {
-                  value: "paid",
-                  label: "Paid",
-                },
-              ]}
-              value={paymentStatus}
-              onChange={(event) =>
-                setPaymentStatus(event.target.value as PaymentStatus)
-              }
-            />
-
-            <Input
-              label="Notes"
-              placeholder="Purchase notes"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-            />
-          </div>
-
-          {/* =================================================
-              Summary
-          ================================================= */}
-
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-5 dark:border-gray-700 dark:bg-gray-700/40">
+        <div className="flex justify-end">
+          <div className="w-full max-w-sm rounded-xl border border-gray-200 bg-gray-50 p-5 dark:border-gray-700 dark:bg-gray-700/40">
             <div className="flex justify-between text-sm">
               <span>Total Products</span>
 

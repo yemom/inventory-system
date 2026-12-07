@@ -5,8 +5,8 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Package, Warehouse, ShoppingCart, TruckIcon,
   Users, Building2, DollarSign, BarChart3, Shield, Settings,
-  ChevronDown, ChevronRight, Menu, X, Activity, Tag, Sparkles,
-  BookOpen,
+  ChevronDown, ChevronRight, Menu, X, Activity, Sparkles,
+  BookOpen, Factory,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth/AuthProvider';
@@ -71,6 +71,9 @@ const navItems: NavItem[] = [
       { label: 'Suppliers', href: '/suppliers', anyOf: ['SUPPLIER_READ'] },
     ],
   },
+  { label: 'Human Resources', href: '/hr', icon: <Users size={18} />, anyOf: ['STAFF_VIEW', 'USER_READ', 'PAYROLL_SUMMARY_VIEW'] },
+  { label: 'CRM & Advanced Sales', href: '/crm', icon: <Building2 size={18} />, anyOf: ['CUSTOMER_READ', 'SALE_READ'] },
+  { label: 'Manufacturing', href: '/manufacturing', icon: <Factory size={18} />, anyOf: ['INVENTORY_READ'] },
   {
     // Split so that a Manager or Accountant sees money but not necessarily the
     // P&L; previously the whole group shared one role list.

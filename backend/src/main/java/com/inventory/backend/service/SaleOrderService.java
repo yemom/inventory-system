@@ -654,10 +654,16 @@ public class SaleOrderService {
             throw new IllegalArgumentException("The order discount cannot exceed the subtotal.");
         }
         enforceDiscountLimit(order.getDiscount(), subtotal, context, "Order discount");
-        if (order.getTax().signum() < 0) {
-            throw new IllegalArgumentException("Tax cannot be negative.");
+        BigDecimal taxableAmount = subtotal.subtract(order.getDiscount());
+        BigDecimal expectedTax = context.taxEnabled()
+                ? taxableAmount.multiply(context.taxRate()).setScale(2, java.math.RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(2, java.math.RoundingMode.HALF_UP);
+        if (req.getTax() != null && req.getTax().compareTo(expectedTax) != 0) {
+            throw new BusinessRuleViolationException("POS_TAX_MISMATCH",
+                    "The tax amount changed. Refresh the POS and retry the sale.");
         }
-        BigDecimal payable = subtotal.subtract(order.getDiscount()).add(order.getTax());
+        order.setTax(expectedTax);
+        BigDecimal payable = taxableAmount.add(expectedTax);
         order.setFinalAmount(payable);
         order.setCostOfGoodsSold(cogs);
 

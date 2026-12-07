@@ -1,7 +1,7 @@
 'use client';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Eye, Trash2 } from 'lucide-react';
+import { Plus, Eye, CheckCircle, PackageCheck, XCircle } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import Badge from '@/components/ui/Badge';
@@ -10,13 +10,19 @@ import Modal from '@/components/ui/Modal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ErrorState from '@/components/ui/ErrorState';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { usePurchases, useDeletePurchase } from '@/hooks/usePurchases';
+import {
+  useApprovePurchase,
+  useCancelPurchase,
+  usePurchases,
+  useReceivePurchase,
+} from '@/hooks/usePurchases';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { PurchaseOrder } from '@/lib/api/purchasesApi';
 
-const statusVariant: Record<string, 'success' | 'info' | 'default' | 'danger'> = {
+const statusVariant: Record<string, 'success' | 'info' | 'default' | 'danger' | 'warning'> = {
   received: 'success', ordered: 'info', draft: 'default', cancelled: 'danger',
   PAID: 'success', PENDING: 'info', CANCELLED: 'danger', RECEIVED: 'success',
+  ORDERED: 'info', DRAFT: 'default', PARTIALLY_RECEIVED: 'warning',
 };
 const payVariant: Record<string, 'success' | 'warning' | 'danger'> = {
   paid: 'success', partial: 'warning', unpaid: 'danger',
@@ -26,23 +32,67 @@ const payVariant: Record<string, 'success' | 'warning' | 'danger'> = {
 export default function PurchasesPage() {
   const router = useRouter();
   const { data: purchases = [], isLoading, error, refetch } = usePurchases();
-  const deletePurchase = useDeletePurchase();
+  const approvePurchase = useApprovePurchase();
+  const cancelPurchase = useCancelPurchase();
+  const receivePurchase = useReceivePurchase();
   const { toast } = useToast();
   const [viewOrder, setViewOrder] = useState<PurchaseOrder | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<PurchaseOrder | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<PurchaseOrder | null>(null);
+  const [receiveTarget, setReceiveTarget] = useState<PurchaseOrder | null>(null);
 
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    try { await deletePurchase.mutateAsync(String(deleteTarget.id)); toast('success', 'Order deleted'); }
-    catch { toast('error', 'Delete failed'); }
-    finally { setDeleteTarget(null); }
+  const confirmCancel = async () => {
+    if (!cancelTarget) return;
+    try {
+      await cancelPurchase.mutateAsync({ id: cancelTarget.id });
+      toast('success', 'Purchase order cancelled');
+    } catch (error) {
+      const message =
+        (error as any)?.response?.data?.message ??
+        (error as any)?.response?.data?.error ??
+        (error as any)?.message ??
+        'Unable to cancel this purchase order.';
+      toast('error', 'Cancellation failed', String(message));
+    } finally {
+      setCancelTarget(null);
+    }
+  };
+
+  const confirmReceive = async () => {
+    if (!receiveTarget) return;
+    try {
+      await receivePurchase.mutateAsync(receiveTarget.id);
+      toast('success', 'Goods received', `${receiveTarget.orderNumber} updated inventory.`);
+    } catch (error) {
+      const message =
+        (error as any)?.response?.data?.message ??
+        (error as any)?.response?.data?.error ??
+        (error as any)?.message ??
+        'Unable to receive this purchase order.';
+      toast('error', 'Receiving failed', String(message));
+    } finally {
+      setReceiveTarget(null);
+    }
+  };
+
+  const approveOrder = async (order: PurchaseOrder) => {
+    try {
+      await approvePurchase.mutateAsync({ id: order.id });
+      toast('success', 'Purchase order approved', `${order.orderNumber} is ready for receiving.`);
+    } catch (error) {
+      const message =
+        (error as any)?.response?.data?.message ??
+        (error as any)?.response?.data?.error ??
+        (error as any)?.message ??
+        'Unable to approve this purchase order.';
+      toast('error', 'Approval failed', String(message));
+    }
   };
 
   const columns: Column<any>[] = [
-    { key: 'reference', label: 'Reference', render: v => <span className="font-mono text-xs font-semibold text-emerald-600">{String(v)}</span> },
+    { key: 'orderNumber', label: 'Reference', render: (v, row) => <span className="font-mono text-xs font-semibold text-emerald-600">{String(v ?? row.reference ?? row.id)}</span> },
     { key: 'supplierName', label: 'Supplier' },
     { key: 'date', label: 'Date', render: v => formatDate(String(v || '')) },
-    { key: 'total', label: 'Total', render: v => <span className="font-semibold">{formatCurrency(Number(v))}</span> },
+    { key: 'totalAmount', label: 'Total', render: (v, row) => <span className="font-semibold">{formatCurrency(Number(v ?? row.total ?? 0))}</span> },
     { key: 'paymentStatus', label: 'Payment', render: v => <Badge variant={payVariant[String(v)] ?? 'default'}>{String(v)}</Badge> },
     { key: 'status', label: 'Status', render: v => <Badge variant={statusVariant[String(v)] ?? 'default'}>{String(v)}</Badge> },
   ];
@@ -64,9 +114,21 @@ export default function PurchasesPage() {
             <button onClick={() => setViewOrder(row as unknown as PurchaseOrder)} aria-label={`View order ${(row as any).orderNumber ?? ''}`} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 hover:text-emerald-600">
               <Eye size={15} />
             </button>
-            <button onClick={() => setDeleteTarget(row as unknown as PurchaseOrder)} aria-label={`Cancel order ${(row as any).orderNumber ?? ''}`} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 hover:text-red-600">
-              <Trash2 size={15} />
-            </button>
+            {String((row as any).status).toUpperCase() === 'DRAFT' && (
+              <Button size="sm" variant="outline" loading={approvePurchase.isPending} onClick={() => void approveOrder(row as PurchaseOrder)}>
+                <CheckCircle size={14} /> Approve
+              </Button>
+            )}
+            {['ORDERED', 'PARTIALLY_RECEIVED'].includes(String((row as any).status).toUpperCase()) && (
+              <Button size="sm" variant="outline" onClick={() => setReceiveTarget(row as PurchaseOrder)}>
+                <PackageCheck size={14} /> Receive
+              </Button>
+            )}
+            {['DRAFT', 'ORDERED'].includes(String((row as any).status).toUpperCase()) && (
+              <button onClick={() => setCancelTarget(row as PurchaseOrder)} aria-label={`Cancel order ${(row as any).orderNumber ?? ''}`} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 hover:text-red-600">
+                <XCircle size={15} />
+              </button>
+            )}
           </div>
         )}
       />
@@ -103,7 +165,8 @@ export default function PurchasesPage() {
           </div>
         )}
       </Modal>
-      <ConfirmDialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} title="Delete PO" message={`Delete PO ${deleteTarget?.reference}?`} confirmLabel="Delete" loading={deletePurchase.isPending} />
+      <ConfirmDialog open={!!cancelTarget} onClose={() => setCancelTarget(null)} onConfirm={confirmCancel} title="Cancel Purchase Order" message={`Cancel ${cancelTarget?.orderNumber ?? cancelTarget?.reference}? This cannot be undone.`} confirmLabel="Cancel order" loading={cancelPurchase.isPending} />
+      <ConfirmDialog open={!!receiveTarget} onClose={() => setReceiveTarget(null)} onConfirm={confirmReceive} title="Receive Purchase Order" message={`Receive the remaining goods on ${receiveTarget?.orderNumber}? This updates inventory and accounting.`} confirmLabel="Receive goods" loading={receivePurchase.isPending} />
     </div>
   );
 }

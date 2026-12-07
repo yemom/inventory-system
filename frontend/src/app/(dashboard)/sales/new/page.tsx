@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle, Plus, Trash2 } from "lucide-react";
 
 import PageHeader from "@/components/ui/PageHeader";
@@ -45,6 +45,15 @@ export default function NewSalePage() {
 
   const { data: warehouses = [], isLoading: warehousesLoading } =
     useWarehouses();
+  const {
+    data: posContext,
+    isLoading: posContextLoading,
+    error: posContextError,
+    refetch: refetchPosContext,
+  } = useQuery({
+    queryKey: ["sales", "pos-context"],
+    queryFn: salesApi.posContext,
+  });
 
   // --------------------------------------------------
   // Form state
@@ -118,7 +127,7 @@ export default function NewSalePage() {
   // Loading state
   // --------------------------------------------------
 
-  const loading = productsLoading || customersLoading || warehousesLoading;
+  const loading = productsLoading || customersLoading || warehousesLoading || posContextLoading;
 
   // --------------------------------------------------
   // Add product line
@@ -261,7 +270,12 @@ export default function NewSalePage() {
 
   const safeDiscount = Math.min(Math.max(0, Number(discount) || 0), subtotal);
 
-  const finalTotal = Math.max(0, subtotal - safeDiscount);
+  const taxableTotal = Math.max(0, subtotal - safeDiscount);
+  const taxRate = Number(posContext?.taxRate ?? 0);
+  const taxAmount = posContext?.taxEnabled
+    ? Math.round((taxableTotal * taxRate + Number.EPSILON) * 100) / 100
+    : 0;
+  const finalTotal = taxableTotal + taxAmount;
 
   const totalUnits = useMemo(() => {
     return lines.reduce((total, line) => total + line.quantity, 0);
@@ -275,6 +289,14 @@ export default function NewSalePage() {
     event.preventDefault();
 
     if (submitting) {
+      return;
+    }
+    if (!posContext) {
+      toast(
+        "error",
+        "POS context unavailable",
+        "Tax and selling context could not be resolved. Refresh the page and retry.",
+      );
       return;
     }
 
@@ -337,23 +359,6 @@ export default function NewSalePage() {
       );
       return;
     }
-
-    /*
-     * IMPORTANT:
-     *
-     * Current backend sale request accepts:
-     *
-     * customerName
-     * discount
-     * paymentMethod
-     * paymentStatus
-     * items[]
-     *
-     * The current backend does NOT accept warehouseId.
-     *
-     * Therefore warehouseId is used by the UI for
-     * validation/selection, but is not sent here.
-     */
 
     const payload = {
       customerName,
@@ -448,6 +453,14 @@ export default function NewSalePage() {
         onSubmit={handleSubmit}
         className="space-y-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800"
       >
+        {posContextError && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+            <span>Tax and selling context could not be loaded.</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => void refetchPosContext()}>
+              Retry
+            </Button>
+          </div>
+        )}
         {/* Customer / Warehouse / Payment */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {/* Customer */}
@@ -692,6 +705,12 @@ export default function NewSalePage() {
               <span>Discount</span>
 
               <strong>{formatCurrency(safeDiscount)}</strong>
+            </div>
+
+            <div className="mt-3 flex justify-between text-sm">
+              <span>{posContext?.taxEnabled ? `VAT (${Math.round(taxRate * 100)}%)` : "VAT"}</span>
+
+              <strong>{formatCurrency(taxAmount)}</strong>
             </div>
 
             <div className="mt-4 flex items-center justify-between border-t pt-4">

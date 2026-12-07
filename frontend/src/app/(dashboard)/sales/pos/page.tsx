@@ -100,7 +100,14 @@ export default function POSPage() {
   const [contextError, setContextError] = useState<string | null>(null);
 
   const resolvedWarehouseId = context?.warehouse?.id ? Number(context.warehouse.id) : undefined;
-  const { data: products = [], isLoading: loadingProducts } = useProducts(
+  const {
+    data: products = [],
+    isLoading: loadingProducts,
+    isError: productsFailed,
+    error: productsError,
+    isFetching: fetchingProducts,
+    refetch: refetchProducts,
+  } = useProducts(
     resolvedWarehouseId,
     resolvedWarehouseId !== undefined && Number.isFinite(resolvedWarehouseId),
   );
@@ -110,7 +117,6 @@ export default function POSPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [chapaEmail, setChapaEmail] = useState("");
   const [discountPercent, setDiscountPercent] = useState<number>(0);
-  const [taxEnabled, setTaxEnabled] = useState<boolean>(true);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [tenderedAmount, setTenderedAmount] = useState<string>("");
   const [receiptOrder, setReceiptOrder] = useState<ReceiptOrder | null>(null);
@@ -129,7 +135,6 @@ export default function POSPage() {
       const posContext = await salesApi.posContext();
       setContext(posContext);
       setContextError(null);
-      if (posContext.taxEnabled === false) setTaxEnabled(false);
     } catch (error: unknown) {
       const e = error as {
         response?: { data?: { message?: string; code?: string } };
@@ -162,7 +167,8 @@ export default function POSPage() {
     return products.filter((product) => {
       const name = product.name?.toLowerCase() ?? "";
       const sku = product.sku?.toLowerCase() ?? "";
-      const matchesSearch = !q || name.includes(q) || sku.includes(q);
+      const barcode = product.barcode?.toLowerCase() ?? "";
+      const matchesSearch = !q || name.includes(q) || sku.includes(q) || barcode.includes(q);
       const matchesCategory =
         selectedCategory === "All" || product.categoryName === selectedCategory;
       return matchesSearch && matchesCategory && product.active === true;
@@ -228,7 +234,7 @@ export default function POSPage() {
   };
 
   // Tax rate is supplied by the backend POS context, never guessed here.
-  const taxRate = context?.taxEnabled === false ? 0 : Number(context?.taxRate ?? 0.15);
+  const taxRate = Number(context?.taxRate ?? 0);
   const maxDiscountPercent = canOverrideDiscount
     ? 100
     : Number(context?.config?.maxDiscountPercent ?? 15);
@@ -243,8 +249,8 @@ export default function POSPage() {
   );
   const discountAmount = (subtotal * discountPercent) / 100;
   const taxableAmount = Math.max(0, subtotal - discountAmount);
-  const taxAmount = taxEnabled && context?.taxEnabled !== false
-    ? taxableAmount * Number(taxRate)
+  const taxAmount = context?.taxEnabled
+    ? Math.round((taxableAmount * taxRate + Number.EPSILON) * 100) / 100
     : 0;
   const total = taxableAmount + taxAmount;
   const tendered = Number.parseFloat(tenderedAmount) || 0;
@@ -305,7 +311,6 @@ export default function POSPage() {
       try {
         const created = await salesApi.create({
           discount: discountAmount,
-          tax: taxAmount,
           paymentMethod: "CHAPA",
           paymentStatus: "UNPAID",
           idempotencyKey: idempotencyKey.current,
@@ -344,7 +349,6 @@ export default function POSPage() {
       setSubmitting(true);
       const created = await salesApi.create({
         discount: discountAmount,
-        tax: taxAmount,
         paymentMethod: PAYMENT_METHOD_API[paymentMethod],
         paymentStatus: "PAID",
         amountReceived: paymentMethod === "cash" ? tendered : total,
@@ -383,8 +387,8 @@ export default function POSPage() {
         total: Number(created?.finalAmount ?? created?.total ?? total),
         paymentMethod,
         paymentStatus: created?.paymentStatus ?? "PAID",
-        tendered: paymentMethod === "cash" ? tendered : Number(created?.finalAmount ?? total),
-        change: paymentMethod === "cash" ? change : 0,
+        tendered: Number(created?.amountReceived ?? (paymentMethod === "cash" ? tendered : total)),
+        change: Number(created?.changeAmount ?? (paymentMethod === "cash" ? change : 0)),
       });
 
       toast("success", "Sale completed", `Transaction ${reference} saved.`);
@@ -503,6 +507,21 @@ export default function POSPage() {
                 type="text"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  const query = search.trim().toLowerCase();
+                  if (!query) return;
+                  const scannedProduct = products.find((product) => {
+                    if (!product.active) return false;
+                    return product.barcode?.trim().toLowerCase() === query
+                      || product.sku?.trim().toLowerCase() === query;
+                  });
+                  if (scannedProduct) {
+                    event.preventDefault();
+                    addToCart(scannedProduct);
+                    setSearch("");
+                  }
+                }}
                 placeholder="Search by product name, SKU, or barcode..."
                 className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-10 pr-4 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
               />
@@ -530,6 +549,21 @@ export default function POSPage() {
               Array.from({ length: 8 }).map((_, index) => (
                 <div key={index} className="h-36 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />
               ))
+            ) : productsFailed && products.length === 0 ? (
+              <div className="col-span-full flex flex-col items-center gap-3 py-16 text-center">
+                <p className="text-sm text-red-600 dark:text-red-400">
+                  {productsError instanceof Error ? productsError.message : "Products could not be loaded."}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void refetchProducts()}
+                  disabled={fetchingProducts}
+                >
+                  {fetchingProducts ? "Retrying..." : "Retry loading products"}
+                </Button>
+              </div>
             ) : filteredProducts.length === 0 ? (
               <div className="col-span-full py-16 text-center text-gray-400">
                 No products match your search or filter.
@@ -698,15 +732,11 @@ export default function POSPage() {
             </div>
 
             <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-400">
-              <label className="flex cursor-pointer items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={taxEnabled && context?.taxEnabled !== false}
-                  onChange={(event) => setTaxEnabled(event.target.checked)}
-                  className="h-3.5 w-3.5 rounded text-blue-600 focus:ring-blue-500"
-                />
-                <span>Include VAT ({Math.round(Number(taxRate) * 100)}%)</span>
-              </label>
+              <span>
+                {context?.taxEnabled
+                  ? `VAT (${Math.round(taxRate * 100)}%)`
+                  : "VAT disabled by organization"}
+              </span>
               <span className="font-medium">{formatCurrency(taxAmount)}</span>
             </div>
 
@@ -853,7 +883,7 @@ export default function POSPage() {
               <div className="flex justify-between border-t pt-1 font-sans text-sm font-bold">
                 <span>TOTAL:</span><span>{formatCurrency(receiptOrder.total)}</span>
               </div>
-              {paymentMethod === "cash" && receiptOrder.change > 0 && (
+              {receiptOrder.paymentMethod === "cash" && receiptOrder.change > 0 && (
                 <div className="flex justify-between pt-1 text-emerald-600">
                   <span>Change Given:</span><span>{formatCurrency(receiptOrder.change)}</span>
                 </div>

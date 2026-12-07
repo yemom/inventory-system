@@ -54,6 +54,11 @@ public class InventoryIntegrityInitializer {
                             UPDATE sale_orders SET version = 0 WHERE version IS NULL;
                             ALTER TABLE sale_orders ALTER COLUMN version SET DEFAULT 0;
                         END IF;
+                        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'purchase_orders' AND column_name = 'landed_cost_total') THEN
+                            UPDATE purchase_orders SET landed_cost_total = 0 WHERE landed_cost_total IS NULL;
+                            ALTER TABLE purchase_orders ALTER COLUMN landed_cost_total SET DEFAULT 0;
+                            ALTER TABLE purchase_orders ALTER COLUMN landed_cost_total SET NOT NULL;
+                        END IF;
                     END $$
                     """);
         } catch (Exception exception) {

@@ -88,7 +88,7 @@ class SalesPersistenceIntegrationTest extends BaseIntegrationTest {
         // 90.0000 and 90.00 are the same amount.
         assertEquals(0, new BigDecimal("90.00").compareTo(line.getUnitCost()),
                 "the cost must be frozen at the moment of sale, not read from the product later");
-        assertEquals(0, new BigDecimal("600.00").compareTo(stored.getFinalAmount()));
+        assertEquals(0, new BigDecimal("690.00").compareTo(stored.getFinalAmount()));
         assertEquals(0, new BigDecimal("360.00").compareTo(stored.getCostOfGoodsSold()));
 
         assertEquals(96, quantityOnHand(), "the goods must leave the warehouse");
@@ -116,7 +116,7 @@ class SalesPersistenceIntegrationTest extends BaseIntegrationTest {
                 "an unpaid sale is still revenue");
         assertEquals(0, BigDecimal.ZERO.compareTo(summary.cashReceived()),
                 "an unpaid sale is not cash, and must not be reported as cash");
-        assertEquals(0, new BigDecimal("300.00").compareTo(summary.accountsReceivable()),
+        assertEquals(0, new BigDecimal("345.00").compareTo(summary.accountsReceivable()),
                 "the unpaid amount is a receivable");
         assertEquals(0, BigDecimal.ZERO.compareTo(summary.netCashFlow()));
         assertNotNull(sale);
@@ -153,8 +153,8 @@ class SalesPersistenceIntegrationTest extends BaseIntegrationTest {
         FinancialSummary summary = calculations.summarise(
                 LocalDate.now().minusDays(1), LocalDate.now());
         assertEquals(0, new BigDecimal("250.00").compareTo(summary.cashReceived()),
-                "250 of cash against a 600 invoice");
-        assertEquals(0, new BigDecimal("350.00").compareTo(summary.accountsReceivable()));
+                "250 of cash against a 690 invoice");
+        assertEquals(0, new BigDecimal("440.00").compareTo(summary.accountsReceivable()));
     }
 
     @Test
@@ -218,7 +218,7 @@ class SalesPersistenceIntegrationTest extends BaseIntegrationTest {
                             .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
                     assertTrue(body.contains("\"unitCost\":90.0"),
                             "the stored cost must be readable back; was: " + body);
-                    assertTrue(body.contains("\"finalAmount\":300.0"),
+                    assertTrue(body.contains("\"finalAmount\":345.0"),
                             "the stored total must be readable back; was: " + body);
                 });
     }

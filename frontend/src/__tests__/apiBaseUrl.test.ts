@@ -10,8 +10,17 @@
 describe('API base URL resolution', () => {
   const originalLocation = window.location;
   const originalNodeEnv = process.env.NODE_ENV;
-  const setNodeEnv = (value: string) => {
-    (process.env as Record<string, string | undefined>).NODE_ENV = value;
+  const setNodeEnv = (value: string | undefined) => {
+    // NODE_ENV is typed as string | undefined and is read-only in the Next.js
+    // types. Assigning undefined would store the literal "undefined", so delete
+    // it instead when restoring. The cast is the same mutable-env view used by
+    // the original helper (no `any`).
+    const env = process.env as Record<string, string | undefined>;
+    if (value === undefined) {
+      delete env.NODE_ENV;
+    } else {
+      env.NODE_ENV = value;
+    }
   };
   const originalApiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
   const originalInternal = process.env.API_INTERNAL_BASE_URL;
