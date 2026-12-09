@@ -38,6 +38,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @org.springframework.beans.factory.annotation.Value("${rate-limit.enabled:true}")
     private boolean rateLimitEnabled;
 
+    @org.springframework.beans.factory.annotation.Value("${rate-limit.trust-proxy-headers:false}")
+    private boolean trustProxyHeaders;
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
@@ -123,8 +126,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
             case LOGIN, SIGNUP -> "rate:" + type.name().toLowerCase() + ":ip:" + ip;
             case API, REPORTS -> {
                 Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-                if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof String username) {
-                    yield "rate:" + type.name().toLowerCase() + ":user:" + username;
+                if (auth != null
+                        && auth.isAuthenticated()
+                        && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
+                    Object principal = auth.getPrincipal();
+                    String identity = (principal instanceof org.springframework.security.core.userdetails.UserDetails ud)
+                            ? ud.getUsername()
+                            : auth.getName();
+                    if (identity != null && !identity.isBlank()) {
+                        yield "rate:" + type.name().toLowerCase() + ":user:" + identity;
+                    }
                 }
                 // Fall back to IP if not authenticated
                 yield "rate:" + type.name().toLowerCase() + ":ip:" + ip;
@@ -133,13 +144,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private String getClientIp(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isBlank()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
-        String xRealIp = request.getHeader("X-Real-IP");
-        if (xRealIp != null && !xRealIp.isBlank()) {
-            return xRealIp;
+        if (trustProxyHeaders) {
+            String xForwardedFor = request.getHeader("X-Forwarded-For");
+            if (xForwardedFor != null && !xForwardedFor.isBlank()) {
+                return xForwardedFor.split(",")[0].trim();
+            }
+            String xRealIp = request.getHeader("X-Real-IP");
+            if (xRealIp != null && !xRealIp.isBlank()) {
+                return xRealIp.trim();
+            }
         }
         return request.getRemoteAddr();
     }

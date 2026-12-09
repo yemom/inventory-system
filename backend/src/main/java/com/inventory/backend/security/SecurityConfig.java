@@ -171,10 +171,10 @@ public class SecurityConfig {
                                 .authenticationProvider(authenticationProvider())
 
                                 // -------------------------------------------------
-                                // RATE LIMIT FILTER (before JWT auth)
+                                // JWT FILTER
                                 // -------------------------------------------------
                                 .addFilterBefore(
-                                                rateLimitFilter,
+                                                jwtAuthFilter,
                                                 UsernamePasswordAuthenticationFilter.class)
 
                                 // -------------------------------------------------
@@ -190,11 +190,13 @@ public class SecurityConfig {
                                 .addFilterAfter(branchFilter, TenantFilter.class)
 
                                 // -------------------------------------------------
-                                // JWT FILTER
+                                // RATE LIMIT FILTER (after JWT & tenant resolution so
+                                // authenticated requests are throttled per user while
+                                // anonymous auth endpoints remain throttled per IP)
                                 // -------------------------------------------------
-                                .addFilterBefore(
-                                                jwtAuthFilter,
-                                                UsernamePasswordAuthenticationFilter.class);
+                                .addFilterAfter(
+                                                rateLimitFilter,
+                                                BranchFilter.class);
 
                 return http.build();
         }

@@ -38,7 +38,7 @@ public class AuthController {
     private final AuditLogService auditLogService;
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody AuthRequest request) {
+    public ResponseEntity<?> login(@Valid @RequestBody AuthRequest request) {
         String identifier = request.getIdentifier();
 
         try {

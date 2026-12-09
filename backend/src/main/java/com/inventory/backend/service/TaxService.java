@@ -387,16 +387,42 @@ public class TaxService {
                 .map(this::toDto).toList();
     }
 
+    private static final Set<String> ALLOWED_RECEIPT_EXTENSIONS = Set.of("pdf", "png", "jpg", "jpeg", "webp");
+    private static final Set<String> ALLOWED_RECEIPT_CONTENT_TYPES = Set.of(
+            "application/pdf", "image/png", "image/jpeg", "image/webp");
+
     @Transactional
     public ReceiptUploadDTO saveReceipt(MultipartFile file, BigDecimal amount, String treatment,
                                          boolean taxInclusive, String receiptName, String vendorName,
                                          String notes, LocalDate receiptDate) throws IOException {
-        String uploadDir = System.getProperty("user.home") + "/stockflow-uploads/receipts";
-        Files.createDirectories(Paths.get(uploadDir));
-        String originalName = file.getOriginalFilename() == null ? "receipt" : file.getOriginalFilename();
-        String safeFileName = System.currentTimeMillis() + "_"
-                + originalName.replaceAll("[^a-zA-Z0-9._-]", "_");
-        Path filePath = Paths.get(uploadDir, safeFileName);
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("A non-empty receipt file is required.");
+        }
+        String originalName = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
+        int dotIdx = originalName.lastIndexOf('.');
+        String ext = dotIdx >= 0 && dotIdx < originalName.length() - 1
+                ? originalName.substring(dotIdx + 1).toLowerCase(Locale.ROOT)
+                : "";
+        if (!ALLOWED_RECEIPT_EXTENSIONS.contains(ext)) {
+            throw new IllegalArgumentException(
+                    "Unsupported receipt file type. Allowed extensions: pdf, png, jpg, jpeg, webp.");
+        }
+        String contentType = file.getContentType();
+        if (contentType != null && !contentType.isBlank()
+                && !ALLOWED_RECEIPT_CONTENT_TYPES.contains(contentType.toLowerCase(Locale.ROOT))) {
+            throw new IllegalArgumentException(
+                    "Unsupported receipt content type. Allowed types: application/pdf, image/png, image/jpeg, image/webp.");
+        }
+
+        Path uploadRoot = Paths.get(System.getProperty("user.home"), "stockflow-uploads", "receipts")
+                .toAbsolutePath().normalize();
+        Files.createDirectories(uploadRoot);
+        String sanitized = originalName.replaceAll("[^a-zA-Z0-9._-]", "_");
+        String safeFileName = System.currentTimeMillis() + "_" + sanitized;
+        Path filePath = uploadRoot.resolve(safeFileName).normalize();
+        if (!filePath.startsWith(uploadRoot)) {
+            throw new IllegalArgumentException("Invalid receipt file path.");
+        }
         Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
 
         TaxCalculationDTO calc = calculateReceipt(amount, treatment, taxInclusive, receiptName);

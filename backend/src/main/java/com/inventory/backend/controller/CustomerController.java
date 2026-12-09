@@ -41,7 +41,7 @@ public class CustomerController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('CUSTOMER_UPDATE')")
-    public ResponseEntity<ApiResponse<CustomerDTO>> update(@PathVariable Long id, @RequestBody UpdateCustomerRequest req) {
+    public ResponseEntity<ApiResponse<CustomerDTO>> update(@PathVariable Long id, @Valid @RequestBody UpdateCustomerRequest req) {
         return ResponseEntity.ok(ApiResponse.ok("Customer updated", service.updateCustomer(id, req)));
     }
 }

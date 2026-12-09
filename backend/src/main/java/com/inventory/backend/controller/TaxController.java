@@ -110,8 +110,16 @@ public class TaxController {
             @RequestParam(value = "vendorName", required = false) String vendorName,
             @RequestParam(value = "notes", required = false) String notes,
             @RequestParam(value = "receiptDate", required = false) String receiptDate) throws IOException {
-        LocalDate date = (receiptDate != null && !receiptDate.isBlank())
-                ? LocalDate.parse(receiptDate) : null;
+        final LocalDate date;
+        if (receiptDate != null && !receiptDate.isBlank()) {
+            try {
+                date = LocalDate.parse(receiptDate);
+            } catch (RuntimeException invalid) {
+                throw new IllegalArgumentException("receiptDate must use YYYY-MM-DD format.");
+            }
+        } else {
+            date = null;
+        }
         return ResponseEntity.ok(ApiResponse.ok("Receipt saved with tax calculation",
                 taxService.saveReceipt(file, amount, treatment, taxInclusive,
                         receiptName, vendorName, notes, date)));

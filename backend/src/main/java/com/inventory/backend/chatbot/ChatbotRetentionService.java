@@ -2,19 +2,25 @@ package com.inventory.backend.chatbot;
 
 import com.inventory.backend.model.ChatConversation;
 import com.inventory.backend.model.ChatCustomerSession;
+import com.inventory.backend.model.Organization;
 import com.inventory.backend.repository.ChatConversationRepository;
 import com.inventory.backend.repository.ChatCustomerSessionRepository;
 import com.inventory.backend.repository.ChatMessageRepository;
+import com.inventory.backend.repository.OrganizationRepository;
 import com.inventory.backend.service.AuditLogService;
 import com.inventory.backend.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Enforces the conversation retention policy.
@@ -59,42 +65,60 @@ public class ChatbotRetentionService {
     private final ChatMessageRepository messageRepository;
     private final ChatCustomerSessionRepository customerSessionRepository;
     private final AuditLogService auditLogService;
+    private final OrganizationRepository organizationRepository;
+    private final PlatformTransactionManager transactionManager;
 
     /**
      * Deletes conversations past their retention date and any expired
-     * customer sessions.
+     * customer sessions across every organization tenant.
      *
      * <p>Runs nightly at 02:40 — after the business day's data is
      * written, before the next one starts, and not on the hour in case
      * some other job is also scheduled there.
      */
     @Scheduled(cron = "0 40 2 * * *")
-    @Transactional
     public void purgeExpired() {
         LocalDateTime now = LocalDateTime.now();
-
-        List<ChatConversation> overdue = conversationRepository.findByExpiresAtBefore(now);
-        for (ChatConversation conversation : overdue) {
-            // Messages before the conversation: the conversation is what
-            // gives them a reason to exist, and a failure partway through
-            // must not leave them readable by id.
-            messageRepository.deleteByConversationId(conversation.getId());
-            conversationRepository.deleteByIdAndTenantId(
-                    conversation.getId(), TenantContext.getCurrentTenantId());
-            auditLogService.log(null, "chatbot-retention",
-                    "CHAT_CONVERSATION_PURGED", "CHAT_CONVERSATION",
-                    String.valueOf(conversation.getId()),
-                    "actorType=" + conversation.getActorType()
-                            + ", expiredAt=" + conversation.getExpiresAt());
+        Set<String> tenants = new LinkedHashSet<>();
+        tenants.add("default");
+        for (Organization org : organizationRepository.findAll()) {
+            if (org.getTenantId() != null && !org.getTenantId().isBlank()) {
+                tenants.add(org.getTenantId());
+            }
         }
 
-        List<ChatCustomerSession> expired =
-                customerSessionRepository.findByExpiresAtBefore(now);
-        customerSessionRepository.deleteAll(expired);
+        final int[] totals = new int[2];
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
 
-        if (!overdue.isEmpty() || !expired.isEmpty()) {
-            log.info("Retention purge removed {} conversation(s) and {} expired session(s)",
-                    overdue.size(), expired.size());
+        for (String tenantId : tenants) {
+            TenantContext.runAs(tenantId, () -> tx.executeWithoutResult(status -> {
+                List<ChatConversation> overdue = conversationRepository.findByExpiresAtBefore(now);
+                for (ChatConversation conversation : overdue) {
+                    // Messages before the conversation: the conversation is what
+                    // gives them a reason to exist, and a failure partway through
+                    // must not leave them readable by id.
+                    messageRepository.deleteByConversationId(conversation.getId());
+                    conversationRepository.deleteByIdAndTenantId(
+                            conversation.getId(), TenantContext.getCurrentTenantId());
+                    auditLogService.log(null, "chatbot-retention",
+                            "CHAT_CONVERSATION_PURGED", "CHAT_CONVERSATION",
+                            String.valueOf(conversation.getId()),
+                            "actorType=" + conversation.getActorType()
+                                    + ", expiredAt=" + conversation.getExpiresAt());
+                }
+
+                List<ChatCustomerSession> expired =
+                        customerSessionRepository.findByExpiresAtBefore(now);
+                customerSessionRepository.deleteAll(expired);
+                totals[0] += overdue.size();
+                totals[1] += expired.size();
+            }));
+        }
+
+        if (totals[0] > 0 || totals[1] > 0) {
+            log.info("Retention purge removed {} conversation(s) and {} expired session(s) across {} tenant(s)",
+                    totals[0], totals[1], tenants.size());
         }
     }
 }

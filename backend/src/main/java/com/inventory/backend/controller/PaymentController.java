@@ -2,8 +2,11 @@ package com.inventory.backend.controller;
 
 import com.inventory.backend.dto.ApiResponse;
 import com.inventory.backend.dto.PaymentDTO;
+import com.inventory.backend.dto.RecordPaymentRequest;
+import com.inventory.backend.dto.RecordRefundRequest;
 import com.inventory.backend.model.Payment;
 import com.inventory.backend.service.FinanceService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -14,10 +17,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Map;
 
 /**
  * Money in and money out.
@@ -64,13 +65,13 @@ public class PaymentController {
     @Transactional
     public ResponseEntity<ApiResponse<PaymentDTO>> recordForSale(
             @PathVariable Long saleOrderId,
-            @RequestBody Map<String, Object> body) {
+            @Valid @RequestBody RecordPaymentRequest body) {
         Payment payment = financeService.recordSalePayment(
                 saleOrderId,
-                amount(body),
-                string(body, "method"),
-                string(body, "reference"),
-                string(body, "notes"));
+                body.getAmount(),
+                body.getMethod(),
+                body.getReference(),
+                body.getNotes());
         return ResponseEntity.ok(ApiResponse.ok("Payment recorded", PaymentDTO.from(payment)));
     }
 
@@ -80,13 +81,13 @@ public class PaymentController {
     @Transactional
     public ResponseEntity<ApiResponse<PaymentDTO>> recordForPurchase(
             @PathVariable Long purchaseOrderId,
-            @RequestBody Map<String, Object> body) {
+            @Valid @RequestBody RecordPaymentRequest body) {
         Payment payment = financeService.recordSupplierPayment(
                 purchaseOrderId,
-                amount(body),
-                string(body, "method"),
-                string(body, "reference"),
-                string(body, "notes"));
+                body.getAmount(),
+                body.getMethod(),
+                body.getReference(),
+                body.getNotes());
         return ResponseEntity.ok(ApiResponse.ok("Supplier payment recorded", PaymentDTO.from(payment)));
     }
 
@@ -100,37 +101,13 @@ public class PaymentController {
     @PostMapping("/refunds")
     @PreAuthorize("hasAuthority('PAYMENT_CREATE')")
     @Transactional
-    public ResponseEntity<ApiResponse<PaymentDTO>> refund(@RequestBody Map<String, Object> body) {
-        Object saleId = body.get("saleOrderId");
+    public ResponseEntity<ApiResponse<PaymentDTO>> refund(@Valid @RequestBody RecordRefundRequest body) {
         Payment payment = financeService.recordRefund(
-                saleId == null ? null : Long.valueOf(String.valueOf(saleId)),
-                amount(body),
-                string(body, "method"),
-                string(body, "notes"));
+                body.getSaleOrderId(),
+                body.getAmount(),
+                body.getMethod(),
+                body.getNotes());
         return ResponseEntity.ok(ApiResponse.ok("Refund recorded", PaymentDTO.from(payment)));
-    }
-
-    private static BigDecimal amount(Map<String, Object> body) {
-        Object value = body.get("amount");
-        if (value == null) {
-            throw new IllegalArgumentException("A payment amount is required.");
-        }
-        if (value instanceof BigDecimal decimal) {
-            return decimal;
-        }
-        if (value instanceof Number number) {
-            return new BigDecimal(number.toString());
-        }
-        try {
-            return new BigDecimal(String.valueOf(value));
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Payment amount '" + value + "' is not a number.");
-        }
-    }
-
-    private static String string(Map<String, Object> body, String key) {
-        Object value = body.get(key);
-        return value == null ? null : String.valueOf(value);
     }
 
     private static LocalDateTime startOf(LocalDate date) {

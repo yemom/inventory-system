@@ -41,7 +41,7 @@ public class SupplierController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('SUPPLIER_UPDATE')")
-    public ResponseEntity<ApiResponse<SupplierDTO>> update(@PathVariable Long id, @RequestBody UpdateSupplierRequest req) {
+    public ResponseEntity<ApiResponse<SupplierDTO>> update(@PathVariable Long id, @Valid @RequestBody UpdateSupplierRequest req) {
         return ResponseEntity.ok(ApiResponse.ok("Supplier updated", service.updateSupplier(id, req)));
     }
 }
