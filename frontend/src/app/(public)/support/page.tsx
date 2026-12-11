@@ -20,6 +20,7 @@ import {
 import ChatThread, { ChatMessage } from '@/components/chat/ChatThread';
 import Badge from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/ToastProvider';
+import { CUSTOMER_SUGGESTIONS } from '@/lib/chatbot/roleConfig';
 
 /**
  * Customer support chat.
@@ -41,17 +42,6 @@ import { useToast } from '@/components/ui/ToastProvider';
  * do is answer from the catalogue and the customer's own
  * order history, and hand the conversation to a human.
  */
-
-/** What a shopper can ask about. No permission needed: the session is the scope. */
-const CUSTOMER_SUGGESTIONS = [
-  'What phones do you sell?',
-  'Do you have any phone chargers in stock?',
-  'Where is my order SO-000123?',
-  'Show my recent orders.',
-  'How do I return something?',
-  'How can I pay?',
-  'I would like to speak to someone.',
-];
 
 export default function CustomerSupportPage() {
   const { toast } = useToast();

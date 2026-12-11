@@ -16,6 +16,12 @@ import {
 import ChatThread, { ChatMessage } from '@/components/chat/ChatThread';
 import Badge from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/ToastProvider';
+import {
+  PERIODS,
+  PeriodKey,
+  periodRange,
+  staffSuggestionsFor,
+} from '@/lib/chatbot/roleConfig';
 
 /**
  * The staff assistant.
@@ -34,93 +40,6 @@ import { useToast } from '@/components/ui/ToastProvider';
  * here that writes, which is why no prompt can make it write.
  */
 
-/** Questions a member of staff might ask, and what each needs. */
-const STAFF_SUGGESTIONS: Array<{
-  question: string;
-  anyOf: string[];
-}> = [
-  {
-    question: 'What was our net profit this month?',
-    anyOf: ['PROFIT_LOSS_READ'],
-  },
-  {
-    question: 'Compare sales this month with last month.',
-    anyOf: ['FINANCIAL_REPORT_VIEW'],
-  },
-  {
-    question: 'What were today\u2019s cash inflows and outflows?',
-    anyOf: ['FINANCIAL_REPORT_VIEW'],
-  },
-  {
-    question: 'Show purchases and supplier payments that remain outstanding.',
-    anyOf: ['PAYABLE_READ'],
-  },
-  {
-    question: 'Which customers have outstanding balances?',
-    anyOf: ['RECEIVABLE_READ'],
-  },
-  {
-    question: 'Which products are likely to run out in the next seven days?',
-    anyOf: ['INVENTORY_READ'],
-  },
-  {
-    question: 'Which products are selling slowly?',
-    anyOf: ['INVENTORY_READ'],
-  },
-  {
-    question: 'What is our inventory worth at cost?',
-    anyOf: ['INVENTORY_VALUE_VIEW'],
-  },
-  {
-    question: 'Which warehouse has the most stock discrepancies?',
-    anyOf: ['STOCK_MOVEMENT_READ', 'INVENTORY_READ'],
-  },
-  {
-    question: 'Do you sell anything like a phone charger?',
-    anyOf: ['PRODUCT_READ', 'INVENTORY_READ'],
-  },
-];
-
-/** Reporting windows, so a question covers the window the reader meant. */
-const PERIODS = [
-  { key: 'today', label: 'Today' },
-  { key: 'week', label: 'Last 7 days' },
-  { key: 'month', label: 'This month' },
-  { key: 'lastMonth', label: 'Last month' },
-  { key: 'all', label: 'All recorded' },
-] as const;
-
-type PeriodKey = (typeof PERIODS)[number]['key'];
-
-/** The ISO dates a preset covers. */
-function periodRange(key: PeriodKey): { from?: string; to?: string } {
-  const today = new Date();
-  const iso = (date: Date) => date.toISOString().slice(0, 10);
-  switch (key) {
-    case 'today':
-      return { from: iso(today), to: iso(today) };
-    case 'week':
-      return {
-        from: iso(new Date(today.getTime() - 6 * 86_400_000)),
-        to: iso(today),
-      };
-    case 'month':
-      return {
-        from: iso(new Date(today.getFullYear(), today.getMonth(), 1)),
-        to: iso(today),
-      };
-    case 'lastMonth': {
-      const first = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      return {
-        from: iso(first),
-        to: iso(new Date(today.getFullYear(), today.getMonth(), 0)),
-      };
-    }
-    case 'all':
-      return {};
-  }
-}
-
 export default function AssistantPage() {
   const { hasPermission, user } = useAuth();
   const { toast } = useToast();
@@ -137,10 +56,7 @@ export default function AssistantPage() {
   const range = useMemo(() => periodRange(period), [period]);
 
   const suggestions = useMemo(
-    () =>
-      STAFF_SUGGESTIONS.filter((suggestion) =>
-        suggestion.anyOf.some((permission) => hasPermission(permission)),
-      ).map((suggestion) => suggestion.question),
+    () => staffSuggestionsFor(hasPermission),
     [hasPermission],
   );
 

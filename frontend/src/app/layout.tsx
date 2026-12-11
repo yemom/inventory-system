@@ -5,6 +5,7 @@ import QueryProvider from '@/providers/QueryProvider';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { AuthProvider } from '@/lib/auth/AuthProvider';
+import ChatbotWidget from '@/components/chat/ChatbotWidget';
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -13,7 +14,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <QueryProvider>
           <AuthProvider>
             <ThemeProvider>
-              <ToastProvider>{children}</ToastProvider>
+              <ToastProvider>
+                {children}
+                <ChatbotWidget />
+              </ToastProvider>
             </ThemeProvider>
           </AuthProvider>
         </QueryProvider>

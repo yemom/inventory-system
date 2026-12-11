@@ -71,6 +71,7 @@ export default function ChatThread({
 }: ChatThreadProps) {
   const [input, setInput] = React.useState('');
   const transcriptRef = useRef<HTMLDivElement>(null);
+  const inputId = React.useId();
 
   // Keep the newest message in view. Guarded because `scrollTo` is
   // not implemented everywhere the component is rendered — a test
@@ -176,11 +177,11 @@ export default function ChatThread({
         }}
         className="flex items-center gap-2 pt-3"
       >
-        <label htmlFor="chat-question" className="sr-only">
+        <label htmlFor={inputId} className="sr-only">
           Ask a question
         </label>
         <input
-          id="chat-question"
+          id={inputId}
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder={placeholder}
