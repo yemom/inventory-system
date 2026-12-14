@@ -10,6 +10,72 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth/AuthProvider';
+import { getDisplayLabel, useLocale } from '@/i18n';
+
+const NAV_TRANSLATIONS: Record<string, string> = {
+  Dashboard: 'navigation.dashboard',
+  Inventory: 'navigation.inventory',
+  Products: 'navigation.products',
+  Categories: 'navigation.categories',
+  'Stock Overview': 'navigation.stockOverview',
+  'Stock Movements': 'navigation.stockMovements',
+  Adjustments: 'navigation.adjustments',
+  Approvals: 'navigation.approvals',
+  Warehouses: 'navigation.warehouses',
+  Transfers: 'navigation.transfers',
+  Sales: 'navigation.sales',
+  'New Sale / POS': 'navigation.newSalePos',
+  'Sales Orders': 'navigation.salesOrders',
+  Customers: 'navigation.customers',
+  Purchases: 'navigation.purchases',
+  'New Purchase': 'navigation.newPurchase',
+  'Purchase Orders': 'navigation.purchaseOrders',
+  Returns: 'navigation.returns',
+  Suppliers: 'navigation.suppliers',
+  'Human Resources': 'navigation.humanResources',
+  'CRM & Advanced Sales': 'navigation.crm',
+  Manufacturing: 'navigation.manufacturing',
+  Finance: 'navigation.finance',
+  'Finance Overview': 'navigation.financeOverview',
+  Payments: 'navigation.payments',
+  Expenses: 'navigation.expenses',
+  Receivables: 'navigation.receivables',
+  Payables: 'navigation.payables',
+  'Profit & Loss': 'navigation.profitLoss',
+  Accounting: 'navigation.accounting',
+  'Accountant Dashboard': 'navigation.accountantDashboard',
+  'Chart of Accounts': 'navigation.chartOfAccounts',
+  'Journal Entries': 'navigation.journalEntries',
+  'General Ledger': 'navigation.generalLedger',
+  'Trial Balance': 'navigation.trialBalance',
+  'Balance Sheet': 'navigation.balanceSheet',
+  'Cash Flow': 'navigation.cashFlow',
+  'Fiscal Periods': 'navigation.fiscalPeriods',
+  'Bank & Cash': 'navigation.bankCash',
+  Reconciliation: 'navigation.reconciliation',
+  Reports: 'navigation.reports',
+  'Sales Report': 'navigation.salesReport',
+  'Purchase Report': 'navigation.purchaseReport',
+  'Income & Cash Flow': 'navigation.cashFlow',
+  'Inventory Report': 'navigation.inventoryReport',
+  'Inventory Value': 'navigation.inventoryValue',
+  'Tax Report': 'navigation.taxReport',
+  'Payroll Report': 'navigation.payrollReport',
+  Compliance: 'navigation.compliance',
+  'Tax Management': 'navigation.taxManagement',
+  'Tax Rules': 'navigation.taxRules',
+  'Payroll Management': 'navigation.payrollManagement',
+  'Payroll Profiles': 'navigation.payrollProfiles',
+  Intelligence: 'navigation.intelligence',
+  Assistant: 'navigation.assistant',
+  'Forecast & Alerts': 'navigation.forecastAlerts',
+  'Model Evaluation': 'navigation.modelEvaluation',
+  'Assistant Queries': 'navigation.assistantQueries',
+  'Staff Management': 'navigation.staffManagement',
+  'Approvals Center': 'navigation.approvalsCenter',
+  'Audit Logs': 'navigation.auditLogs',
+  Settings: 'navigation.settings',
+};
 
 /**
  * Navigation is gated on *permissions*, not role names.
@@ -177,8 +243,13 @@ function initial(user: { fullName?: string; username?: string } | null): string 
 export default function Sidebar() {
   const pathname = usePathname();
   const { user, hasPermission } = useAuth();
+  const { t } = useLocale();
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState<string[]>(DEFAULT_EXPANDED);
+  const translatedLabel = (label: string) => {
+    const key = NAV_TRANSLATIONS[label];
+    return key ? t(key) : label;
+  };
 
   /**
    * Visible when the user holds at least one of the required permissions.
@@ -260,7 +331,7 @@ export default function Sidebar() {
                 <li key={item.label}>
                   <button
                     onClick={() => !collapsed && toggleExpanded(item.label)}
-                    title={collapsed ? item.label : undefined}
+                    title={collapsed ? translatedLabel(item.label) : undefined}
                     className={cn(
                       'w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
                       childActive ? 'bg-blue-600/15 text-blue-300' : 'text-gray-400 hover:text-white hover:bg-gray-700/60',
@@ -270,7 +341,7 @@ export default function Sidebar() {
                     {item.icon}
                     {!collapsed && (
                       <>
-                        <span className="flex-1 text-left">{item.label}</span>
+                        <span className="flex-1 text-left">{translatedLabel(item.label)}</span>
                         {isExp ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                       </>
                     )}
@@ -288,7 +359,7 @@ export default function Sidebar() {
                                 active ? 'bg-blue-600 text-white font-semibold' : 'text-gray-400 hover:text-white hover:bg-gray-700/50'
                               )}
                             >
-                              {child.label}
+                              {translatedLabel(child.label)}
                             </Link>
                           </li>
                         );
@@ -304,7 +375,7 @@ export default function Sidebar() {
               <li key={item.href}>
                 <Link
                   href={item.href!}
-                  title={collapsed ? item.label : undefined}
+                  title={collapsed ? translatedLabel(item.label) : undefined}
                   className={cn(
                     'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
                     active ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-gray-700/60',
@@ -312,7 +383,7 @@ export default function Sidebar() {
                   )}
                 >
                   {item.icon}
-                  {!collapsed && <span>{item.label}</span>}
+                  {!collapsed && <span>{translatedLabel(item.label)}</span>}
                 </Link>
               </li>
             );
@@ -334,7 +405,7 @@ export default function Sidebar() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-white truncate">{user.fullName || user.username}</p>
-                <p className="text-xs text-gray-400 truncate">{user.role}</p>
+                <p className="text-xs text-gray-400 truncate">{getDisplayLabel(user.role, t)}</p>
               </div>
             </div>
           )}

@@ -13,6 +13,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -178,7 +181,23 @@ public ResponseEntity<ApiResponse<Void>> handleBusinessRule(BusinessRuleViolatio
     return build(HttpStatus.CONFLICT, ex.getCode(), ex.getMessage());
 }
 
-@ExceptionHandler(DataIntegrityViolationException.class)
+    @ExceptionHandler({PropertyReferenceException.class, InvalidDataAccessApiUsageException.class})
+    public ResponseEntity<ApiResponse<Void>> handleInvalidSortOrQuery(RuntimeException ex) {
+        log.debug("Invalid query/sort parameter (requestId={}): {}",
+                MDC.get(RequestIdFilter.MDC_REQUEST_ID_KEY), ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST, "INVALID_QUERY_PARAMETER",
+                "One or more sort or query parameters are invalid.");
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiResponse<Void>> handleOptimisticLock(OptimisticLockingFailureException ex) {
+        log.warn("Concurrent modification detected (requestId={}): {}",
+                MDC.get(RequestIdFilter.MDC_REQUEST_ID_KEY), ex.getMessage());
+        return build(HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION",
+                "This record was updated by another request. Please refresh and try again.");
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
 public ResponseEntity<ApiResponse<Void>> handleConflict(DataIntegrityViolationException ex) {
         // Never leak the SQL / constraint internals.
         log.warn("Data integrity violation: {}", ex.getMessage());

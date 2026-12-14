@@ -30,11 +30,16 @@ public class CustomerService {
     }
 
     public CustomerDTO createCustomer(CreateCustomerRequest req) {
+        String suffix = java.util.UUID.randomUUID().toString().substring(0, 6).toUpperCase();
         String num = "CUST-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
-                + "-" + String.format("%04d", repo.count() + 1);
+                + "-" + String.format("%04d", repo.count() + 1) + "-" + suffix;
         CustomerType type = CustomerType.RETAIL;
-        if (req.getCustomerType() != null) {
-            try { type = CustomerType.valueOf(req.getCustomerType()); } catch (Exception ignored) {}
+        if (req.getCustomerType() != null && !req.getCustomerType().isBlank()) {
+            try {
+                type = CustomerType.valueOf(req.getCustomerType().trim().toUpperCase());
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Invalid customerType: '" + req.getCustomerType() + "'");
+            }
         }
         Customer c = Customer.builder()
                 .customerNumber(num).name(req.getName())
@@ -53,11 +58,19 @@ public class CustomerService {
         if (req.getEmail() != null) c.setEmail(req.getEmail());
         if (req.getAddress() != null) c.setAddress(req.getAddress());
         if (req.getCreditLimit() != null) c.setCreditLimit(req.getCreditLimit());
-        if (req.getCustomerType() != null) {
-            try { c.setCustomerType(CustomerType.valueOf(req.getCustomerType())); } catch (Exception ignored) {}
+        if (req.getCustomerType() != null && !req.getCustomerType().isBlank()) {
+            try {
+                c.setCustomerType(CustomerType.valueOf(req.getCustomerType().trim().toUpperCase()));
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Invalid customerType: '" + req.getCustomerType() + "'");
+            }
         }
-        if (req.getStatus() != null) {
-            try { c.setStatus(CustomerStatus.valueOf(req.getStatus())); } catch (Exception ignored) {}
+        if (req.getStatus() != null && !req.getStatus().isBlank()) {
+            try {
+                c.setStatus(CustomerStatus.valueOf(req.getStatus().trim().toUpperCase()));
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Invalid customer status: '" + req.getStatus() + "'");
+            }
         }
         return toDTO(repo.save(c));
     }

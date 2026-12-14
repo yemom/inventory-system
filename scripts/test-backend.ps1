@@ -32,8 +32,33 @@ try {
         if (-not $MavenArgs -or $MavenArgs.Count -eq 0) {
             $MavenArgs = @('test')
         }
-        & .\mvnw.cmd @MavenArgs
-        if ($LASTEXITCODE -ne 0) { throw "Backend Maven run failed with exit code $LASTEXITCODE." }
+        $maxAttempts = 4
+        if (-not [string]::IsNullOrWhiteSpace($env:MAVEN_RETRY_MAX_ATTEMPTS)) {
+            $maxAttempts = [Math]::Max(1, [int]$env:MAVEN_RETRY_MAX_ATTEMPTS)
+        }
+        for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+            Write-Host "Maven attempt $attempt of $maxAttempts"
+            $logFile = Join-Path ([System.IO.Path]::GetTempPath()) ("stockflow-maven-{0}.log" -f [guid]::NewGuid())
+            $previousErrorAction = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try {
+                & .\mvnw.cmd @MavenArgs 2>&1 | Tee-Object -FilePath $logFile
+                $mavenExitCode = $LASTEXITCODE
+            }
+            finally {
+                $ErrorActionPreference = $previousErrorAction
+            }
+            if ($mavenExitCode -eq 0) { break }
+
+            $combined = Get-Content -Raw -Path $logFile
+            $transient = $combined -match '(?i)(429|502|503|504|too many requests|rate limit|temporarily unavailable)'
+            if (-not $transient -or $attempt -eq $maxAttempts) {
+                throw "Backend Maven run failed with exit code $mavenExitCode."
+            }
+            $delay = $attempt * 15
+            Write-Host "Transient Maven repository failure detected; retrying in ${delay}s"
+            Start-Sleep -Seconds $delay
+        }
     }
     finally {
         Pop-Location

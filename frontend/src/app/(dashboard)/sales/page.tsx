@@ -11,7 +11,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ErrorState from '@/components/ui/ErrorState';
 import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { useSales, useDeleteSale } from '@/hooks/useSales';
+import { useSales } from '@/hooks/useSales';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { SaleOrder } from '@/lib/api/salesApi';
 

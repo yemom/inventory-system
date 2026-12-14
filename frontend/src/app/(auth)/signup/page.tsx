@@ -8,6 +8,8 @@ import Link from 'next/link';
 import { getApiBaseUrl } from '@/lib/api/apiClient';
 import { useRouter } from 'next/navigation';
 import { backendUnavailableMessage } from '@/lib/api/apiErrors';
+import LanguageSelector from '@/components/layout/LanguageSelector';
+import { useLocale } from '@/i18n';
 
 const schema = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters'),
@@ -25,34 +27,35 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 const PasswordStrength = ({ password }: { password: string }) => {
+  const { t } = useLocale();
   const checks = [
-    { label: '8+ characters', ok: password.length >= 8 },
-    { label: 'Uppercase letter', ok: /[A-Z]/.test(password) },
-    { label: 'Number', ok: /[0-9]/.test(password) },
-    { label: 'Special character', ok: /[^a-zA-Z0-9]/.test(password) },
+    { key: 'authentication.passwordLength', ok: password.length >= 8 },
+    { key: 'authentication.passwordUppercase', ok: /[A-Z]/.test(password) },
+    { key: 'authentication.passwordNumber', ok: /[0-9]/.test(password) },
+    { key: 'authentication.passwordSpecial', ok: /[^a-zA-Z0-9]/.test(password) },
   ];
   const score = checks.filter(c => c.ok).length;
   const colors = ['', 'bg-red-400', 'bg-orange-400', 'bg-yellow-400', 'bg-emerald-500'];
-  const labels = ['', 'Weak', 'Fair', 'Good', 'Strong'];
+  const labels = ['', 'authentication.strengthWeak', 'authentication.strengthFair', 'authentication.strengthGood', 'authentication.strengthStrong'];
 
   if (!password) return null;
   return (
     <div className="mt-2 space-y-2">
       <div className="flex gap-1">
-        {[1,2,3,4].map((i: any) => (
+        {[1, 2, 3, 4].map(i => (
           <div key={i} className={`h-1.5 flex-1 rounded-full transition-colors ${i <= score ? colors[score] : 'bg-gray-200 dark:bg-gray-600'}`} />
         ))}
       </div>
       <div className="flex items-center justify-between">
         <div className="flex gap-3 flex-wrap">
-          {checks.map((c: any) => (
-            <span key={c.label} className={`flex items-center gap-1 text-xs ${c.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400'}`}>
+          {checks.map(c => (
+            <span key={c.key} className={`flex items-center gap-1 text-xs ${c.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400'}`}>
               <CheckCircle2 size={11} className={c.ok ? 'opacity-100' : 'opacity-30'} />
-              {c.label}
+              {t(c.key)}
             </span>
           ))}
         </div>
-        {score > 0 && <span className={`text-xs font-medium ${score >= 3 ? 'text-emerald-600 dark:text-emerald-400' : 'text-orange-500'}`}>{labels[score]}</span>}
+        {score > 0 && <span className={`text-xs font-medium ${score >= 3 ? 'text-emerald-600 dark:text-emerald-400' : 'text-orange-500'}`}>{t(labels[score])}</span>}
       </div>
     </div>
   );
@@ -60,6 +63,7 @@ const PasswordStrength = ({ password }: { password: string }) => {
 
 export default function SignupPage() {
   const router = useRouter();
+  const { t } = useLocale();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -73,6 +77,18 @@ export default function SignupPage() {
   } = useForm<FormData>({ resolver: zodResolver(schema), defaultValues: { agreeToTerms: false } });
 
   const password = watch('password', '');
+  const validationKeys: Record<string, string> = {
+    'Full name must be at least 2 characters': 'validation.fullNameMin',
+    'Please enter a valid email address': 'validation.invalidEmail',
+    'Phone number must be at least 8 digits': 'validation.phoneMin',
+    'Username must be at least 3 characters': 'validation.usernameMin',
+    'Only lowercase letters, numbers and underscores': 'validation.usernameFormat',
+    'Password must be at least 8 characters': 'validation.passwordMin',
+    'You must accept the terms': 'validation.acceptTerms',
+    'Passwords do not match': 'validation.passwordsMismatch',
+  };
+  const validationMessage = (message?: string) =>
+    message ? (validationKeys[message] ? t(validationKeys[message]) : message) : '';
 
   const onSubmit = async (data: FormData) => {
     setServerError('');
@@ -126,12 +142,13 @@ export default function SignupPage() {
   if (success) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 p-6">
+        <div className="fixed right-4 top-4 z-20"><LanguageSelector /></div>
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-10 text-center max-w-sm w-full">
           <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
             <CheckCircle2 className="text-emerald-600 dark:text-emerald-400" size={34} />
           </div>
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Account Created!</h2>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">Your account has been created successfully. You can now sign in with your credentials.</p>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('authentication.accountCreated')}</h2>
+          <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">{t('authentication.registrationSuccess')}</p>
           <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-1.5">
             <div className="bg-emerald-500 h-1.5 rounded-full animate-[width_2s_linear]" style={{ width: '100%', transition: 'width 2s linear' }} />
           </div>
@@ -142,6 +159,7 @@ export default function SignupPage() {
 
   return (
     <div className="min-h-screen flex">
+      <div className="absolute right-4 top-4 z-20"><LanguageSelector /></div>
       {/* Left panel – brand */}
       <div className="hidden lg:flex lg:w-5/12 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 flex-col items-center justify-center p-12 relative overflow-hidden">
         <div className="absolute top-0 left-0 w-72 h-72 bg-white/5 rounded-full -translate-x-1/2 -translate-y-1/2" />
@@ -155,24 +173,24 @@ export default function SignupPage() {
             <span className="text-white text-3xl font-bold">StockFlow</span>
           </div>
 
-          <h2 className="text-white text-2xl font-bold mb-4">Start managing your inventory today</h2>
+          <h2 className="text-white text-2xl font-bold mb-4">{t('authentication.signupHeadline')}</h2>
           <p className="text-blue-100 text-sm leading-relaxed mb-8">
-            Join thousands of businesses using StockFlow to control their inventory, track sales, and grow their profits.
+            {t('authentication.signupDescription')}
           </p>
 
           {/* Feature list */}
           {[
-            'Real-time stock tracking',
-            'Multi-warehouse management',
-            'Sales & purchase reports',
-            'Role-based access control',
-            'Full audit trail',
-          ].map(feature => (
-            <div key={feature} className="flex items-center gap-3 mb-3 text-left">
+            'featureStockTracking',
+            'featureWarehouseManagement',
+            'featureReports',
+            'featureRoleAccess',
+            'featureAudit',
+          ].map(featureKey => (
+            <div key={featureKey} className="flex items-center gap-3 mb-3 text-left">
               <div className="w-5 h-5 bg-white/20 rounded-full flex items-center justify-center shrink-0">
                 <CheckCircle2 size={12} className="text-white" />
               </div>
-              <span className="text-blue-100 text-sm">{feature}</span>
+              <span className="text-blue-100 text-sm">{t(`authentication.${featureKey}`)}</span>
             </div>
           ))}
         </div>
@@ -191,8 +209,8 @@ export default function SignupPage() {
 
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8">
             <div className="mb-7">
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">Create your account</h1>
-              <p className="text-gray-500 dark:text-gray-400 text-sm">Fill in the details below to get started</p>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">{t('authentication.createAccount')}</h1>
+                  <p className="text-gray-500 dark:text-gray-400 text-sm">{t('authentication.fillDetails')}</p>
             </div>
 
             {serverError && (
@@ -205,23 +223,23 @@ export default function SignupPage() {
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               {/* Full Name */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Full Name</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.fullName')}</label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"><User size={16} /></span>
                   <input
                     type="text"
-                    placeholder="e.g. Tekle Haile"
+                    placeholder={t('authentication.fullNamePlaceholder')}
                     {...register('fullName')}
                     className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition ${errors.fullName ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                   />
                 </div>
-                {errors.fullName && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.fullName.message}</p>}
+                {errors.fullName && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{validationMessage(errors.fullName.message)}</p>}
               </div>
 
               {/* Email + Phone */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Email Address</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.email')}</label>
                   <div className="relative">
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"><Mail size={16} /></span>
                     <input
@@ -231,10 +249,10 @@ export default function SignupPage() {
                       className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition ${errors.email ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                     />
                   </div>
-                  {errors.email && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.email.message}</p>}
+                  {errors.email && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{validationMessage(errors.email.message)}</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Phone Number</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.phone')}</label>
                   <div className="relative">
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"><Phone size={16} /></span>
                     <input
@@ -244,13 +262,13 @@ export default function SignupPage() {
                       className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition ${errors.phone ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                     />
                   </div>
-                  {errors.phone && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.phone.message}</p>}
+                  {errors.phone && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{validationMessage(errors.phone.message)}</p>}
                 </div>
               </div>
 
               {/* Username */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Username</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.username')}</label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 font-mono text-sm">@</span>
                   <input
@@ -260,44 +278,44 @@ export default function SignupPage() {
                     className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition ${errors.username ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                   />
                 </div>
-                {errors.username && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.username.message}</p>}
+                {errors.username && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{validationMessage(errors.username.message)}</p>}
               </div>
 
               {/* Password */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Password</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.password')}</label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"><Lock size={16} /></span>
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Create a strong password"
+                    placeholder={t('authentication.createStrongPassword')}
                     {...register('password')}
                     className={`w-full pl-10 pr-11 py-2.5 rounded-xl border text-sm bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition ${errors.password ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                   />
-                  <button type="button" onClick={() => setShowPassword(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  <button type="button" aria-label={showPassword ? t('authentication.hidePassword') : t('authentication.showPassword')} onClick={() => setShowPassword(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
                 <PasswordStrength password={password} />
-                {errors.password && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.password.message}</p>}
+                {errors.password && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{validationMessage(errors.password.message)}</p>}
               </div>
 
               {/* Confirm Password */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Confirm Password</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.confirmPassword')}</label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"><Lock size={16} /></span>
                   <input
                     type={showConfirm ? 'text' : 'password'}
-                    placeholder="Repeat your password"
+                    placeholder={t('authentication.repeatPassword')}
                     {...register('confirmPassword')}
                     className={`w-full pl-10 pr-11 py-2.5 rounded-xl border text-sm bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition ${errors.confirmPassword ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                   />
-                  <button type="button" onClick={() => setShowConfirm(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  <button type="button" aria-label={showConfirm ? t('authentication.hidePassword') : t('authentication.showPassword')} onClick={() => setShowConfirm(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                     {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
-                {errors.confirmPassword && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.confirmPassword.message}</p>}
+                {errors.confirmPassword && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{validationMessage(errors.confirmPassword.message)}</p>}
               </div>
 
               {/* Terms checkbox */}
@@ -309,13 +327,13 @@ export default function SignupPage() {
                   className="mt-0.5 w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                 />
                 <label htmlFor="terms" className="text-sm text-gray-600 dark:text-gray-400">
-                  I agree to the{' '}
-                  <Link href="/terms" className="text-blue-600 hover:underline font-medium">Terms of Service</Link>{' '}
-                  and{' '}
-                  <Link href="/privacy" className="text-blue-600 hover:underline font-medium">Privacy Policy</Link>
+                  {t('authentication.termsIntro')}{' '}
+                  <Link href="/terms" className="text-blue-600 hover:underline font-medium">{t('authentication.terms')}</Link>{' '}
+                  {t('authentication.and')}{' '}
+                  <Link href="/privacy" className="text-blue-600 hover:underline font-medium">{t('authentication.privacy')}</Link>
                 </label>
               </div>
-              {errors.agreeToTerms && <p className="text-xs text-red-600 dark:text-red-400">{errors.agreeToTerms.message}</p>}
+              {errors.agreeToTerms && <p className="text-xs text-red-600 dark:text-red-400">{validationMessage(errors.agreeToTerms.message)}</p>}
 
               {/* Submit */}
               <button
@@ -329,18 +347,18 @@ export default function SignupPage() {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
                     </svg>
-                    Creating account…
+                    {t('authentication.creating')}
                   </>
                 ) : (
-                  <>Create Account <ArrowRight size={16} /></>
+                  <>{t('authentication.create')} <ArrowRight size={16} /></>
                 )}
               </button>
             </form>
 
             <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
-              Already have an account?{' '}
+              {t('authentication.alreadyAccount')}{' '}
               <Link href="/login" className="text-blue-600 hover:text-blue-700 dark:text-blue-400 font-semibold">
-                Sign in
+                {t('authentication.signIn')}
               </Link>
             </p>
           </div>

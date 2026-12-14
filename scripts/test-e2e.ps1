@@ -1,3 +1,8 @@
+param(
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$PlaywrightArgs
+)
+
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -24,7 +29,15 @@ try {
 
     Push-Location $frontendDir
     try {
-        & npm run test:e2e:chrome
+        if (-not $PlaywrightArgs -or $PlaywrightArgs.Count -eq 0) {
+            & npm run test:e2e:chrome
+        }
+        elseif ($PlaywrightArgs -match '^--project(?:=|$)') {
+            & npx playwright test @PlaywrightArgs
+        }
+        else {
+            & npx playwright test --project=chrome @PlaywrightArgs
+        }
         if ($LASTEXITCODE -ne 0) { throw 'Chrome E2E tests failed.' }
     }
     finally {

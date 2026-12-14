@@ -10,14 +10,15 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ErrorState from '@/components/ui/ErrorState';
-import { formatCurrency } from '@/lib/utils';
 import { useProducts, useCreateProduct, useUpdateProduct, useDeleteProduct } from '@/hooks/useProducts';
 import { useToast } from '@/components/ui/ToastProvider';
 import { categoriesApi, Category } from '@/lib/api/categoriesApi';
 import type { Product } from '@/lib/api/productsApi';
 import { warehousesApi, type Warehouse } from '@/lib/api/warehousesApi';
+import { useLocale } from '@/i18n';
 
 export default function ProductsPage() {
+  const { t, formatCurrency: formatLocalizedCurrency } = useLocale();
   const { data: products = [], isLoading, error, refetch } = useProducts();
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();
@@ -172,7 +173,7 @@ export default function ProductsPage() {
   };
 
   const columns: Column<any>[] = [
-    { key: 'name', label: 'Product Name', render: (_, row) => (
+    { key: 'name', label: t('products.productName'), render: (_, row) => (
       <div className="flex items-center gap-3">
         <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
           <Package size={14} className="text-blue-600" />
@@ -183,21 +184,21 @@ export default function ProductsPage() {
         </div>
       </div>
     )},
-    { key: 'categoryName', label: 'Category' },
-    { key: 'purchasePrice', label: 'Cost Price', render: v => formatCurrency(Number(v)) },
-    { key: 'sellingPrice', label: 'Selling Price', render: v => formatCurrency(Number(v)) },
+    { key: 'categoryName', label: t('products.category') },
+    { key: 'purchasePrice', label: t('products.costPrice'), render: v => formatLocalizedCurrency(Number(v)) },
+    { key: 'sellingPrice', label: t('products.sellingPrice'), render: v => formatLocalizedCurrency(Number(v)) },
     {
       key: 'quantity',
-      label: 'Qty On Hand',
+      label: t('products.qtyOnHand'),
       render: (_: unknown, row: Product) => {
         const qty = Number(row.quantity ?? 0);
         const reorder = row.reorderLevel != null ? Number(row.reorderLevel) : null;
-        if (qty <= 0) return <Badge variant="danger">Out of Stock</Badge>;
-        if (reorder !== null && qty <= reorder) return <Badge variant="warning">Low Stock</Badge>;
+        if (qty <= 0) return <Badge variant="danger">{t('products.outOfStock')}</Badge>;
+        if (reorder !== null && qty <= reorder) return <Badge variant="warning">{t('products.lowStock')}</Badge>;
         return <Badge variant="success">{qty} on hand</Badge>;
       },
     },
-    { key: 'active', label: 'Status', render: v => <Badge variant={v ? 'success' : 'default'}>{v ? 'Active' : 'Inactive'}</Badge> },
+    { key: 'active', label: t('common.status'), render: v => <Badge variant={v ? 'success' : 'default'}>{v ? t('common.active') : t('common.inactive')}</Badge> },
   ];
 
   if (error) return <ErrorState error={error} retry={refetch} />;
@@ -205,9 +206,9 @@ export default function ProductsPage() {
   return (
     <div>
       <PageHeader
-        title="Products"
-        subtitle={`${products.length} products in catalogue`}
-        actions={<Button onClick={openCreate} className="gap-2"><Plus size={16} /> Add Product</Button>}
+        title={t('products.title')}
+        subtitle={t('products.productsInCatalogue', { count: products.length })}
+        actions={<Button onClick={openCreate} className="gap-2"><Plus size={16} /> {t('products.addProduct')}</Button>}
       />
 
       <DataTable
@@ -215,14 +216,14 @@ export default function ProductsPage() {
         data={products}
         loading={isLoading}
         searchable
-        searchPlaceholder="Search products..."
+        searchPlaceholder={t('products.searchProducts')}
         actions={(row) => (
           <div className="flex items-center justify-end gap-1">
             {/* Icon-only buttons need an accessible name; they had none, so a
                 screen reader announced them as bare buttons. */}
             <button
               type="button"
-              title="Edit product"
+              title={t('common.edit')}
               aria-label={`Edit ${(row as unknown as Product).name ?? 'product'}`}
               onClick={() => openEdit(row as unknown as Product)}
               className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 hover:text-blue-600 transition-colors"
@@ -231,7 +232,7 @@ export default function ProductsPage() {
             </button>
             <button
               type="button"
-              title="Delete product"
+              title={t('common.delete')}
               aria-label={`Delete ${(row as unknown as Product).name ?? 'product'}`}
               onClick={() => setDeleteTarget(row as unknown as Product)}
               className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 hover:text-red-600 transition-colors"
@@ -304,7 +305,7 @@ export default function ProductsPage() {
         open={!!deleteTarget} 
         onClose={() => setDeleteTarget(null)} 
         onConfirm={confirmDelete} 
-        title="Delete Product" 
+        title={t('common.delete')}
         message="Are you sure you want to delete this product?"
       />
     </div>

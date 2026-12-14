@@ -181,7 +181,7 @@ test('POS end-to-end: branch default warehouse config, Super Admin & Cashier POS
   await expect(page).toHaveURL(/\/login$/);
 
   await page.getByLabel('Email or Username').fill(cashierUsername);
-  await page.getByLabel('Password').fill(cashierPassword);
+  await page.getByLabel('Password', { exact: true }).fill(cashierPassword);
   await Promise.all([
     page.waitForURL('**/dashboard'),
     page.getByRole('button', { name: 'Sign In' }).click(),

@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import Input from './Input';
 import { Skeleton } from './Skeleton';
 import EmptyState from './EmptyState';
+import { getDisplayLabel, useLocale } from '@/i18n';
 
 export interface Column<T> {
   key: string;
@@ -37,9 +38,10 @@ interface DataTableProps<T> {
 type Row = Record<string, unknown>;
 
 export default function DataTable<T>({
-  columns, data, loading, searchable, searchPlaceholder = 'Search...', actions,
+  columns, data, loading, searchable, searchPlaceholder, actions,
   rowKey = 'id' as keyof T, emptyTitle, emptyMessage, pageSize = 10,
 }: DataTableProps<T>) {
+  const { t } = useLocale();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
@@ -54,7 +56,9 @@ export default function DataTable<T>({
       {searchable && (
         <div className="max-w-sm">
           <Input
-            placeholder={searchPlaceholder}
+            placeholder={searchPlaceholder
+              ? getDisplayLabel(searchPlaceholder, t)
+              : t('common.search')}
             value={search}
             onChange={e => { setSearch(e.target.value); setPage(1); }}
             leftIcon={<Search size={16} />}
@@ -67,10 +71,10 @@ export default function DataTable<T>({
             <tr>
               {columns.map((col, idx) => (
                 <th key={`${col.key}-${idx}`} className={cn('px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap', col.className)}>
-                  {col.label}
+                  {getDisplayLabel(col.label, t)}
                 </th>
               ))}
-              {actions && <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>}
+              {actions && <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('common.actions')}</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
@@ -106,7 +110,9 @@ export default function DataTable<T>({
                       <td key={`${col.key}-${colIdx}`} className={cn('px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap', col.className)}>
                         {col.render
                           ? col.render((row as Row)[col.key], row)
-                          : String((row as Row)[col.key] ?? '-')}
+                          : (/(status|state|paymentmethod|movementtype)$/i.test(col.key)
+                              ? getDisplayLabel(String((row as Row)[col.key] ?? '-'), t)
+                              : String((row as Row)[col.key] ?? '-'))}
                       </td>
                     ))}
                     {actions && <td className="px-4 py-3 text-right">{actions(row)}</td>}
@@ -119,13 +125,17 @@ export default function DataTable<T>({
       </div>
       {!loading && filtered.length > pageSize && (
         <div className="flex items-center justify-between text-sm text-gray-500">
-          <span>Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, filtered.length)} of {filtered.length}</span>
+          <span>{t('common.showingRange', {
+            start: (page - 1) * pageSize + 1,
+            end: Math.min(page * pageSize, filtered.length),
+            count: filtered.length,
+          })}</span>
           <div className="flex items-center gap-2">
-            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} aria-label="Previous page" className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40">
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} aria-label={t('common.previousPage')} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40">
               <ChevronLeft size={16} />
             </button>
             <span>{page} / {totalPages}</span>
-            <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} aria-label="Next page" className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40">
+            <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} aria-label={t('common.nextPage')} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40">
               <ChevronRight size={16} />
             </button>
           </div>

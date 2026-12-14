@@ -5,18 +5,25 @@ import QueryProvider from '@/providers/QueryProvider';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { AuthProvider } from '@/lib/auth/AuthProvider';
+import ChatbotWidget from '@/components/chat/ChatbotWidget';
+import { LocaleProvider } from '@/i18n';
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="font-sans">
+    <html lang="en" dir="ltr" className="font-sans">
       <body className="bg-background text-foreground min-h-screen">
-        <QueryProvider>
-          <AuthProvider>
-            <ThemeProvider>
-              <ToastProvider>{children}</ToastProvider>
-            </ThemeProvider>
-          </AuthProvider>
-        </QueryProvider>
+        <LocaleProvider>
+          <QueryProvider>
+            <AuthProvider>
+              <ThemeProvider>
+                <ToastProvider>
+                  {children}
+                  <ChatbotWidget />
+                </ToastProvider>
+              </ThemeProvider>
+            </AuthProvider>
+          </QueryProvider>
+        </LocaleProvider>
       </body>
     </html>
   );

@@ -46,7 +46,7 @@ test('session survives reload and sign out clears the browser session', async ({
 test('invalid credentials stay on the login page and show an error', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email or Username').fill('invalid-test-user');
-  await page.getByLabel('Password').fill('invalid-test-password');
+  await page.getByLabel('Password', { exact: true }).fill('invalid-test-password');
   await page.getByRole('button', { name: 'Sign In' }).click();
 
   await expect(page).toHaveURL(/\/login$/);

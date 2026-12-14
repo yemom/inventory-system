@@ -80,11 +80,15 @@ jobs:
           echo "PostgreSQL did not become ready" >&2
           exit 1
 
-      - name: Compile
-        run: mvn -B clean compile
+      - name: Verify Java and Maven
+        run: |
+          java -version
+          ./mvnw -version
 
-      - name: Test
-        run: mvn -B clean test
+      - name: Compile and test
+        env:
+          MAVEN_RETRY_MAX_ATTEMPTS: 4
+        run: ../scripts/run-maven-with-retries.sh ./mvnw clean test
 
       - name: Upload test reports on failure
         if: always()

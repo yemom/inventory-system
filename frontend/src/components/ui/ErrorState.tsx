@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertCircle, ShieldOff } from 'lucide-react';
 import Button from './Button';
+import { useLocale } from '@/i18n';
 
 interface ErrorStateProps {
   title?: string;
@@ -54,13 +55,14 @@ export default function ErrorState({
   error,
   retry,
 }: ErrorStateProps) {
+  const { t } = useLocale();
   const derived = message ?? messageOf(error);
   const denied = isDenial(derived);
 
-  const resolvedTitle = title ?? (denied ? 'You do not have access to this' : 'Something went wrong');
+  const resolvedTitle = title ?? t(denied ? 'common.noAccess' : 'common.somethingWentWrong');
   const resolvedMessage = derived || (denied
-    ? 'Your role does not include permission to view this page.'
-    : 'Failed to load data. Please try again.');
+    ? t('common.rolePermissionMessage')
+    : t('common.failedToLoad'));
 
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -70,7 +72,7 @@ export default function ErrorState({
       <h3 className="text-base font-semibold text-gray-700 dark:text-gray-300 mb-1">{resolvedTitle}</h3>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 max-w-md">{resolvedMessage}</p>
       {/* Retrying is only useful when the request might succeed next time. */}
-      {retry && !denied && <Button variant="outline" onClick={retry}>Try Again</Button>}
+      {retry && !denied && <Button variant="outline" onClick={retry}>{t('common.tryAgain')}</Button>}
     </div>
   );
 }

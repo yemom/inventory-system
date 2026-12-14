@@ -9,6 +9,8 @@ import { getApiBaseUrl } from '@/lib/api/apiClient';
 import { extractBackendMessage } from '@/lib/auth/authErrors';
 import { Eye, EyeOff, Package, Lock, User, AlertCircle, ArrowRight, BarChart3 } from 'lucide-react';
 import Link from 'next/link';
+import { useLocale } from '@/i18n';
+import LanguageSelector from '@/components/layout/LanguageSelector';
 
 const schema = z.object({
   username: z.string().min(1, 'Email or username is required'),
@@ -19,6 +21,7 @@ type FormData = z.infer<typeof schema>;
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const { t } = useLocale();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');
   const [slowWarmup, setSlowWarmup] = useState(false);
@@ -78,13 +81,16 @@ export default function LoginPage() {
       setServerError(
         normalized.isNetworkError
           ? describeFailure(err, getApiBaseUrl())
-          : extractBackendMessage(err) ?? 'Invalid credentials. Please try again.'
+          : extractBackendMessage(err) ?? t('authentication.invalidCredentials')
       );
     }
   };
 
   return (
     <div className="min-h-screen flex">
+      <div className="absolute right-4 top-4 z-20">
+        <LanguageSelector />
+      </div>
       {/* Left panel – brand / illustration */}
       <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 flex-col items-center justify-center p-12 relative overflow-hidden">
         {/* Decorative circles */}
@@ -151,8 +157,8 @@ export default function LoginPage() {
 
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8">
             <div className="mb-8">
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">Welcome back</h1>
-              <p className="text-gray-500 dark:text-gray-400 text-sm">Sign in to your account to continue</p>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">{t('authentication.welcomeBack')}</h1>
+                  <p className="text-gray-500 dark:text-gray-400 text-sm">{t('authentication.signInContinue')}</p>
             </div>
 
             {/* Server error alert */}
@@ -167,7 +173,7 @@ export default function LoginPage() {
               {/* Username field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="username">
-                  Email or Username
+                  {t('authentication.emailOrUsername')}
                 </label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
@@ -177,20 +183,20 @@ export default function LoginPage() {
                     id="username"
                     type="text"
                     autoComplete="username"
-                    placeholder="email@example.com or username"
+                    placeholder={t('authentication.usernamePlaceholder')}
                     {...register('username')}
                     className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-700 placeholder-gray-400 transition focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.username ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                   />
                 </div>
                 {errors.username && (
-                  <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.username.message}</p>
+                  <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{t('authentication.usernameRequired')}</p>
                 )}
               </div>
 
               {/* Password field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="password">
-                  Password
+                  {t('authentication.password')}
                 </label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
@@ -200,12 +206,13 @@ export default function LoginPage() {
                     id="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
-                    placeholder="Enter your password"
+                    placeholder={t('authentication.passwordPlaceholder')}
                     {...register('password')}
                     className={`w-full pl-10 pr-11 py-2.5 rounded-xl border text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-700 placeholder-gray-400 transition focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.password ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? t('authentication.hidePassword') : t('authentication.showPassword')}
                     onClick={() => setShowPassword(v => !v)}
                     className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                   >
@@ -213,7 +220,7 @@ export default function LoginPage() {
                   </button>
                 </div>
                 {errors.password && (
-                  <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.password.message}</p>
+                  <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{t('authentication.passwordRequired')}</p>
                 )}
               </div>
 
@@ -236,24 +243,24 @@ export default function LoginPage() {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
                     </svg>
-                    Signing in…
+                    {t('authentication.signingIn')}
                   </>
                 ) : (
-                  <>Sign In <ArrowRight size={16} /></>
+                  <>{t('authentication.signIn')} <ArrowRight size={16} /></>
                 )}
               </button>
               {isSubmitting && slowWarmup && (
                 <p className="text-center text-xs text-gray-500 dark:text-gray-400">
-                  Waking up the backend server — cold starts can take up to 90 seconds…
+                  {t('authentication.backendWarmup')}
                 </p>
               )}
             </form>
 
 
             <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
-              Don&apos;t have an account?{' '}
+              {t('authentication.noAccount')}{' '}
               <Link href="/signup" className="text-blue-600 hover:text-blue-700 dark:text-blue-400 font-semibold">
-                Create account
+                {t('authentication.createAccountLink')}
               </Link>
             </p>
           </div>

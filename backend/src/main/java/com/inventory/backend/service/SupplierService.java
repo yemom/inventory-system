@@ -29,8 +29,9 @@ public class SupplierService {
     }
 
     public SupplierDTO createSupplier(CreateSupplierRequest req) {
+        String suffix = java.util.UUID.randomUUID().toString().substring(0, 6).toUpperCase();
         String num = "SUPP-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
-                + "-" + String.format("%04d", repo.count() + 1);
+                + "-" + String.format("%04d", repo.count() + 1) + "-" + suffix;
         Supplier s = Supplier.builder()
                 .supplierNumber(num).companyName(req.getCompanyName())
                 .contactPerson(req.getContactPerson()).phone(req.getPhone())
@@ -50,8 +51,12 @@ public class SupplierService {
         if (req.getAddress() != null) s.setAddress(req.getAddress());
         if (req.getTaxNumber() != null) s.setTaxNumber(req.getTaxNumber());
         if (req.getPaymentTerms() != null) s.setPaymentTerms(req.getPaymentTerms());
-        if (req.getStatus() != null) {
-            try { s.setStatus(SupplierStatus.valueOf(req.getStatus())); } catch (Exception ignored) {}
+        if (req.getStatus() != null && !req.getStatus().isBlank()) {
+            try {
+                s.setStatus(SupplierStatus.valueOf(req.getStatus().trim().toUpperCase()));
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Invalid supplier status: '" + req.getStatus() + "'");
+            }
         }
         return toDTO(repo.save(s));
     }

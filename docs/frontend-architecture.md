@@ -47,8 +47,10 @@ the tree above groups representative paths, not a complete URL catalogue.
 
 ## Providers and state
 
-The root layout nests `QueryProvider`, `AuthProvider`, `ThemeProvider`, and
-`ToastProvider`. TanStack React Query manages remote server data and mutations.
+The root layout nests `LocaleProvider`, `QueryProvider`, `AuthProvider`,
+`ThemeProvider`, and `ToastProvider`. `LocaleProvider` exposes one i18next
+instance through react-i18next and maintains the browser language preference.
+TanStack React Query manages remote server data and mutations.
 The query client defines shared stale/cache and retry behavior and clears its
 cache on logout or session expiration. Authentication and theme state are held
 in React context; individual pages also use component state as needed.

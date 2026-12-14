@@ -59,9 +59,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().getAuthentication() == null) {
 
                 UserDetails userDetails = userDetailsService.loadUserByUsername(userEmail);
+                boolean accountActive = userDetails.isEnabled()
+                        && userDetails.isAccountNonLocked()
+                        && userDetails.isAccountNonExpired()
+                        && userDetails.isCredentialsNonExpired()
+                        && !(userDetails instanceof CustomUserDetails cud
+                                && cud.getUser() != null
+                                && Boolean.TRUE.equals(cud.getUser().getIsDeleted()));
 
-                // Validate JWT
-                if (jwtUtil.validateToken(jwt, userDetails)) {
+                // Validate JWT and ensure the user account is still active/enabled
+                if (accountActive && jwtUtil.validateToken(jwt, userDetails)) {
 
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                             userDetails,
@@ -76,11 +83,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     SecurityContextHolder
                             .getContext()
                             .setAuthentication(authentication);
+                } else if (!accountActive) {
+                    SecurityContextHolder.clearContext();
+                    com.inventory.backend.tenant.TenantContext.clear();
                 }
             }
 
         } catch (Exception e) {
-            // Invalid JWT - continue without authentication
+            // Invalid JWT - clear partial context and continue without authentication
+            SecurityContextHolder.clearContext();
+            com.inventory.backend.tenant.TenantContext.clear();
         }
 
         // Continue to the next filter
