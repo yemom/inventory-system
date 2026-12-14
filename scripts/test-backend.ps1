@@ -39,8 +39,15 @@ try {
         for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
             Write-Host "Maven attempt $attempt of $maxAttempts"
             $logFile = Join-Path ([System.IO.Path]::GetTempPath()) ("stockflow-maven-{0}.log" -f [guid]::NewGuid())
-            & .\mvnw.cmd @MavenArgs 2>&1 | Tee-Object -FilePath $logFile
-            $mavenExitCode = $LASTEXITCODE
+            $previousErrorAction = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try {
+                & .\mvnw.cmd @MavenArgs 2>&1 | Tee-Object -FilePath $logFile
+                $mavenExitCode = $LASTEXITCODE
+            }
+            finally {
+                $ErrorActionPreference = $previousErrorAction
+            }
             if ($mavenExitCode -eq 0) { break }
 
             $combined = Get-Content -Raw -Path $logFile

@@ -19,20 +19,34 @@ interface LocaleContextValue {
 
 const LocaleContext = createContext<LocaleContextValue | undefined>(undefined);
 
+function translateWithFallback(
+  translateFn: (key: string, options?: Record<string, unknown>) => unknown,
+  key: string,
+  params?: TranslationParams,
+): string {
+  const [namespace, ...rest] = key.split('.');
+  if (rest.length === 0) return '';
+  const subKey = rest.join('.');
+  if (i18next.exists(subKey, { ns: namespace, ...params })) {
+    const translated = translateFn(subKey, { ns: namespace, ...params, defaultValue: '' });
+    if (translated) return String(translated);
+  }
+  if (i18next.exists(subKey, { ns: namespace, ...params, lng: DEFAULT_LOCALE })) {
+    return String(i18next.t(subKey, { ns: namespace, ...params, lng: DEFAULT_LOCALE, defaultValue: '' }));
+  }
+  return '';
+}
+
 const fallbackDictionary = getDictionary(DEFAULT_LOCALE);
 const fallbackValue: LocaleContextValue = {
   locale: DEFAULT_LOCALE,
   setLocale: () => undefined,
-  t: (key, params) => {
-    const [namespace, ...rest] = key.split('.');
-    if (!rest.length) return '';
-    return String(i18next.t(rest.join('.'), {
-      ns: namespace,
-      ...params,
-      lng: DEFAULT_LOCALE,
-      defaultValue: '',
-    }));
-  },
+  t: (key, params) =>
+    translateWithFallback(
+      (subKey, options) => i18next.t(subKey, { ...options, lng: DEFAULT_LOCALE }),
+      key,
+      params,
+    ),
   dictionary: fallbackDictionary,
   formatDate: (value, options) => new Intl.DateTimeFormat('en-ET-u-ca-gregory', options).format(new Date(value)),
   formatNumber: (value, options) => new Intl.NumberFormat('en-ET', options).format(value),
@@ -82,22 +96,8 @@ function LocaleContextProvider({ children }: { children: React.ReactNode }) {
 
   const dictionary = getDictionary(locale);
   const value = useMemo<LocaleContextValue>(() => {
-    const t = (key: string, params?: TranslationParams) => {
-      const [namespace, ...rest] = key.split('.');
-      if (rest.length === 0) return '';
-      const translated = translate(rest.join('.'), {
-        ns: namespace,
-        ...params,
-        defaultValue: '',
-      });
-      if (translated) return String(translated);
-      return String(i18next.t(rest.join('.'), {
-        ns: namespace,
-        ...params,
-        lng: DEFAULT_LOCALE,
-        defaultValue: '',
-      }));
-    };
+    const t = (key: string, params?: TranslationParams) =>
+      translateWithFallback((subKey, options) => translate(subKey, options), key, params);
     return {
       locale,
       setLocale,

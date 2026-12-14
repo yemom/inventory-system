@@ -12,8 +12,15 @@ if (-not [string]::IsNullOrWhiteSpace($env:MAVEN_RETRY_MAX_ATTEMPTS)) {
 for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
     Write-Host "Maven attempt $attempt of $maxAttempts"
     $logFile = Join-Path ([System.IO.Path]::GetTempPath()) ("stockflow-maven-{0}.log" -f [guid]::NewGuid())
-    & .\mvnw.cmd @MavenArgs 2>&1 | Tee-Object -FilePath $logFile
-    $exitCode = $LASTEXITCODE
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & .\mvnw.cmd @MavenArgs 2>&1 | Tee-Object -FilePath $logFile
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
 
     if ($exitCode -eq 0) {
         exit 0

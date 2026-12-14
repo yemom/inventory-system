@@ -32,6 +32,9 @@ try {
         if (-not $PlaywrightArgs -or $PlaywrightArgs.Count -eq 0) {
             & npm run test:e2e:chrome
         }
+        elseif ($PlaywrightArgs -match '^--project(?:=|$)') {
+            & npx playwright test @PlaywrightArgs
+        }
         else {
             & npx playwright test --project=chrome @PlaywrightArgs
         }

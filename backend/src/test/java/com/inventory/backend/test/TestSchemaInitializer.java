@@ -47,7 +47,9 @@ public class TestSchemaInitializer implements ApplicationContextInitializer<Conf
         String schema = "sf_test_ctx_" + CONTEXT_COUNTER.incrementAndGet();
         String username = environment.getProperty("spring.datasource.username");
         String password = environment.getProperty("spring.datasource.password");
-        if (username != null && !username.isBlank() && password != null) {
+        if (environment.acceptsProfiles(Profiles.of("test"))
+                && username != null && !username.isBlank()
+                && password != null && !password.isBlank()) {
             createSchemaIfNeeded(url, username, password, schema);
         }
         String separator = url.contains("?") ? "&" : "?";

@@ -24,7 +24,7 @@ const customJestConfig = {
   // generated build files makes Jest report a duplicate package name.
   modulePathIgnorePatterns: ['<rootDir>/.next/'],
   // Browser specs use Playwright's runner and must never be collected by Jest.
-  testPathIgnorePatterns: ['<rootDir>/node_modules/', '<rootDir>/e2e/', '<rootDir>/tests/'],
+  testPathIgnorePatterns: ['<rootDir>/node_modules/', '<rootDir>/e2e/'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
   },

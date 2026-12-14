@@ -5,7 +5,7 @@ export async function signInAsTestAdmin(page: Page): Promise<void> {
   await page.getByLabel('Email or Username').fill(
     process.env.E2E_ADMIN_USERNAME ?? 'superadmin',
   );
-  await page.getByLabel('Password').fill(
+  await page.getByLabel('Password', { exact: true }).fill(
     process.env.E2E_ADMIN_PASSWORD ?? 'TestsOnly-7f3a91c4-SuperAdmin',
   );
 
