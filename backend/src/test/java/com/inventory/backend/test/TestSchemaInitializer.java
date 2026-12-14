@@ -7,6 +7,9 @@ import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.Profiles;
 import org.springframework.util.PlaceholderResolutionException;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -42,6 +45,11 @@ public class TestSchemaInitializer implements ApplicationContextInitializer<Conf
         }
 
         String schema = "sf_test_ctx_" + CONTEXT_COUNTER.incrementAndGet();
+        String username = environment.getProperty("spring.datasource.username");
+        String password = environment.getProperty("spring.datasource.password");
+        if (username != null && !username.isBlank() && password != null) {
+            createSchemaIfNeeded(url, username, password, schema);
+        }
         String separator = url.contains("?") ? "&" : "?";
         String isolatedUrl = url + separator + "options=-csearch_path%3D" + schema;
 
@@ -51,6 +59,18 @@ public class TestSchemaInitializer implements ApplicationContextInitializer<Conf
                         "spring.jpa.properties.hibernate.default_schema", schema,
                         "spring.jpa.properties.hibernate.hbm2ddl.create_namespaces", "true"
                 )));
+    }
+
+    private static void createSchemaIfNeeded(String url, String username, String password, String schema) {
+        try (Connection connection = DriverManager.getConnection(url, username, password);
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE SCHEMA IF NOT EXISTS " + schema);
+        } catch (Exception ex) {
+            throw new IllegalStateException(
+                    "Could not create isolated test schema " + schema + ". "
+                            + "Verify TEST_DATABASE_URL and credentials point at a disposable PostgreSQL database.",
+                    ex);
+        }
     }
 
     private static IllegalStateException missingTestDatabaseException(Throwable cause) {

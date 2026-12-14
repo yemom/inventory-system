@@ -48,3 +48,7 @@ Inside `frontend/`, the available commands are `npm run test:e2e`,
 `npm run test:e2e:debug`, and `npm run test:e2e:report`. Failure screenshots,
 videos, traces, and the HTML report are written to `frontend/test-results/` and
 `frontend/playwright-report/`.
+
+Run the frontend type-check, lint, Jest suite, and production build from
+`frontend/` with `npm run type-check`, `npm run lint`,
+`npm test -- --runInBand`, and `npm run build`.

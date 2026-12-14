@@ -68,7 +68,7 @@ test('verified success displayed', async () => {
   });
   render(<ChapaReturnPage />);
   await waitFor(() => expect(screen.getByText(/payment verified/i)).toBeInTheDocument());
-  expect(screen.getByText('COMPLETED')).toBeInTheDocument();
+  expect(screen.getByText('Completed')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /back to sale$/i })).toHaveAttribute('href', '/sales/5');
   expect(screen.getByRole('link', { name: /payment ledger/i })).toHaveAttribute('href', '/finance/payments');
 });
@@ -84,7 +84,7 @@ test('cancelled status displayed', async () => {
   setParams('tx_ref=SF-abc');
   mockedVerify.mockResolvedValue({ status: 'CANCELLED', verified: false, txRef: 'SF-abc' });
   render(<ChapaReturnPage />);
-  await waitFor(() => expect(screen.getByText('CANCELLED')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('Cancelled')).toBeInTheDocument());
 });
 
 test('pending status with retry guidance', async () => {

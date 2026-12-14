@@ -21,6 +21,7 @@ import ChatThread, { ChatMessage } from '@/components/chat/ChatThread';
 import Badge from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/ToastProvider';
 import { CUSTOMER_SUGGESTIONS } from '@/lib/chatbot/roleConfig';
+import LanguageSelector from '@/components/layout/LanguageSelector';
 
 /**
  * Customer support chat.
@@ -237,6 +238,7 @@ export default function CustomerSupportPage() {
   if (!session) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4 dark:bg-gray-900">
+        <div className="fixed right-4 top-4 z-20"><LanguageSelector /></div>
         <div className="w-full max-w-md">
           <div className="text-center">
             <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
@@ -326,6 +328,7 @@ export default function CustomerSupportPage() {
   // ── Signed in: the chat ──────────────────────────────────
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 dark:bg-gray-900">
+      <div className="fixed right-4 top-4 z-20"><LanguageSelector /></div>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
         <div>
           <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">

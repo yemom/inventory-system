@@ -9,6 +9,8 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import apiClient, { BRANCH_CHANGED_EVENT } from '@/lib/api/apiClient';
 import { warehousesApi, Warehouse } from '@/lib/api/warehousesApi';
+import LanguageSelector from '@/components/layout/LanguageSelector';
+import { useLocale } from '@/i18n';
 
 interface BranchRow {
   id: string;
@@ -52,6 +54,7 @@ function loadSettings(): DisplaySettings {
 
 export default function SettingsPage() {
   const { toast } = useToast();
+  const { t } = useLocale();
   const { hasPermission, user } = useAuth();
   const canViewBranches = hasPermission('SETTINGS_VIEW') || user?.role === 'SUPER_ADMIN';
   const canManageBranches = hasPermission('SYSTEM_SETTINGS_MANAGE') || user?.role === 'SUPER_ADMIN';
@@ -138,8 +141,14 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Settings" subtitle="Display preferences (local only — no settings API)" />
+      <PageHeader title={t('settings.title')} subtitle="Display preferences (local only — no settings API)" />
       <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <h3 className="font-semibold text-gray-800 dark:text-gray-200">{t('settings.language')}</h3>
+          </CardHeader>
+          <CardContent><LanguageSelector /></CardContent>
+        </Card>
         <Card>
           <CardHeader>
             <h3 className="font-semibold text-gray-800 dark:text-gray-200">Business Profile</h3>

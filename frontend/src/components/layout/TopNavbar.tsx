@@ -4,6 +4,9 @@ import { Bell, Moon, Sun, LogOut, ChevronDown } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { usePathname } from 'next/navigation';
 import apiClient, { BRANCH_CHANGED_EVENT } from '@/lib/api/apiClient';
+import { useLocale } from '@/i18n';
+import { getDisplayLabel } from '@/i18n';
+import LanguageSelector from '@/components/layout/LanguageSelector';
 
 interface BranchOption {
   id: string;
@@ -24,9 +27,43 @@ function useTheme() {
   return { dark, toggle };
 }
 
-function breadcrumbs(pathname: string) {
+function breadcrumbs(pathname: string, translate: (key: string) => string) {
   const segments = pathname.split('/').filter(Boolean);
-  return segments.map(s => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' '));
+  const routeNames: Record<string, string> = {
+    dashboard: 'navigation.dashboard',
+    products: 'navigation.products',
+    categories: 'navigation.categories',
+    inventory: 'navigation.inventory',
+    movements: 'navigation.stockMovements',
+    adjustments: 'navigation.adjustments',
+    approvals: 'navigation.approvals',
+    warehouses: 'navigation.warehouses',
+    transfers: 'navigation.transfers',
+    sales: 'navigation.sales',
+    pos: 'navigation.newSalePos',
+    customers: 'navigation.customers',
+    purchases: 'navigation.purchases',
+    suppliers: 'navigation.suppliers',
+    hr: 'navigation.humanResources',
+    crm: 'navigation.crm',
+    manufacturing: 'navigation.manufacturing',
+    finance: 'navigation.finance',
+    payments: 'navigation.payments',
+    expenses: 'navigation.expenses',
+    receivables: 'navigation.receivables',
+    payables: 'navigation.payables',
+    accounting: 'navigation.accounting',
+    reports: 'navigation.reports',
+    compliance: 'navigation.compliance',
+    tax: 'navigation.taxManagement',
+    payroll: 'navigation.payrollManagement',
+    assistant: 'navigation.assistant',
+    intelligence: 'navigation.intelligence',
+    staff: 'navigation.staffManagement',
+    'audit-logs': 'navigation.auditLogs',
+    settings: 'navigation.settings',
+  };
+  return segments.map(s => routeNames[s] ? translate(routeNames[s]) : s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' '));
 }
 
 const ROLE_COLORS: Record<string, string> = {
@@ -40,9 +77,10 @@ const ROLE_COLORS: Record<string, string> = {
 
 export default function TopNavbar() {
   const { user, logout } = useAuth();
+  const { t } = useLocale();
   const pathname = usePathname();
   const { dark, toggle } = useTheme();
-  const crumbs = breadcrumbs(pathname);
+  const crumbs = breadcrumbs(pathname, t);
   const [branches, setBranches] = useState<BranchOption[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState('');
 
@@ -109,7 +147,7 @@ export default function TopNavbar() {
   return (
     <header className="sticky top-0 z-30 h-14 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between px-6 shrink-0">
       {/* Breadcrumbs */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
+      <nav aria-label={t('common.breadcrumb')} className="flex items-center gap-1.5 text-sm">
         <span className="text-gray-400 dark:text-gray-500">StockFlow</span>
         {crumbs.map((crumb, i) => (
           <React.Fragment key={i}>
@@ -123,11 +161,12 @@ export default function TopNavbar() {
 
       {/* Right actions */}
       <div className="flex items-center gap-2">
+        <LanguageSelector />
         {user?.role === 'SUPER_ADMIN' && branches.length > 1 && (
           <label className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-            <span className="hidden sm:inline">Branch</span>
+            <span className="hidden sm:inline">{t('navigation.branch')}</span>
             <select
-              aria-label="Active branch"
+              aria-label={t('navigation.branch')}
               value={selectedBranchId}
               onChange={event => {
                 const branchId = event.target.value;
@@ -145,7 +184,7 @@ export default function TopNavbar() {
         <button
           onClick={toggle}
           className="p-2 rounded-lg text-gray-500 hover:text-gray-800 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-          title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={dark ? t('common.switchToLight') : t('common.switchToDark')}
         >
           {dark ? <Sun size={17} /> : <Moon size={17} />}
         </button>
@@ -155,8 +194,8 @@ export default function TopNavbar() {
             nothing reads as "you have alerts" when the truth is "not built". */}
         <button
           disabled
-          aria-label="Notifications (not available yet)"
-          title="Notifications are not available yet"
+          aria-label={t('notifications.unavailable')}
+          title={t('notifications.unavailable')}
           className="relative p-2 rounded-lg text-gray-400 dark:text-gray-500 cursor-not-allowed"
         >
           <Bell size={17} />
@@ -174,7 +213,7 @@ export default function TopNavbar() {
             <div className="hidden md:block">
               <p className="text-xs font-semibold text-gray-800 dark:text-gray-100 leading-tight">{user.fullName || user.username}</p>
               <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${ROLE_COLORS[user.role] ?? 'bg-gray-100 text-gray-600'}`}>
-                {user.role}
+                {getDisplayLabel(user.role, t)}
               </span>
             </div>
           </div>
@@ -184,7 +223,7 @@ export default function TopNavbar() {
         <button
           onClick={logout}
           className="p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors ml-1"
-          title="Sign out"
+          title={t('authentication.signOut')}
         >
           <LogOut size={17} />
         </button>

@@ -2,6 +2,14 @@
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
 import { CheckCircle, XCircle, AlertCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLocale } from '@/i18n';
+
+const KNOWN_TOAST_TRANSLATIONS: Record<string, string> = {
+  'Dismiss notification': 'common.dismissNotification',
+  'Loading': 'common.loading',
+  'Success': 'common.success',
+  'Failed': 'common.failed',
+};
 
 type ToastType = 'success' | 'error' | 'warning' | 'info';
 interface Toast { id: string; type: ToastType; title: string; message?: string; }
@@ -10,6 +18,7 @@ interface ToastContextProps { toast: (type: ToastType, title: string, message?: 
 const ToastContext = createContext<ToastContextProps | undefined>(undefined);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t: translate } = useLocale();
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const toast = useCallback((type: ToastType, title: string, message?: string) => {
@@ -41,10 +50,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           )}>
             {icons[t.type]}
             <div className="flex-1">
-              <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">{t.title}</p>
+              <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
+                {KNOWN_TOAST_TRANSLATIONS[t.title] ? translate(KNOWN_TOAST_TRANSLATIONS[t.title]) : t.title}
+              </p>
               {t.message && <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t.message}</p>}
             </div>
-            <button onClick={() => remove(t.id)} aria-label="Dismiss notification" className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+            <button onClick={() => remove(t.id)} aria-label={translate('common.dismissNotification')} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
               <X size={14} />
             </button>
           </div>

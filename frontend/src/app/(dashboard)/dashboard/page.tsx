@@ -38,6 +38,7 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { labelApiError } from '@/lib/api/apiErrors';
 import { sectionOrderFor } from '@/lib/dashboard/roleDashboard';
+import { useLocale } from '@/i18n';
 
 /**
  * The dashboard.
@@ -65,6 +66,7 @@ import { sectionOrderFor } from '@/lib/dashboard/roleDashboard';
 
 export default function DashboardPage() {
   const { hasPermission, user } = useAuth();
+  const { t } = useLocale();
   const [range, setRange] = useState<DateRange>(() => lastNDays(30));
   const [horizon, setHorizon] = useState(14);
 
@@ -127,7 +129,7 @@ export default function DashboardPage() {
                   : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
               }`}
             >
-              Executive BI
+              {t('dashboard.executiveBi')}
             </button>
             <button
               type="button"
@@ -138,7 +140,7 @@ export default function DashboardPage() {
                   : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
               }`}
             >
-              Cashier Shift View
+              {t('dashboard.cashierShiftView')}
             </button>
             <button
               type="button"
@@ -149,7 +151,7 @@ export default function DashboardPage() {
                   : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
               }`}
             >
-              Floor Supervisor View
+              {t('dashboard.supervisorView')}
             </button>
             <button
               type="button"
@@ -160,7 +162,7 @@ export default function DashboardPage() {
                   : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
               }`}
             >
-              Inventory Staff View
+              {t('dashboard.inventoryStaffView')}
             </button>
             <button
               type="button"
@@ -171,7 +173,7 @@ export default function DashboardPage() {
                   : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
               }`}
             >
-              Accountant View
+              {t('dashboard.accountantView')}
             </button>
             <button
               type="button"
@@ -182,7 +184,7 @@ export default function DashboardPage() {
                   : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
               }`}
             >
-              Payroll View
+              {t('dashboard.payrollView')}
             </button>
             <button
               type="button"
@@ -193,7 +195,7 @@ export default function DashboardPage() {
                   : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
               }`}
             >
-              Tax View
+              {t('dashboard.taxView')}
             </button>
           </div>
           <span className="text-xs text-gray-500">

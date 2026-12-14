@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { getFormattingLocale } from '@/i18n/client';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -13,16 +14,17 @@ export function formatCurrency(
   currency = 'ETB'
 ): string {
   const amount = Number(value);
+  const locale = getFormattingLocale();
 
   if (!Number.isFinite(amount)) {
-    return new Intl.NumberFormat('en-ET', {
+    return new Intl.NumberFormat(locale, {
       style: 'currency',
       currency,
       minimumFractionDigits: 2,
     }).format(0);
   }
 
-  return new Intl.NumberFormat('en-ET', {
+  return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
     minimumFractionDigits: 2,
@@ -64,7 +66,7 @@ export function formatDate(
     return '—';
   }
 
-  return new Intl.DateTimeFormat('en-ET', {
+  return new Intl.DateTimeFormat(getFormattingLocale(), {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
@@ -83,13 +85,35 @@ export function formatDateTime(
     return '—';
   }
 
-  return new Intl.DateTimeFormat('en-ET', {
+  return new Intl.DateTimeFormat(getFormattingLocale(), {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
   }).format(validDate);
+}
+
+export function formatNumber(
+  value: number | string | null | undefined,
+  options?: Intl.NumberFormatOptions
+): string {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '—';
+  return new Intl.NumberFormat(getFormattingLocale(), options).format(number);
+}
+
+export function formatPercent(
+  value: number | string | null | undefined,
+  options?: Intl.NumberFormatOptions
+): string {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '—';
+  return new Intl.NumberFormat(getFormattingLocale(), {
+    style: 'percent',
+    maximumFractionDigits: 2,
+    ...options,
+  }).format(number);
 }
 
 export function delay(ms: number): Promise<void> {
