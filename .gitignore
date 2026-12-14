@@ -63,3 +63,6 @@ docker-compose.override.yml
 
 # Jest transform cache
 frontend/.jest-cache/
+
+# Local archive backups (exceeds GitHub 100 MB limit)
+backend.zip
