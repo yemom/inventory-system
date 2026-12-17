@@ -116,6 +116,16 @@ public class ApprovalService {
         addHistory(req, req.getCurrentLevel(), approved ? "APPROVED" : "REJECTED", actor, note);
     }
 
+    /**
+     * Checks if a workflow approval record exists and is still unresolved or rejected.
+     */
+    @Transactional(readOnly = true)
+    public boolean hasUnapprovedRequest(String entityType, String entityId) {
+        return requestRepository.findByEntityTypeAndEntityId(entityType, entityId)
+                .map(req -> !ApprovalRequest.STATUS_APPROVED.equals(req.getStatus()))
+                .orElse(false);
+    }
+
     @Transactional(readOnly = true)
     public Page<Map<String, Object>> pending(String entityType, Pageable pageable) {
         String branchId = BranchContext.getCurrentBranchId();

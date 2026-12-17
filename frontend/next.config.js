@@ -4,12 +4,25 @@ const path = require('path');
 
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  compress: true,
   output: 'standalone',
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  images: {
+    formats: ['image/avif', 'image/webp'],
+  },
   // Windows sandboxed builds can reject parallel .next writes. Keep local
   // Windows builds serial while leaving Linux deployment builds parallel.
   experimental: {
     cpus: process.platform === 'win32' ? 1 : undefined,
+    optimizePackageImports: [
+      'lucide-react',
+      '@tanstack/react-query',
+      'recharts',
+      '@radix-ui/react-dialog',
+      '@radix-ui/react-popover',
+      '@radix-ui/react-tooltip',
+    ],
   },
 
   // Pin the workspace root to the frontend package. Without this, Turbopack

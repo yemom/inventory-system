@@ -9,14 +9,20 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -41,6 +47,16 @@ public class PurchaseOrderService {
     /** Re-exported for callers that already referenced them here. */
     public static final String STATUS_DRAFT = PurchaseOrder.STATUS_DRAFT;
     public static final String STATUS_RECEIVED = PurchaseOrder.STATUS_RECEIVED;
+
+    /**
+     * The only states goods may be received from. {@code ORDERED} is the
+     * approved state; {@code PARTIALLY_RECEIVED} is approved with some goods
+     * already delivered. Every other state (draft, cancelled, returned,
+     * received, or any future state such as a rejection) is refused by
+     * {@link #requireReceivable}.
+     */
+    private static final java.util.Set<String> RECEIVABLE_STATUSES = java.util.Set.of(
+            PurchaseOrder.STATUS_ORDERED, PurchaseOrder.STATUS_PARTIALLY_RECEIVED);
 
     @Transactional(readOnly = true)
     public Page<PurchaseOrderDTO> listPurchases(Pageable pageable) {
@@ -106,8 +122,8 @@ public class PurchaseOrderService {
             if (i.getQuantity() == null || i.getQuantity() <= 0) {
                 throw new IllegalArgumentException("Purchase quantity must be at least 1.");
             }
-            if (i.getUnitCost() == null) {
-                throw new IllegalArgumentException("A unit cost is required for each purchase line.");
+            if (i.getUnitCost() == null || i.getUnitCost().signum() < 0) {
+                throw new IllegalArgumentException("A non-negative unit cost is required for each purchase line.");
             }
             Product p = productRepository.findById(i.getProductId())
                     .orElseThrow(() -> new IllegalArgumentException("Product not found: id=" + i.getProductId()));
@@ -178,13 +194,17 @@ public class PurchaseOrderService {
         return toDTO(order);
     }
 
-    /** Approves a DRAFT purchase order so it becomes ORDERED and ready for receiving. */
+    /** Approves a DRAFT or PENDING_APPROVAL purchase order so it becomes ORDERED and ready for receiving. */
     @Transactional
     public PurchaseOrderDTO approvePurchase(Long id, String note) {
-        PurchaseOrder order = findPurchaseInSelectedBranch(id)
+        requireAnyAuthority("PURCHASE_APPROVE");
+        PurchaseOrder order = findPurchaseInSelectedBranchForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Purchase not found: id=" + id));
-        if (!PurchaseOrder.STATUS_DRAFT.equals(order.getStatus())) {
-            throw new IllegalArgumentException("Only a DRAFT purchase order can be approved; current status: " + order.getStatus());
+        String status = order.getStatus();
+        if (!PurchaseOrder.STATUS_DRAFT.equals(status)
+                && !PurchaseOrder.STATUS_PENDING_APPROVAL.equals(status)) {
+            throw new IllegalArgumentException(
+                    "Only a DRAFT or PENDING_APPROVAL purchase order can be approved; current status: " + status);
         }
         User actor = currentUser();
         approvalService.enforceMakerChecker(order.getCreatedBy(), actor, "PURCHASE_ORDER");
@@ -201,67 +221,160 @@ public class PurchaseOrderService {
         return toDTO(saved);
     }
 
+    /** Rejects a DRAFT or PENDING_APPROVAL purchase order so it cannot be approved or received. */
+    @Transactional
+    public PurchaseOrderDTO rejectPurchase(Long id, String reason) {
+        requireAnyAuthority("PURCHASE_APPROVE");
+        PurchaseOrder order = findPurchaseInSelectedBranchForUpdate(id)
+                .orElseThrow(() -> new IllegalArgumentException("Purchase not found: id=" + id));
+        String status = order.getStatus();
+        if (!PurchaseOrder.STATUS_DRAFT.equals(status)
+                && !PurchaseOrder.STATUS_PENDING_APPROVAL.equals(status)) {
+            throw new IllegalArgumentException(
+                    "Only a DRAFT or PENDING_APPROVAL purchase order can be rejected; current status: " + status);
+        }
+        User actor = currentUser();
+        approvalService.enforceMakerChecker(order.getCreatedBy(), actor, "PURCHASE_ORDER");
+        order.setStatus(PurchaseOrder.STATUS_REJECTED);
+        order.setRejectedBy(actor);
+        order.setRejectedAt(LocalDateTime.now());
+        if (reason != null && !reason.isBlank()) {
+            order.setReviewNote(reason);
+        }
+        PurchaseOrder saved = purchaseOrderRepository.save(order);
+        approvalService.recordDecision("PURCHASE_ORDER", String.valueOf(saved.getId()), false, actor, reason);
+        auditLogService.log(actor == null ? null : actor.getId(),
+                actor == null ? "system" : actor.getUsername(),
+                "PURCHASE_REJECTED", "PURCHASE", String.valueOf(saved.getId()),
+                saved.getOrderNumber() + (reason == null || reason.isBlank() ? "" : " — " + reason));
+        return toDTO(saved);
+    }
+
     /**
-     * Receives a purchase order: adds the stock and marks it RECEIVED.
-     *
-     * <p>Requires {@code PURCHASE_APPROVE}, so the person who raised the order
-     * is not the person who makes the goods appear on the shelf.
-     *
-     * <p>Refuses a second receipt. Previously the guard compared the status
-     * string only, and a DRAFT order with a null status could be received twice;
-     * now the quantity already received on each line is the authority, and a
-     * line that is already complete cannot be received again.
+     * Receives an approved purchase order in full: adds remaining ordered stock
+     * and marks it RECEIVED.
      */
     @Transactional
     public PurchaseOrderDTO receivePurchase(Long id) {
-        PurchaseOrder order = findPurchaseInSelectedBranch(id)
+        return receivePurchase(id, null);
+    }
+
+    @Transactional
+    public PurchaseOrderDTO receivePurchase(Long id, String idempotencyKey) {
+        return applyReceipt(id, null, true, idempotencyKey);
+    }
+
+    /**
+     * Records part of an approved order as delivered, leaving the rest outstanding.
+     */
+    @Transactional
+    public PurchaseOrderDTO receivePartial(Long id, Map<Long, Integer> quantitiesByLineId) {
+        return receivePartial(id, quantitiesByLineId, null);
+    }
+
+    @Transactional
+    public PurchaseOrderDTO receivePartial(Long id, Map<Long, Integer> quantitiesByLineId, String idempotencyKey) {
+        return applyReceipt(id, quantitiesByLineId, false, idempotencyKey);
+    }
+
+    /**
+     * Centralized, transaction-safe receiving pipeline shared by both full and
+     * partial receiving so state, approval, quantity, and idempotency rules can
+     * never diverge.
+     */
+    private PurchaseOrderDTO applyReceipt(Long id, Map<Long, Integer> quantitiesByLineId,
+                                          boolean fullReceipt, String idempotencyKey) {
+        requireAnyAuthority("PURCHASE_APPROVE", "INVENTORY_RECEIVE");
+
+        PurchaseOrder order = findPurchaseInSelectedBranchForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Purchase not found: id=" + id));
 
-        if (PurchaseOrder.STATUS_CANCELLED.equals(order.getStatus())) {
-            throw new IllegalArgumentException("A cancelled purchase cannot be received.");
-        }
-        if (PurchaseOrder.STATUS_RECEIVED.equals(order.getStatus())) {
-            throw new IllegalArgumentException("This purchase has already been received.");
-        }
-        if (order.getItems() == null || order.getItems().isEmpty()) {
-            throw new IllegalArgumentException("This purchase order has no lines to receive.");
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            String idemGroup = receiptMovementGroup(order.getId(), idempotencyKey);
+            if (stockMovementRepository.countByMovementGroup(idemGroup) > 0) {
+                return toDTO(order);
+            }
         }
 
         User actor = currentUser();
+        validateReceivableOrder(order);
+
+        Map<Long, PurchaseOrderItem> itemsById = new LinkedHashMap<>();
+        for (PurchaseOrderItem item : order.getItems()) {
+            itemsById.put(item.getId(), item);
+        }
+
+        Map<Long, Integer> receivePlan = new LinkedHashMap<>();
+        if (fullReceipt) {
+            for (PurchaseOrderItem item : order.getItems()) {
+                int outstanding = item.getQuantityOutstanding();
+                if (outstanding <= 0) {
+                    throw new IllegalArgumentException(String.format(
+                            "Line '%s' on %s has already been received in full. "
+                                    + "Receiving it again would add the same stock twice.",
+                            item.getProduct() != null ? item.getProduct().getName() : "?",
+                            order.getOrderNumber()));
+                }
+                receivePlan.put(item.getId(), outstanding);
+            }
+        } else {
+            if (quantitiesByLineId == null || quantitiesByLineId.isEmpty()) {
+                throw new IllegalArgumentException("Supply at least one line and a quantity to receive.");
+            }
+            for (Map.Entry<Long, Integer> entry : quantitiesByLineId.entrySet()) {
+                Long lineId = entry.getKey();
+                Integer requested = entry.getValue();
+                PurchaseOrderItem item = lineId == null ? null : itemsById.get(lineId);
+                if (item == null) {
+                    throw new IllegalArgumentException(
+                            "Line " + lineId + " does not belong to purchase " + order.getOrderNumber() + ".");
+                }
+                if (requested == null || requested <= 0) {
+                    throw new IllegalArgumentException("A receipt quantity must be a positive number.");
+                }
+                int outstanding = item.getQuantityOutstanding();
+                if (requested > outstanding) {
+                    throw new IllegalArgumentException(String.format(
+                            "Cannot receive %d of '%s': only %d of the %d ordered are still outstanding.",
+                            requested, item.getProduct() != null ? item.getProduct().getName() : "?",
+                            outstanding, item.getQuantity()));
+                }
+                receivePlan.put(lineId, requested);
+            }
+        }
+
         Warehouse warehouse = order.getWarehouse() != null
                 ? order.getWarehouse()
                 : warehouseStockService.resolveDefaultWarehouse(null);
 
-        String group = StockLedgerService.newGroup("PO-" + order.getId());
+        String group = (idempotencyKey != null && !idempotencyKey.isBlank())
+                ? receiptMovementGroup(order.getId(), idempotencyKey)
+                : StockLedgerService.newGroup("PO-" + order.getId());
+        boolean firstReceiptOnOrder = !PurchaseOrder.STATUS_PARTIALLY_RECEIVED.equals(order.getStatus());
+
+        // Sort deterministically by product ID so concurrent receipts never deadlock on warehouse_stock.
+        List<PurchaseOrderItem> orderedLines = order.getItems().stream()
+                .filter(item -> receivePlan.containsKey(item.getId()))
+                .sorted(Comparator.comparing(item -> item.getProduct() != null ? item.getProduct().getId() : 0L))
+                .toList();
+
         BigDecimal receivedValue = BigDecimal.ZERO;
+        for (PurchaseOrderItem item : orderedLines) {
+            int qtyToReceive = receivePlan.get(item.getId());
+            String reason = fullReceipt ? "Goods received from supplier" : "Part delivery from supplier";
+            String note = fullReceipt
+                    ? "Purchase received: " + order.getOrderNumber() + " — " + qtyToReceive + " of " + item.getQuantity() + " ordered"
+                    : "Partial receipt: " + order.getOrderNumber() + " — " + qtyToReceive + " of " + item.getQuantity() + " ordered";
 
-        for (PurchaseOrderItem item : order.getItems()) {
-            int outstanding = item.getQuantityOutstanding();
-            if (outstanding <= 0) {
-                // Already complete. Refusing the whole order rather than
-                // silently skipping keeps "receive twice" an error the caller
-                // can see instead of a no-op that looks successful.
-                throw new IllegalArgumentException(String.format(
-                        "Line '%s' on %s has already been received in full. "
-                                + "Receiving it again would add the same stock twice.",
-                        item.getProduct() != null ? item.getProduct().getName() : "?",
-                        order.getOrderNumber()));
-            }
             ledger.post(StockMovement.TYPE_PURCHASE_RECEIPT, item.getProduct().getId(),
-                    warehouse.getId(), outstanding, order.getOrderNumber(),
-                    "Goods received from supplier",
-                    "Purchase received: " + order.getOrderNumber()
-                            + " — " + outstanding + " of " + item.getQuantity() + " ordered",
-                    item.getUnitCost(), group, StockMovement.Status.APPROVED, actor);
+                    warehouse.getId(), qtyToReceive, order.getOrderNumber(),
+                    reason, note, item.getUnitCost(), group, StockMovement.Status.APPROVED, actor);
 
-            item.setQuantityReceived(item.getEffectiveReceived() + outstanding);
+            item.setQuantityReceived(item.getEffectiveReceived() + qtyToReceive);
             receivedValue = receivedValue.add(
-                    nz(item.getUnitCost()).multiply(BigDecimal.valueOf(outstanding)));
+                    nz(item.getUnitCost()).multiply(BigDecimal.valueOf(qtyToReceive)));
 
             if (item.getProduct() != null) {
-                // Keep the product's own purchase price current so the purchase
-                // screen shows what was last paid. The weighted average used for
-                // valuation lives on the warehouse stock row.
                 item.getProduct().setPurchasePrice(item.getUnitCost());
                 productRepository.save(item.getProduct());
             }
@@ -270,111 +383,84 @@ public class PurchaseOrderService {
         boolean fullyReceived = order.getItems().stream().allMatch(PurchaseOrderItem::isFullyReceived);
         order.setStatus(fullyReceived
                 ? PurchaseOrder.STATUS_RECEIVED : PurchaseOrder.STATUS_PARTIALLY_RECEIVED);
-        order.setApprovedBy(actor);
-        order.setApprovedAt(LocalDateTime.now());
+        // Receiving records the receiving actor/timestamp without overwriting approval metadata.
+        order.setReceivedBy(actor);
+        order.setReceivedAt(LocalDateTime.now());
         PurchaseOrder saved = purchaseOrderRepository.save(order);
 
-        BigDecimal totalOrderCost = nz(saved.getTotalAmount());
-        BigDecimal totalTax = nz(saved.getTax());
-        BigDecimal netOrderCost = totalOrderCost.subtract(totalTax).max(BigDecimal.ZERO);
-        BigDecimal ratio = netOrderCost.signum() > 0
-                ? receivedValue.divide(netOrderCost, 6, java.math.RoundingMode.HALF_UP).min(BigDecimal.ONE)
-                : BigDecimal.ONE;
-        BigDecimal receiptTax = totalTax.multiply(ratio).setScale(2, java.math.RoundingMode.HALF_UP);
-        BigDecimal receiptGross = receivedValue.add(receiptTax);
-        BigDecimal paidApplied = nz(saved.getAmountPaid()).min(receiptGross);
-        BigDecimal unpaidAdded = receiptGross.subtract(paidApplied).max(BigDecimal.ZERO);
-        if (saved.getSupplier() != null && unpaidAdded.signum() > 0) {
-            Supplier sup = saved.getSupplier();
-            sup.setOutstandingBalance(nz(sup.getOutstandingBalance()).add(unpaidAdded));
-            supplierRepository.save(sup);
-        }
-        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
-        if (acc != null) {
-            acc.postPurchaseReceiptJournal(saved, receivedValue, receiptTax, paidApplied,
-                    String.valueOf(saved.getId()), actor);
-        }
-
-        auditLogService.log(actor == null ? null : actor.getId(),
-                actor == null ? "system" : actor.getUsername(),
-                "PURCHASE_RECEIVED", "PURCHASE", String.valueOf(saved.getId()),
-                String.format("Received %s into %s (value %s)",
-                        saved.getOrderNumber(), warehouse.getName(), receivedValue.toPlainString()));
-        return toDTO(saved);
-    }
-
-    /**
-     * Records part of an order as delivered, leaving the rest outstanding.
-     *
-     * <p>Distinct from {@link #receivePurchase}: a supplier delivering half an
-     * order is ordinary, and forcing it all-or-nothing is what makes stock
-     * levels disagree with the delivery note.
-     */
-    @Transactional
-    public PurchaseOrderDTO receivePartial(Long id, Map<Long, Integer> quantitiesByLineId) {
-        PurchaseOrder order = findPurchaseInSelectedBranch(id)
-                .orElseThrow(() -> new IllegalArgumentException("Purchase not found: id=" + id));
-        if (PurchaseOrder.STATUS_RECEIVED.equals(order.getStatus())) {
-            throw new IllegalArgumentException("This purchase has already been received in full.");
-        }
-        if (quantitiesByLineId == null || quantitiesByLineId.isEmpty()) {
-            throw new IllegalArgumentException("Supply at least one line and a quantity to receive.");
-        }
-
-        User actor = currentUser();
-        Warehouse warehouse = order.getWarehouse() != null
-                ? order.getWarehouse() : warehouseStockService.resolveDefaultWarehouse(null);
-        String group = StockLedgerService.newGroup("PO-" + order.getId());
-        BigDecimal partialValue = BigDecimal.ZERO;
-
-        for (PurchaseOrderItem item : order.getItems()) {
-            Integer requested = quantitiesByLineId.get(item.getId());
-            if (requested == null || requested == 0) {
-                continue;
-            }
-            int outstanding = item.getQuantityOutstanding();
-            if (requested < 0) {
-                throw new IllegalArgumentException("A receipt quantity cannot be negative.");
-            }
-            if (requested > outstanding) {
-                throw new IllegalArgumentException(String.format(
-                        "Cannot receive %d of '%s': only %d of the %d ordered are still outstanding.",
-                        requested, item.getProduct() != null ? item.getProduct().getName() : "?",
-                        outstanding, item.getQuantity()));
-            }
-            ledger.post(StockMovement.TYPE_PURCHASE_RECEIPT, item.getProduct().getId(),
-                    warehouse.getId(), requested, order.getOrderNumber(),
-                    "Part delivery from supplier",
-                    "Partial receipt: " + order.getOrderNumber(), item.getUnitCost(), group,
-                    StockMovement.Status.APPROVED, actor);
-            item.setQuantityReceived(item.getEffectiveReceived() + requested);
-            partialValue = partialValue.add(nz(item.getUnitCost()).multiply(BigDecimal.valueOf(requested)));
-        }
-
-        order.setStatus(order.getItems().stream().allMatch(PurchaseOrderItem::isFullyReceived)
-                ? PurchaseOrder.STATUS_RECEIVED : PurchaseOrder.STATUS_PARTIALLY_RECEIVED);
-        order.setApprovedAt(LocalDateTime.now());
-        PurchaseOrder saved = purchaseOrderRepository.save(order);
-
-        if (partialValue.signum() > 0) {
-            BigDecimal netOrder = nz(saved.getTotalAmount()).subtract(nz(saved.getTax())).max(BigDecimal.ZERO);
-            BigDecimal ratio = netOrder.signum() > 0
-                    ? partialValue.divide(netOrder, 6, java.math.RoundingMode.HALF_UP).min(BigDecimal.ONE)
+        if (receivedValue.signum() > 0) {
+            BigDecimal totalOrderCost = nz(saved.getTotalAmount());
+            BigDecimal totalTax = nz(saved.getTax());
+            BigDecimal netOrderCost = totalOrderCost.subtract(totalTax).max(BigDecimal.ZERO);
+            BigDecimal ratio = netOrderCost.signum() > 0
+                    ? receivedValue.divide(netOrderCost, 6, java.math.RoundingMode.HALF_UP).min(BigDecimal.ONE)
+                    : (fullReceipt ? BigDecimal.ONE : BigDecimal.ZERO);
+            BigDecimal receiptTax = totalTax.multiply(ratio).setScale(2, java.math.RoundingMode.HALF_UP);
+            BigDecimal receiptGross = receivedValue.add(receiptTax);
+            BigDecimal paidApplied = (fullReceipt && firstReceiptOnOrder)
+                    ? nz(saved.getAmountPaid()).min(receiptGross)
                     : BigDecimal.ZERO;
-            BigDecimal partialTax = nz(saved.getTax()).multiply(ratio).setScale(2, java.math.RoundingMode.HALF_UP);
-            BigDecimal unpaidAdded = partialValue.add(partialTax);
-            if (saved.getSupplier() != null) {
+            BigDecimal unpaidAdded = receiptGross.subtract(paidApplied).max(BigDecimal.ZERO);
+            if (saved.getSupplier() != null && unpaidAdded.signum() > 0) {
                 Supplier sup = saved.getSupplier();
                 sup.setOutstandingBalance(nz(sup.getOutstandingBalance()).add(unpaidAdded));
                 supplierRepository.save(sup);
             }
             AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
             if (acc != null) {
-                acc.postPurchaseReceiptJournal(saved, partialValue, partialTax, BigDecimal.ZERO,
-                        saved.getId() + "-PARTIAL-" + System.nanoTime(), actor);
+                String sourceKey = (fullReceipt && firstReceiptOnOrder && (idempotencyKey == null || idempotencyKey.isBlank()))
+                        ? String.valueOf(saved.getId())
+                        : saved.getId() + "-" + group;
+                acc.postPurchaseReceiptJournal(saved, receivedValue, receiptTax, paidApplied, sourceKey, actor);
             }
         }
+
+        auditLogService.log(actor == null ? null : actor.getId(),
+                actor == null ? "system" : actor.getUsername(),
+                fullyReceived ? "PURCHASE_RECEIVED" : "PURCHASE_PARTIALLY_RECEIVED",
+                "PURCHASE", String.valueOf(saved.getId()),
+                String.format("%s %s into %s (value %s)",
+                        fullyReceived ? "Received" : "Partially received",
+                        saved.getOrderNumber(), warehouse.getName(), receivedValue.toPlainString()));
         return toDTO(saved);
+    }
+
+    /**
+     * Authoritative purchase-order state & approval guard shared by full and partial receiving.
+     */
+    private void validateReceivableOrder(PurchaseOrder order) {
+        String status = order.getStatus();
+        if (PurchaseOrder.STATUS_CANCELLED.equals(status)) {
+            throw new IllegalArgumentException("A cancelled purchase order cannot be received.");
+        }
+        if (PurchaseOrder.STATUS_REJECTED.equals(status)) {
+            throw new IllegalArgumentException("A rejected purchase order cannot be received.");
+        }
+        if (PurchaseOrder.STATUS_RETURNED.equals(status)) {
+            throw new IllegalArgumentException("A returned purchase order cannot be received.");
+        }
+        if (PurchaseOrder.STATUS_RECEIVED.equals(status)) {
+            throw new IllegalArgumentException("This purchase order has already been received in full.");
+        }
+        if (PurchaseOrder.STATUS_DRAFT.equals(status) || PurchaseOrder.STATUS_PENDING_APPROVAL.equals(status)) {
+            throw new IllegalArgumentException(
+                    "Purchase order must be approved before receiving goods (current status: " + status + ").");
+        }
+        if (!PurchaseOrder.STATUS_ORDERED.equals(status)
+                && !PurchaseOrder.STATUS_PARTIALLY_RECEIVED.equals(status)) {
+            throw new IllegalArgumentException(
+                    "Purchase order cannot be received in status: " + status + ".");
+        }
+        if (approvalService.hasUnapprovedRequest("PURCHASE_ORDER", String.valueOf(order.getId()))) {
+            throw new IllegalArgumentException(
+                    "Purchase order has an unresolved or rejected approval request and cannot be received.");
+        }
+        if (order.getCreatedBy() != null && order.getApprovedBy() != null) {
+            approvalService.enforceMakerChecker(order.getCreatedBy(), order.getApprovedBy(), "PURCHASE_ORDER");
+        }
+        if (order.getItems() == null || order.getItems().isEmpty()) {
+            throw new IllegalArgumentException("This purchase order has no lines to receive.");
+        }
     }
 
     /**
@@ -386,20 +472,35 @@ public class PurchaseOrderService {
      */
     @Transactional
     public PurchaseOrderDTO cancel(Long id, String reason) {
-        PurchaseOrder order = findPurchaseInSelectedBranch(id)
+        requireAnyAuthority("PURCHASE_CANCEL");
+        PurchaseOrder order = findPurchaseInSelectedBranchForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Purchase not found: id=" + id));
-        if (PurchaseOrder.STATUS_RECEIVED.equals(order.getStatus())
-                || PurchaseOrder.STATUS_PARTIALLY_RECEIVED.equals(order.getStatus())) {
+        String status = order.getStatus();
+        if (PurchaseOrder.STATUS_RECEIVED.equals(status)
+                || PurchaseOrder.STATUS_PARTIALLY_RECEIVED.equals(status)) {
             throw new IllegalArgumentException(
                     "This order has goods received against it. Record a purchase return instead of cancelling it.");
         }
-        order.setStatus(PurchaseOrder.STATUS_CANCELLED);
+        if (PurchaseOrder.STATUS_CANCELLED.equals(status)) {
+            throw new IllegalArgumentException("This purchase order is already cancelled.");
+        }
+        if (PurchaseOrder.STATUS_REJECTED.equals(status) || PurchaseOrder.STATUS_RETURNED.equals(status)) {
+            throw new IllegalArgumentException("A " + status.toLowerCase() + " purchase order cannot be cancelled.");
+        }
         User actor = currentUser();
+        order.setStatus(PurchaseOrder.STATUS_CANCELLED);
+        order.setCancelledBy(actor);
+        order.setCancelledAt(LocalDateTime.now());
+        if (reason != null && !reason.isBlank()) {
+            order.setReviewNote(reason);
+        }
+        PurchaseOrder saved = purchaseOrderRepository.save(order);
+        approvalService.recordDecision("PURCHASE_ORDER", String.valueOf(saved.getId()), false, actor, reason);
         auditLogService.log(actor == null ? null : actor.getId(),
                 actor == null ? "system" : actor.getUsername(),
-                "PURCHASE_CANCELLED", "PURCHASE", String.valueOf(order.getId()),
-                order.getOrderNumber() + (reason == null ? "" : " — " + reason));
-        return toDTO(purchaseOrderRepository.save(order));
+                "PURCHASE_CANCELLED", "PURCHASE", String.valueOf(saved.getId()),
+                saved.getOrderNumber() + (reason == null ? "" : " — " + reason));
+        return toDTO(saved);
     }
 
     /** Orders with goods still outstanding, oldest first. */
@@ -413,6 +514,38 @@ public class PurchaseOrderService {
         String branchId = BranchContext.getCurrentBranchId();
         return branchId == null ? purchaseOrderRepository.findById(id)
                 : purchaseOrderRepository.findByIdAndWarehouse_Branch_Id(id, branchId);
+    }
+
+    private java.util.Optional<PurchaseOrder> findPurchaseInSelectedBranchForUpdate(Long id) {
+        String branchId = BranchContext.getCurrentBranchId();
+        return branchId == null ? purchaseOrderRepository.findByIdForUpdate(id)
+                : purchaseOrderRepository.findByIdAndWarehouse_Branch_IdForUpdate(id, branchId);
+    }
+
+    private void requireAnyAuthority(String... authorities) {
+        var authentication = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication();
+        if (authentication == null) {
+            return;
+        }
+        for (String authority : authorities) {
+            if (authentication.getAuthorities().stream()
+                    .anyMatch(a -> authority.equals(a.getAuthority()))) {
+                return;
+            }
+        }
+        throw new AccessDeniedException("You do not have permission to perform this purchase operation.");
+    }
+
+    private static String receiptMovementGroup(Long purchaseOrderId, String idempotencyKey) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(idempotencyKey.trim().getBytes(StandardCharsets.UTF_8));
+            String hex = HexFormat.of().formatHex(digest).substring(0, 24);
+            return "PO-" + purchaseOrderId + "-IDEM-" + hex;
+        } catch (Exception e) {
+            return "PO-" + purchaseOrderId + "-IDEM-" + Integer.toHexString(idempotencyKey.trim().hashCode());
+        }
     }
 
     /**
@@ -463,6 +596,11 @@ public class PurchaseOrderService {
         dto.setTotal(o.getTotalAmount());        // frontend alias
         dto.setStatus(o.getStatus());
         dto.setCreatedAt(o.getCreatedAt());
+        dto.setApprovedAt(o.getApprovedAt());
+        dto.setApprovedByName(o.getApprovedBy() != null ? o.getApprovedBy().getUsername() : null);
+        dto.setReceivedAt(o.getReceivedAt());
+        dto.setReceivedByName(o.getReceivedBy() != null ? o.getReceivedBy().getUsername() : null);
+        dto.setReviewNote(o.getReviewNote());
         dto.setPaymentTerms(o.getPaymentTerms());
         dto.setDueDate(o.getDueDate());
         dto.setExpectedDeliveryDate(o.getExpectedDeliveryDate());

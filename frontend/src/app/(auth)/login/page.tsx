@@ -1,8 +1,5 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { z } from 'zod';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { toApiError, describeFailure } from '@/lib/api/apiErrors';
 import { getApiBaseUrl } from '@/lib/api/apiClient';
@@ -12,46 +9,59 @@ import Link from 'next/link';
 import { useLocale } from '@/i18n';
 import LanguageSelector from '@/components/layout/LanguageSelector';
 
-const schema = z.object({
-  username: z.string().min(1, 'Email or username is required'),
-  password: z.string().min(1, 'Password is required'),
-});
-
-type FormData = z.infer<typeof schema>;
-
 export default function LoginPage() {
   const { login } = useAuth();
   const { t } = useLocale();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState<{ username?: boolean; password?: boolean }>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');
   const [slowWarmup, setSlowWarmup] = useState(false);
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
-
-  // Wake cold-scaled API instances (e.g. Render free tier) while the user fills in credentials.
+  // Wake cold-scaled API instances once the browser is idle so initial paint
+  // and LCP hydration are never delayed by background warmup traffic.
   useEffect(() => {
     if (typeof window === 'undefined' || typeof fetch !== 'function') return;
-    try {
-      const apiBase = getApiBaseUrl();
-      if (!apiBase) return;
-      const healthUrl = `${apiBase.replace(/\/api\/v1\/?$/, '')}/actuator/health`;
-      const controller = new AbortController();
-      void fetch(healthUrl, {
-        method: 'GET',
-        mode: 'cors',
-        cache: 'no-store',
-        signal: controller.signal,
-      }).catch(() => {
-        // Best-effort warm-up only; real connectivity errors are surfaced on Sign In.
-      });
-      return () => controller.abort();
-    } catch {
-      return undefined;
-    }
+    let cancelled = false;
+    const controller = new AbortController();
+    const runWarmup = () => {
+      if (cancelled) return;
+      try {
+        const apiBase = getApiBaseUrl();
+        if (!apiBase) return;
+        const healthUrl = `${apiBase.replace(/\/api\/v1\/?$/, '')}/actuator/health`;
+        void fetch(healthUrl, {
+          method: 'GET',
+          mode: 'cors',
+          cache: 'no-store',
+          signal: controller.signal,
+        }).catch(() => {
+          // Best-effort warm-up only; real connectivity errors are surfaced on Sign In.
+        });
+      } catch {
+        // Ignore invalid API base resolution during warmup.
+      }
+    };
+
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const timerId = window.setTimeout(() => {
+      if (typeof idleWindow.requestIdleCallback === 'function') {
+        idleWindow.requestIdleCallback(runWarmup, { timeout: 2000 });
+      } else {
+        runWarmup();
+      }
+    }, 1500);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+      controller.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -63,10 +73,21 @@ export default function LoginPage() {
     return () => window.clearTimeout(timer);
   }, [isSubmitting]);
 
-  const onSubmit = async (data: FormData) => {
+  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const nextErrors = {
+      username: username.trim().length === 0,
+      password: password.length === 0,
+    };
+    setErrors(nextErrors);
+    if (nextErrors.username || nextErrors.password) {
+      return;
+    }
+
     setServerError('');
+    setIsSubmitting(true);
     try {
-      await login(data.username, data.password);
+      await login(username, password);
     } catch (err) {
       // A transport failure means the API never answered, so saying
       // "invalid credentials" would send the user down the wrong path.
@@ -83,6 +104,8 @@ export default function LoginPage() {
           ? describeFailure(err, getApiBaseUrl())
           : extractBackendMessage(err) ?? t('authentication.invalidCredentials')
       );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -169,7 +192,7 @@ export default function LoginPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+            <form onSubmit={onSubmit} className="space-y-5" noValidate>
               {/* Username field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5" htmlFor="username">
@@ -181,10 +204,17 @@ export default function LoginPage() {
                   </span>
                   <input
                     id="username"
+                    name="username"
                     type="text"
                     autoComplete="username"
                     placeholder={t('authentication.usernamePlaceholder')}
-                    {...register('username')}
+                    value={username}
+                    onChange={(event) => {
+                      setUsername(event.target.value);
+                      if (errors.username) {
+                        setErrors((prev) => ({ ...prev, username: false }));
+                      }
+                    }}
                     className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-700 placeholder-gray-400 transition focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.username ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                   />
                 </div>
@@ -204,10 +234,17 @@ export default function LoginPage() {
                   </span>
                   <input
                     id="password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     placeholder={t('authentication.passwordPlaceholder')}
-                    {...register('password')}
+                    value={password}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      if (errors.password) {
+                        setErrors((prev) => ({ ...prev, password: false }));
+                      }
+                    }}
                     className={`w-full pl-10 pr-11 py-2.5 rounded-xl border text-sm text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-700 placeholder-gray-400 transition focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.password ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                   />
                   <button

@@ -93,7 +93,7 @@ export const approvalsApi = {
         if (approved) {
           await apiClient.post(`/purchases/${entityId}/approve`, { note });
         } else {
-          await apiClient.post(`/purchases/${entityId}/cancel`);
+          await apiClient.post(`/purchases/${entityId}/reject`, { reason: note });
         }
         return;
       case 'RETURN_ORDER':

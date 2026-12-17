@@ -427,6 +427,98 @@ class ChapaPaymentServiceTest {
         verify(financeService, never()).recordSalePayment(any(), any(), any(), any(), any());
     }
 
+    // ---------- phone-only walk-in & contact validation ----------
+
+    @Test
+    void initialize_phoneOnlyWalkIn_sendsNormalizedPhoneAndFallbackEmail() {
+        SaleOrder walkInSale = sale("SO-WALKIN", new BigDecimal("115.00"), user("cashier", null, null, null));
+        Customer walkIn = new Customer();
+        walkIn.setId(8L);
+        walkIn.setName("Walk-in Customer");
+        walkInSale.setCustomer(walkIn);
+
+        when(saleOrderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(walkInSale));
+        when(paymentRepository.sumCompletedForSale(1L)).thenReturn(BigDecimal.ZERO);
+        when(chapaTransactionRepository.sumPendingForSale(eq(1L), any())).thenReturn(BigDecimal.ZERO);
+        when(chapaTransactionRepository.saveAndFlush(any(ChapaTransaction.class))).thenAnswer(inv -> {
+            ChapaTransaction t = inv.getArgument(0);
+            t.setId(91L);
+            return t;
+        });
+        when(chapaTransactionRepository.findByTxRefForUpdate(anyString())).thenAnswer(inv -> {
+            ChapaTransaction t = pendingTx(inv.getArgument(0), 1L, new BigDecimal("115.00"), "default");
+            t.setId(91L);
+            return Optional.of(t);
+        });
+        when(chapaClient.initializeTransaction(any())).thenReturn(new ChapaInitializeResponse(
+                "ok", "success", new ChapaInitializeResponse.Data("https://checkout.chapa.co/checkout/payment/phone1")));
+
+        ChapaInitializationResult result = service.initialize(
+                new ChapaPaymentService.ChapaInitializeCommand(
+                        1L, new BigDecimal("115.00"), "ETB", null, null, null, "0934046279", null),
+                user("cashier", null, null, null), "default");
+
+        assertEquals("https://checkout.chapa.co/checkout/payment/phone1", result.checkoutUrl());
+        var captor = org.mockito.ArgumentCaptor.forClass(ChapaInitializeRequest.class);
+        verify(chapaClient).initializeTransaction(captor.capture());
+        assertEquals("0934046279", captor.getValue().phoneNumber());
+        assertEquals("pos.0934046279@receipt.stockflow.et", captor.getValue().email());
+    }
+
+    @Test
+    void initialize_phonePassedInEmailField_normalizesToPhoneNumber() {
+        SaleOrder walkInSale = sale("SO-WALKIN2", new BigDecimal("115.00"), user("cashier", null, null, null));
+        Customer walkIn = new Customer();
+        walkIn.setId(8L);
+        walkIn.setName("Walk-in Customer");
+        walkInSale.setCustomer(walkIn);
+
+        when(saleOrderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(walkInSale));
+        when(paymentRepository.sumCompletedForSale(1L)).thenReturn(BigDecimal.ZERO);
+        when(chapaTransactionRepository.sumPendingForSale(eq(1L), any())).thenReturn(BigDecimal.ZERO);
+        when(chapaTransactionRepository.saveAndFlush(any(ChapaTransaction.class))).thenAnswer(inv -> {
+            ChapaTransaction t = inv.getArgument(0);
+            t.setId(92L);
+            return t;
+        });
+        when(chapaTransactionRepository.findByTxRefForUpdate(anyString())).thenAnswer(inv -> {
+            ChapaTransaction t = pendingTx(inv.getArgument(0), 1L, new BigDecimal("115.00"), "default");
+            t.setId(92L);
+            return Optional.of(t);
+        });
+        when(chapaClient.initializeTransaction(any())).thenReturn(new ChapaInitializeResponse(
+                "ok", "success", new ChapaInitializeResponse.Data("https://checkout.chapa.co/checkout/payment/phone2")));
+
+        service.initialize(
+                new ChapaPaymentService.ChapaInitializeCommand(
+                        1L, new BigDecimal("115.00"), "ETB", "0934046279", null, null, null, null),
+                user("cashier", null, null, null), "default");
+
+        var captor = org.mockito.ArgumentCaptor.forClass(ChapaInitializeRequest.class);
+        verify(chapaClient).initializeTransaction(captor.capture());
+        assertEquals("0934046279", captor.getValue().phoneNumber());
+        assertEquals("pos.0934046279@receipt.stockflow.et", captor.getValue().email());
+    }
+
+    @Test
+    void initialize_missingPhoneAndEmail_rejectedAsValidationError() {
+        SaleOrder walkInSale = sale("SO-NOCONTACT", new BigDecimal("115.00"), user("cashier", null, null, null));
+        Customer walkIn = new Customer();
+        walkIn.setId(8L);
+        walkIn.setName("Walk-in Customer");
+        walkInSale.setCustomer(walkIn);
+
+        when(saleOrderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(walkInSale));
+        when(paymentRepository.sumCompletedForSale(1L)).thenReturn(BigDecimal.ZERO);
+        when(chapaTransactionRepository.sumPendingForSale(eq(1L), any())).thenReturn(BigDecimal.ZERO);
+
+        assertThrows(ChapaPaymentException.class, () -> service.initialize(
+                new ChapaPaymentService.ChapaInitializeCommand(
+                        1L, new BigDecimal("115.00"), "ETB", null, null, null, null, null),
+                user("cashier", null, null, null), "default"));
+        verifyNoInteractions(chapaClient);
+    }
+
     // ---------- helpers ----------
 
     private void assertMismatchNoCredit(ChapaVerifyResponse verification) {

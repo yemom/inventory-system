@@ -61,10 +61,14 @@ const COMPACT_PERIOD_LABELS: Record<PeriodKey, string> = {
  *   optional Customer Support mode for assisting shoppers.
  * - Signed-out visitors get the Customer Support assistant.
  */
-export default function ChatbotWidget() {
+export interface ChatbotWidgetProps {
+  initialOpen?: boolean;
+}
+
+export default function ChatbotWidget({ initialOpen = false }: ChatbotWidgetProps = {}) {
   const { user, isLoading: authLoading, hasPermission } = useAuth();
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [fallbackActorKey, setFallbackActorKey] = useState<string | null>(null);
 
   const actorKey = user ? `staff:${user.id}:${user.role}` : 'public';

@@ -41,6 +41,11 @@ public class PurchaseOrderDTO {
 
     private String date;
     private java.time.LocalDateTime createdAt;
+    private java.time.LocalDateTime approvedAt;
+    private String approvedByName;
+    private java.time.LocalDateTime receivedAt;
+    private String receivedByName;
+    private String reviewNote;
 
     private List<PurchaseOrderItemDTO> items;
 }

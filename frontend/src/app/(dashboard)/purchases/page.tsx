@@ -20,9 +20,9 @@ import { useToast } from '@/components/ui/ToastProvider';
 import type { PurchaseOrder } from '@/lib/api/purchasesApi';
 
 const statusVariant: Record<string, 'success' | 'info' | 'default' | 'danger' | 'warning'> = {
-  received: 'success', ordered: 'info', draft: 'default', cancelled: 'danger',
-  PAID: 'success', PENDING: 'info', CANCELLED: 'danger', RECEIVED: 'success',
-  ORDERED: 'info', DRAFT: 'default', PARTIALLY_RECEIVED: 'warning',
+  received: 'success', ordered: 'info', draft: 'default', cancelled: 'danger', rejected: 'danger',
+  PAID: 'success', PENDING: 'info', CANCELLED: 'danger', REJECTED: 'danger', RECEIVED: 'success',
+  ORDERED: 'info', DRAFT: 'default', PARTIALLY_RECEIVED: 'warning', RETURNED: 'warning',
 };
 const payVariant: Record<string, 'success' | 'warning' | 'danger'> = {
   paid: 'success', partial: 'warning', unpaid: 'danger',

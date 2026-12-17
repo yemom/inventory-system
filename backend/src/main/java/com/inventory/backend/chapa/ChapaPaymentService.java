@@ -320,15 +320,27 @@ public class ChapaPaymentService {
 
         // ---- customer details ----
         Customer customer = sale.getCustomer();
-        String email = firstNonBlank(command.customerEmail(), customer == null ? null : customer.getEmail());
+        String rawEmail = firstNonBlank(command.customerEmail(), customer == null ? null : customer.getEmail());
+        String rawPhone = firstNonBlank(command.phoneNumber(), customer == null ? null : customer.getPhone());
+        if (rawPhone == null && isLikelyEthiopianMobile(rawEmail)) {
+            rawPhone = rawEmail;
+            rawEmail = null;
+        }
+        String email = rawEmail;
         if (email != null && !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
             throw new ChapaPaymentException("Enter a valid customer email address or leave it blank.");
         }
         String[] name = splitName(customer == null ? sale.getCustomerName() : customer.getName());
         String firstName = firstNonBlank(command.firstName(), name[0]);
         String lastName = firstNonBlank(command.lastName(), name[1]);
-        String phone = firstNonBlank(command.phoneNumber(), customer == null ? null : customer.getPhone());
-        String normalizedPhone = normalizePhone(phone);
+        String normalizedPhone = normalizePhone(rawPhone);
+        if (normalizedPhone == null && email == null) {
+            throw new ChapaPaymentException(
+                    "Customer phone number or email address is required for Chapa checkout.");
+        }
+        // Chapa's /v1/transaction/initialize contract requires an email field; for
+        // walk-in checkouts with only a phone number, use a valid synthetic receipt address.
+        String gatewayEmail = email != null ? email : ("pos." + normalizedPhone + "@receipt.stockflow.et");
 
         // Validate caller/customer details before touching reservation state.
         // Ensure temporary stock reservations are active for CHAPA POS orders
@@ -376,7 +388,7 @@ public class ChapaPaymentService {
         }
 
         return new Reservation(txRef, sale.getOrderNumber(), String.valueOf(sale.getId()),
-                email, firstName, lastName, normalizedPhone, saved.getId(), actor, actorName,
+                gatewayEmail, firstName, lastName, normalizedPhone, saved.getId(), actor, actorName,
                 expiresAt, null);
     }
 
@@ -1539,6 +1551,20 @@ public class ChapaPaymentService {
             return new String[]{trimmed, null};
         }
         return new String[]{trimmed.substring(0, idx), trimmed.substring(idx + 1)};
+    }
+
+    static boolean isLikelyEthiopianMobile(String value) {
+        if (value == null || value.isBlank() || value.contains("@")) {
+            return false;
+        }
+        String digits = value.trim().replaceAll("[\\s()\\-]", "");
+        if (digits.startsWith("+")) {
+            digits = digits.substring(1);
+        }
+        if (digits.startsWith("251") && digits.length() == 12) {
+            digits = "0" + digits.substring(3);
+        }
+        return digits.matches("0[79]\\d{8}");
     }
 
     static String normalizePhone(String phone) {

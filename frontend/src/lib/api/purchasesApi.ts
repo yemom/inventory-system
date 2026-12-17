@@ -32,8 +32,24 @@ export const purchasesApi = {
     const res = await apiClient.post(`/purchases/${id}/approve`, { note });
     return res.data?.data || res.data;
   },
-  receive: async (id: string | number): Promise<any> => {
-    const res = await apiClient.post(`/purchases/${id}/receive`);
+  reject: async (id: string | number, reason?: string): Promise<any> => {
+    const res = await apiClient.post(`/purchases/${id}/reject`, { reason });
+    return res.data?.data || res.data;
+  },
+  receive: async (id: string | number, idempotencyKey?: string): Promise<any> => {
+    const res = await apiClient.post(`/purchases/${id}/receive`, undefined, {
+      headers: idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : undefined,
+    });
+    return res.data?.data || res.data;
+  },
+  receivePartial: async (
+    id: string | number,
+    quantitiesByLineId: Record<string, number>,
+    idempotencyKey?: string,
+  ): Promise<any> => {
+    const res = await apiClient.post(`/purchases/${id}/receive-partial`, quantitiesByLineId, {
+      headers: idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : undefined,
+    });
     return res.data?.data || res.data;
   },
   cancel: async (id: string | number, reason?: string): Promise<any> => {

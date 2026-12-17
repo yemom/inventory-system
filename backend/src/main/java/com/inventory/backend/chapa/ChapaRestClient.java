@@ -9,8 +9,11 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * {@link ChapaClient} backed by Spring's {@link RestClient}.
@@ -67,11 +70,16 @@ public class ChapaRestClient implements ChapaClient {
                     .body(request)
                     .retrieve()
                     .onStatus(HttpStatusCode::is4xxClientError, (req, res) -> {
-                        log.warn("chapa.initialize provider_response requestId={} tx_ref={} mode={} phase=initialize status={} durationMs={}",
+                        String detail = readSanitizedErrorMessage(res);
+                        log.warn("chapa.initialize provider_response requestId={} tx_ref={} mode={} phase=initialize status={} providerMessage={} durationMs={}",
                                 org.slf4j.MDC.get(com.inventory.backend.filter.RequestIdFilter.MDC_REQUEST_ID_KEY),
-                                safe(txRef), properties.effectiveMode(), res.getStatusCode().value(), elapsedMillis(startedAt));
+                                safe(txRef), properties.effectiveMode(), res.getStatusCode().value(),
+                                safe(detail), elapsedMillis(startedAt));
+                        String message = detail == null
+                                ? "Chapa rejected transaction initialization"
+                                : "Chapa rejected transaction initialization: " + detail;
                         throw new ChapaApiException(
-                                "Chapa rejected transaction initialization",
+                                message,
                                 res.getStatusCode().value(), "HTTP_" + res.getStatusCode().value());
                     })
                     .onStatus(HttpStatusCode::is5xxServerError, (req, res) -> {
@@ -279,6 +287,27 @@ public class ChapaRestClient implements ChapaClient {
     /** Structured-logging hygiene: transaction references only, never secrets. */
     private static String safe(String value) {
         return value == null ? "" : value;
+    }
+
+    private static final Pattern JSON_MESSAGE_PATTERN =
+            Pattern.compile("\"message\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
+
+    private static String readSanitizedErrorMessage(org.springframework.http.client.ClientHttpResponse response) {
+        try {
+            byte[] bytes = response.getBody().readNBytes(2048);
+            if (bytes.length == 0) {
+                return null;
+            }
+            String raw = new String(bytes, StandardCharsets.UTF_8);
+            Matcher matcher = JSON_MESSAGE_PATTERN.matcher(raw);
+            String candidate = matcher.find()
+                    ? matcher.group(1).replace("\\\"", "\"")
+                    : raw.replaceAll("\\s+", " ").trim();
+            String cleaned = ChapaPaymentService.sanitize(candidate);
+            return cleaned == null || cleaned.isBlank() ? null : cleaned;
+        } catch (IOException ex) {
+            return null;
+        }
     }
 }
 

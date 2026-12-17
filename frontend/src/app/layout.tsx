@@ -36,8 +36,8 @@ export const metadata: Metadata = {
       'StockFlow is a multi-tenant inventory and business management system with warehouse-based inventory, sales, payments, accounting, and point-of-sale workflows.',
   },
   robots: {
-    index: false,
-    follow: false,
+    index: true,
+    follow: true,
   },
 };
 

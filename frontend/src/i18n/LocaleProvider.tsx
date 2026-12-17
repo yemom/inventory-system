@@ -37,6 +37,29 @@ function translateWithFallback(
   return '';
 }
 
+const dateFormatterCache = new Map<string, Intl.DateTimeFormat>();
+const numberFormatterCache = new Map<string, Intl.NumberFormat>();
+
+function getCachedDateFormatter(locale: string, options?: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}:${options ? JSON.stringify(options) : ''}`;
+  let formatter = dateFormatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    dateFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
+function getCachedNumberFormatter(locale: string, options?: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${locale}:${options ? JSON.stringify(options) : ''}`;
+  let formatter = numberFormatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, options);
+    numberFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
 const fallbackDictionary = getDictionary(DEFAULT_LOCALE);
 const fallbackValue: LocaleContextValue = {
   locale: DEFAULT_LOCALE,
@@ -48,10 +71,10 @@ const fallbackValue: LocaleContextValue = {
       params,
     ),
   dictionary: fallbackDictionary,
-  formatDate: (value, options) => new Intl.DateTimeFormat('en-ET-u-ca-gregory', options).format(new Date(value)),
-  formatNumber: (value, options) => new Intl.NumberFormat('en-ET', options).format(value),
+  formatDate: (value, options) => getCachedDateFormatter('en-ET-u-ca-gregory', options).format(new Date(value)),
+  formatNumber: (value, options) => getCachedNumberFormatter('en-ET', options).format(value),
   formatCurrency: (value, currency = 'ETB') =>
-    new Intl.NumberFormat('en-ET', { style: 'currency', currency }).format(value),
+    getCachedNumberFormatter('en-ET', { style: 'currency', currency }).format(value),
 };
 
 export function LocaleProvider({ children }: { children: React.ReactNode }) {
@@ -72,12 +95,17 @@ function LocaleContextProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const stored = localStorage.getItem(LOCALE_STORAGE_KEY)
       ?? localStorage.getItem(LEGACY_LOCALE_STORAGE_KEY);
+    const current = i18next.resolvedLanguage ?? i18next.language;
     if (isSupportedLocale(stored)) {
       localStorage.setItem(LOCALE_STORAGE_KEY, stored);
-      void i18next.changeLanguage(stored);
+      if (current !== stored) {
+        void i18next.changeLanguage(stored);
+      }
     } else {
       if (stored) localStorage.removeItem(LOCALE_STORAGE_KEY);
-      void i18next.changeLanguage(DEFAULT_LOCALE);
+      if (current !== DEFAULT_LOCALE) {
+        void i18next.changeLanguage(DEFAULT_LOCALE);
+      }
     }
     setMounted(true);
   }, []);
@@ -98,15 +126,16 @@ function LocaleContextProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<LocaleContextValue>(() => {
     const t = (key: string, params?: TranslationParams) =>
       translateWithFallback((subKey, options) => translate(subKey, options), key, params);
+    const formattingLocale = getFormattingLocale();
     return {
       locale,
       setLocale,
       t,
       dictionary,
-      formatDate: (value, options) => new Intl.DateTimeFormat(getFormattingLocale(), options).format(new Date(value)),
-      formatNumber: (value, options) => new Intl.NumberFormat(getFormattingLocale(), options).format(value),
+      formatDate: (value, options) => getCachedDateFormatter(formattingLocale, options).format(new Date(value)),
+      formatNumber: (value, options) => getCachedNumberFormatter(formattingLocale, options).format(value),
       formatCurrency: (value, currency = 'ETB') =>
-        new Intl.NumberFormat(getFormattingLocale(), { style: 'currency', currency }).format(value),
+        getCachedNumberFormatter(formattingLocale, { style: 'currency', currency }).format(value),
     };
   }, [locale, dictionary, setLocale, translate]);
 

@@ -131,14 +131,16 @@ class ChapaRestClientTest {
     // ---- Chapa rejection / invalid response ----
 
     @Test
-    void initialize_chapaRejection400_throwsApiException() {
+    void initialize_chapaRejection400_throwsApiExceptionWithSanitizedMessage() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         ChapaRestClient client = new ChapaRestClient(props(), builder.build());
         server.expect(requestTo(ChapaProperties.OFFICIAL_BASE_URL + "/transaction/initialize"))
-                .andRespond(withBadRequest().body("{\"status\":\"failed\",\"message\":\"invalid key\"}"));
+                .andRespond(withBadRequest().body("{\"status\":\"failed\",\"message\":\"invalid key Bearer CHASECK_TEST-secret123\"}"));
         ChapaApiException e = assertThrows(ChapaApiException.class, () -> client.initializeTransaction(req()));
         assertEquals(400, e.getHttpStatus());
+        assertTrue(e.getMessage().contains("invalid key"));
+        assertFalse(e.getMessage().contains("secret123"));
         server.verify();
     }
 

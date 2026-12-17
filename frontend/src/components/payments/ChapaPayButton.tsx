@@ -63,6 +63,8 @@ export default function ChapaPayButton({
   const { hasPermission } = useAuth();
   const { data: chapaEnabled = false, isLoading } = useChapaEnabled();
   const [amountInput, setAmountInput] = useState<string>(amount.toFixed(2));
+  const [phoneInput, setPhoneInput] = useState<string>(customerPhone ?? "");
+  const [emailInput, setEmailInput] = useState<string>(customerEmail ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [transactionReference, setTransactionReference] = useState<string | null>(null);
@@ -97,6 +99,23 @@ export default function ChapaPayButton({
       setError("Only ETB is supported for Chapa in this flow.");
       return;
     }
+    const rawPhone = phoneInput.trim();
+    const rawEmail = emailInput.trim();
+    let normalizedPhone: string | undefined;
+    if (rawPhone) {
+      let digits = rawPhone.replace(/[\s()-]/g, "");
+      if (digits.startsWith("+251")) digits = `0${digits.slice(4)}`;
+      else if (digits.startsWith("251")) digits = `0${digits.slice(3)}`;
+      if (!/^0[79]\d{8}$/.test(digits)) {
+        setError("Enter a valid Ethiopian phone number (09XXXXXXXX or 07XXXXXXXX).");
+        return;
+      }
+      normalizedPhone = digits;
+    }
+    if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+      setError("Enter a valid customer email address.");
+      return;
+    }
     inFlight.current = true;
     setSubmitting(true);
     let keepAttemptKey = false;
@@ -105,8 +124,8 @@ export default function ChapaPayButton({
         saleOrderId,
         amount: Math.round(chosen * 100) / 100,
         currency,
-        customerEmail,
-        phoneNumber: customerPhone,
+        customerEmail: rawEmail || undefined,
+        phoneNumber: normalizedPhone,
         // stable per-sale-amount key prevents duplicate checkouts on re-click
         // Per-attempt key: double-clicks within THIS attempt share it; a deliberate
         // retry uses a NEW key so failed/expired attempts are not blocked. Backend
@@ -193,6 +212,28 @@ export default function ChapaPayButton({
             onChange={(e) => setAmountInput(e.target.value)}
             disabled={submitting || disabled}
             aria-label="Chapa payment amount"
+          />
+        </div>
+        <div className="min-w-[11rem]">
+          <Input
+            label="Customer Phone"
+            type="tel"
+            placeholder="09XXXXXXXX or 07XXXXXXXX"
+            value={phoneInput}
+            onChange={(e) => setPhoneInput(e.target.value)}
+            disabled={submitting || disabled}
+            aria-label="Chapa customer phone"
+          />
+        </div>
+        <div className="min-w-[12rem]">
+          <Input
+            label="Customer Email (optional)"
+            type="email"
+            placeholder="customer@example.com"
+            value={emailInput}
+            onChange={(e) => setEmailInput(e.target.value)}
+            disabled={submitting || disabled}
+            aria-label="Chapa customer email"
           />
         </div>
         <Button
