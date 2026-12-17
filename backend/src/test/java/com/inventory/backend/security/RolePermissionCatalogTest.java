@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -41,7 +42,7 @@ class RolePermissionCatalogTest {
     @DisplayName("every permission named in the matrix exists in the catalogue")
     void matrixOnlyUsesKnownPermissions() {
         Set<String> all = Set.copyOf(RolePermissionCatalog.ALL_PERMISSIONS);
-        for (String role : new String[]{"MANAGER", "SUPERVISOR", "CASHIER", "INVENTORY_STAFF", "ACCOUNTANT"}) {
+        for (String role : new String[]{"MANAGER", "SUPERVISOR", "CASHIER", "INVENTORY_STAFF", "ACCOUNTANT", "HR", "MANUFACTURING"}) {
             for (String permission : forRole(role)) {
                 assertTrue(all.contains(permission),
                         role + " references " + permission + " which is not in ALL_PERMISSIONS");
@@ -334,7 +335,7 @@ class RolePermissionCatalogTest {
         @Test
         @DisplayName("SUPER_ADMIN can create Managers, Supervisors, Cashiers, Inventory Staff and Accountants")
         void superAdminCanCreateStaff() {
-            for (String role : new String[]{"MANAGER", "SUPERVISOR", "CASHIER", "INVENTORY_STAFF", "ACCOUNTANT"}) {
+            for (String role : new String[]{"MANAGER", "SUPERVISOR", "CASHIER", "INVENTORY_STAFF", "ACCOUNTANT", "HR", "MANUFACTURING"}) {
                 assertTrue(RolePermissionCatalog.canAssignRole("SUPER_ADMIN", role),
                         "Super Admin should be able to assign " + role);
             }
@@ -432,9 +433,64 @@ class RolePermissionCatalogTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MANAGER", "SUPERVISOR", "CASHIER", "INVENTORY_STAFF", "ACCOUNTANT"})
+    @ValueSource(strings = {"MANAGER", "SUPERVISOR", "CASHIER", "INVENTORY_STAFF", "ACCOUNTANT", "HR", "MANUFACTURING"})
     @DisplayName("no role may assign SUPER_ADMIN")
     void nobodyAssignsSuperAdmin(String role) {
         assertFalse(RolePermissionCatalog.canAssignRole(role, "SUPER_ADMIN"));
+    }
+
+    @Nested
+    @DisplayName("HR and MANUFACTURING")
+    class OperationalRoles {
+
+        private final RoleGrantPolicy policy = new RoleGrantPolicy();
+
+        @Test
+        @DisplayName("HR manages workforce records and payroll preparation")
+        void hrManagesWorkforce() {
+            Set<String> p = forRole("HR");
+            assertTrue(p.containsAll(Set.of("STAFF_VIEW", "STAFF_CREATE", "STAFF_UPDATE",
+                    "PAYROLL_SUMMARY_VIEW", "PAYROLL_PROCESS", "PAYSLIP_VIEW")));
+            assertFalse(p.contains("SALE_CREATE"), "HR is not a selling role");
+            assertFalse(p.contains("SYSTEM_SETTINGS_MANAGE"));
+            assertFalse(p.contains("ACCOUNTING_JOURNAL_POST"));
+        }
+
+        @Test
+        @DisplayName("MANUFACTURING runs production through the stock ledger")
+        void manufacturingRunsProduction() {
+            Set<String> p = forRole("MANUFACTURING");
+            assertTrue(p.containsAll(Set.of("INVENTORY_READ", "INVENTORY_ADJUST",
+                    "STOCK_MOVEMENT_READ", "WAREHOUSE_READ")));
+            assertFalse(p.contains("SALE_CREATE"));
+            assertFalse(p.contains("ACCOUNTING_JOURNAL_POST"));
+            assertFalse(p.contains("PROFIT_LOSS_READ"));
+        }
+
+        @Test
+        @DisplayName("HR and MANUFACTURING are assignable by Super Admin and Manager")
+        void operationalRolesAreAssignable() {
+            for (String actor : new String[]{"SUPER_ADMIN", "MANAGER"}) {
+                assertTrue(RolePermissionCatalog.canAssignRole(actor, "HR"),
+                        actor + " should be able to assign HR");
+                assertTrue(RolePermissionCatalog.canAssignRole(actor, "MANUFACTURING"),
+                        actor + " should be able to assign MANUFACTURING");
+            }
+            assertTrue(RolePermissionCatalog.managedRoles().containsAll(Set.of("HR", "MANUFACTURING")),
+                    "DataInitializer must seed the new roles");
+            assertDoesNotThrow(() -> policy.requireAssignable("SUPER_ADMIN", "HR"));
+        }
+
+        @Test
+        @DisplayName("CASHIER may use the read-only assistant but still sees no reports")
+        void cashierAssistantIsReadOnly() {
+            Set<String> p = forRole("CASHIER");
+            assertTrue(p.contains("AI_ASSISTANT_USE"), "the till assistant is enabled");
+            assertFalse(p.contains("AI_QUERY_LOG_VIEW"),
+                    "a cashier must not read everyone's assistant history");
+            assertFalse(p.contains("PROFIT_LOSS_READ"),
+                    "the assistant must not become a path to profit figures");
+            assertFalse(p.contains("SALES_REPORT_VIEW"));
+        }
     }
 }

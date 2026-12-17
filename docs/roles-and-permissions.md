@@ -38,6 +38,17 @@ Nothing else defines the matrix. `DataInitializer` seeds `role_permissions` from
 
 The full, exact list is `RolePermissionCatalog.ALL_PERMISSIONS` and the per-role sets in that file. This table is a summary — the code is the contract, and `RolePermissionCatalogTest` pins it.
 
+### HR and Manufacturing roles
+
+Two operational roles cover the remaining sidebar areas:
+
+- **HR** (`HR`) — workforce records and payroll preparation: `STAFF_VIEW/CREATE/UPDATE`, `USER_READ`, `PAYROLL_*`, `PAYSLIP_VIEW`, tax dashboard read, AI assistant. It cannot sell, post journals or change system settings.
+- **MANUFACTURING** (`MANUFACTURING`) — bills of materials and production orders through the stock ledger: inventory read/receive/adjust/transfer, stock-movement read, warehouse read, low-stock and forecast views. It cannot sell or read profit.
+
+Both are assignable by a Super Admin and a Manager (their permissions are a subset of what a Manager already holds).
+
+**The Cashier now has `AI_ASSISTANT_USE`.** The in-app assistant is read-only and checks the permission of each resolved question, so the till can ask about products and its own sales but still receives `403` for profit or other reports it may not read.
+
 ### Decisions worth knowing about
 
 **A Manager cannot create a Manager or a Super Admin.** `SUPER_ADMIN` is absent from every assignable set, so the rule lives in data rather than in a check someone might forget. A Manager's assignable set is Supervisors, Cashiers and Inventory Staff.
@@ -48,7 +59,9 @@ The full, exact list is `RolePermissionCatalog.ALL_PERMISSIONS` and the per-role
 
 **Inventory Staff cannot sell, re-price, delete products, or read any sales or financial report.** Their adjustments are the only thing held pending, because a stock count is a claim by whoever counted, not proof of what is on the shelf.
 
-**`ACCOUNTANT` is retained but not assignable.** It predates this matrix and real accounts use it. Removing it would break them; offering it in a dropdown would put a sixth role into a five-role model. It exists, and no one can create it from staff management.
+**`ACCOUNTANT` is retained and is assignable by a Super Admin only.** It predates this matrix and real accounts use it. Managers cannot hand it out (it carries financial powers above their own assignable set), but a Super Admin can create one from staff management.
+
+**`HR` and `MANUFACTURING` are assignable operational roles** covering the Human Resources and Manufacturing areas of the sidebar (see above).
 
 **`STOREKEEPER` is a deprecated alias of `INVENTORY_STAFF`.** Rows created before the rename keep working because the two resolve to the same permission set, so they cannot disagree. It is not assignable.
 

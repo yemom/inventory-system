@@ -35,6 +35,8 @@ export const ROLE_HOMES: Record<Role, string> = {
   STOREKEEPER: '/dashboard',
   INVENTORY_STAFF: '/dashboard',
   ACCOUNTANT: '/accountant',
+  HR: '/dashboard',
+  MANUFACTURING: '/dashboard',
 };
 
 /**
@@ -52,6 +54,8 @@ export const ROLE_SECTIONS: Partial<Record<Role, string[]>> = {
   SUPERVISOR: ['orders', 'approvals', 'alerts', 'forecast', 'stock'],
   MANAGER: ['forecast', 'financials', 'stock', 'approvals', 'orders'],
   ACCOUNTANT: ['financials', 'approvals', 'orders'],
+  HR: ['approvals', 'orders', 'alerts'],
+  MANUFACTURING: ['stock', 'orders', 'alerts'],
   SUPER_ADMIN: [
     'financials',
     'forecast',

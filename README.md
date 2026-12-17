@@ -613,6 +613,8 @@ StockFlow uses a permission catalogue to control access to business operations.
 | Supervisor | Operational oversight and approval workflows |
 | Cashier | POS sales and permitted cashier operations |
 | Inventory Staff | Stock receiving, transfers, and inventory operations |
+| HR | Workforce records and payroll preparation |
+| Manufacturing | Production orders and bills of materials |
 
 Additional legacy role identifiers are retained for compatibility but are not necessarily assignable through normal staff management.
 

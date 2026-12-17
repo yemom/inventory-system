@@ -17,7 +17,9 @@ export type Role =
   | "STOREKEEPER"
   | "INVENTORY_STAFF"
   | "CASHIER"
-  | "ACCOUNTANT";
+  | "ACCOUNTANT"
+  | "HR"
+  | "MANUFACTURING";
 
 export interface AuthUser {
   id: number;

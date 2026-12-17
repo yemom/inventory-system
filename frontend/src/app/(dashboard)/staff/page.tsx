@@ -85,12 +85,14 @@ const ALL_ROLES = [
   { label: 'Cashier', value: 'CASHIER' },
   { label: 'Inventory Staff', value: 'INVENTORY_STAFF' },
   { label: 'Accountant', value: 'ACCOUNTANT' },
+  { label: 'Human Resources', value: 'HR' },
+  { label: 'Manufacturing', value: 'MANUFACTURING' },
 ];
 
 /** Roles the given role may hand out, mirroring the backend's assignable set. */
 const ASSIGNABLE_BY_ROLE: Record<string, string[]> = {
-  SUPER_ADMIN: ['MANAGER', 'SUPERVISOR', 'CASHIER', 'INVENTORY_STAFF', 'ACCOUNTANT'],
-  MANAGER: ['SUPERVISOR', 'CASHIER', 'INVENTORY_STAFF'],
+  SUPER_ADMIN: ['MANAGER', 'SUPERVISOR', 'CASHIER', 'INVENTORY_STAFF', 'ACCOUNTANT', 'HR', 'MANUFACTURING'],
+  MANAGER: ['SUPERVISOR', 'CASHIER', 'INVENTORY_STAFF', 'HR', 'MANUFACTURING'],
 };
 
 function assignableRolesFor(role: string | undefined): string[] {
