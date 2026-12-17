@@ -190,7 +190,7 @@ export default function GeneralLedgerPage() {
               ))
             ) : !report || report.transactions.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-gray-400">
+                <td colSpan={7} className="p-8 text-center text-gray-500">
                   <BookText size={32} className="mx-auto mb-2 opacity-40" />
                   No transactions recorded for this account in the selected period.
                 </td>

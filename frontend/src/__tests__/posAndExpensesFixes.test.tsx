@@ -39,6 +39,7 @@ jest.mock('@/lib/api/expensesApi', () => ({
 }));
 
 jest.mock('@/lib/api/salesApi');
+jest.mock('@/lib/api/customersApi', () => ({ customersApi: { list: jest.fn().mockResolvedValue([]) } }));
 jest.mock('@/hooks/useChapa', () => ({
   useChapaEnabled: () => ({ data: false }),
 }));

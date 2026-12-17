@@ -133,7 +133,7 @@ export default function ChartOfAccountsPage() {
       {/* Filter and Search toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
         <div className="flex flex-1 items-center gap-2 max-w-md">
-          <Search size={16} className="text-gray-400" />
+          <Search size={16} className="text-gray-500" />
           <input
             type="text"
             placeholder="Search by code or account name..."
@@ -143,7 +143,7 @@ export default function ChartOfAccountsPage() {
           />
         </div>
         <div className="flex items-center gap-2">
-          <Filter size={14} className="text-gray-400" />
+          <Filter size={14} className="text-gray-500" />
           <select
             value={categoryFilter}
             onChange={e => setCategoryFilter(e.target.value)}
@@ -182,7 +182,7 @@ export default function ChartOfAccountsPage() {
               ))
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-gray-400">
+                <td colSpan={7} className="p-8 text-center text-gray-500">
                   <BookOpen size={28} className="mx-auto mb-2 opacity-40" />
                   No accounts found matching your criteria.
                 </td>
@@ -193,7 +193,7 @@ export default function ChartOfAccountsPage() {
                   <td className="px-4 py-3 font-mono text-xs font-bold text-gray-800 dark:text-gray-200">{a.code}</td>
                   <td className="px-4 py-3 font-medium text-gray-900 dark:text-gray-100">
                     {a.name}
-                    {a.description && <p className="text-xs text-gray-400">{a.description}</p>}
+                    {a.description && <p className="text-xs text-gray-500">{a.description}</p>}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${CATEGORY_COLORS[a.category] || 'bg-gray-100 text-gray-700'}`}>
@@ -217,7 +217,7 @@ export default function ChartOfAccountsPage() {
                         <CheckCircle size={12} /> Active
                       </span>
                     ) : (
-                      <span className="text-xs text-gray-400">Inactive</span>
+                      <span className="text-xs text-gray-500">Inactive</span>
                     )}
                   </td>
                 </tr>

@@ -276,7 +276,8 @@ public ResponseEntity<ApiResponse<Void>> handleConflict(DataIntegrityViolationEx
     public ResponseEntity<ApiResponse<Void>> handleChapaConfiguration(
             com.inventory.backend.chapa.ChapaConfigurationException ex) {
         // Fail safe: Chapa misconfiguration never degrades to a silent success.
-        log.error("Chapa configuration problem: {}", ex.getMessage());
+        log.error("Chapa configuration problem (requestId={}): {}",
+                MDC.get(RequestIdFilter.MDC_REQUEST_ID_KEY), ex.getMessage());
         return build(HttpStatus.SERVICE_UNAVAILABLE, "CHAPA_NOT_CONFIGURED",
                 "Chapa payments are not available right now. No payment was recorded.");
     }
@@ -302,9 +303,38 @@ public ResponseEntity<ApiResponse<Void>> handleConflict(DataIntegrityViolationEx
     @ExceptionHandler(com.inventory.backend.chapa.ChapaInitializationException.class)
     public ResponseEntity<ApiResponse<Void>> handleChapaInitialization(
             com.inventory.backend.chapa.ChapaInitializationException ex) {
-        // Nothing is credited; the local record is not left completed.
+        String requestId = MDC.get(RequestIdFilter.MDC_REQUEST_ID_KEY);
+        if (ex.isAmbiguous()) {
+            log.warn("Chapa initialization outcome is ambiguous (requestId={}): {}", requestId, ex.getMessage());
+            String message = "We could not confirm whether Chapa created the checkout. The transaction is pending reconciliation. "
+                    + "Do not start another payment yet. Reference: " + requestId;
+            ApiResponse<Void> body = ApiResponse.<Void>error("CHAPA_RECONCILIATION_REQUIRED", message)
+                    .toBuilder()
+                    .requestId(requestId)
+                    .transactionReference(ex.getTransactionReference())
+                    .build();
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(body);
+        }
+
+        Throwable cause = ex.getCause();
+        if (cause instanceof com.inventory.backend.chapa.ChapaApiException providerError) {
+            int providerStatus = providerError.getHttpStatus();
+            log.warn("Chapa rejected initialization (requestId={} providerStatus={} providerCode={})",
+                    requestId, providerStatus, providerError.getProviderCode());
+            if (providerStatus == 401 || providerStatus == 403 || providerStatus == 404 || providerStatus == 429) {
+                return build(HttpStatus.SERVICE_UNAVAILABLE, "CHAPA_PROVIDER_CONFIGURATION",
+                        "Chapa could not accept this checkout. The payment service or merchant account needs attention. "
+                                + "Reference: " + requestId);
+            }
+            if (providerStatus >= 400 && providerStatus < 500) {
+                return build(HttpStatus.UNPROCESSABLE_ENTITY, "CHAPA_INITIALIZATION_REJECTED",
+                        "Chapa rejected the checkout details. Check the customer information and payment amount. "
+                                + "Reference: " + requestId);
+            }
+        }
+        log.error("Chapa initialization failed (requestId={} ambiguous=false)", requestId, ex);
         return build(HttpStatus.BAD_GATEWAY, "CHAPA_INITIALIZATION_FAILED",
-                "Could not initialize a Chapa payment. No payment was recorded. Please try again.");
+                "Could not initialize the Chapa checkout. No payment was confirmed. Reference: " + requestId);
     }
 
     @ExceptionHandler(com.inventory.backend.chapa.ChapaVerificationUnavailableException.class)
@@ -318,8 +348,12 @@ public ResponseEntity<ApiResponse<Void>> handleConflict(DataIntegrityViolationEx
     @ExceptionHandler(com.inventory.backend.chapa.ChapaApiException.class)
     public ResponseEntity<ApiResponse<Void>> handleChapaApi(
             com.inventory.backend.chapa.ChapaApiException ex) {
+        if (ex.getHttpStatus() >= 400 && ex.getHttpStatus() < 500) {
+            return build(HttpStatus.UNPROCESSABLE_ENTITY, "CHAPA_API_REJECTED",
+                    "Chapa rejected the request. Check the payment details and merchant configuration.");
+        }
         return build(HttpStatus.BAD_GATEWAY, "CHAPA_API_ERROR",
-                "Chapa rejected the request. No payment was recorded.");
+                "Chapa is temporarily unavailable. The payment remains unconfirmed.");
     }
 
     @ExceptionHandler(com.inventory.backend.chapa.ChapaException.class)

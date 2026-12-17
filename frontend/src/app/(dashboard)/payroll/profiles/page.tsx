@@ -108,7 +108,7 @@ export default function PayrollProfilesPage() {
         </CardHeader>
         <CardContent>
           {profiles.isLoading ? (
-            <p className="text-sm text-gray-400">Loading profiles…</p>
+            <p className="text-sm text-gray-500">Loading profiles…</p>
           ) : profiles.error ? (
             <div className="flex items-center gap-2 text-sm text-red-500">
               <AlertCircle size={16} />
@@ -142,7 +142,7 @@ export default function PayrollProfilesPage() {
                     <tr key={p.id} className="border-b hover:bg-gray-50 dark:hover:bg-gray-800/50">
                       <td className="p-3">
                         <p className="font-medium">{p.fullName}</p>
-                        <p className="text-xs text-gray-400">{p.employeeId ?? 'No employee ID'}</p>
+                        <p className="text-xs text-gray-500">{p.employeeId ?? 'No employee ID'}</p>
                       </td>
                       <td className="p-3">{p.department ?? '—'}</td>
                       <td className="p-3">{p.jobTitle ?? '—'}</td>
@@ -161,7 +161,7 @@ export default function PayrollProfilesPage() {
                         <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${
                           p.active
                             ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
-                            : 'bg-gray-100 text-gray-400 dark:bg-gray-700'
+                            : 'bg-gray-100 text-gray-500 dark:bg-gray-700'
                         }`}>
                           {p.active ? 'Active' : 'Inactive'}
                         </span>
@@ -178,7 +178,7 @@ export default function PayrollProfilesPage() {
       {/* Add profile modal */}
       <Modal open={showModal} onClose={() => setShowModal(false)} title="Add Payroll Profile" size="md">
         <div className="space-y-4 p-1">
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-gray-500 dark:text-gray-500">
             Select a staff member and enter their gross basic salary. Ethiopian employment income tax and
             pension contributions will be calculated automatically using the active effective-dated rules.
           </p>
@@ -201,7 +201,7 @@ export default function PayrollProfilesPage() {
               ))}
             </select>
             {staff.isLoading && showModal && (
-              <p className="text-xs text-gray-400 mt-1">Loading staff list…</p>
+              <p className="text-xs text-gray-500 mt-1">Loading staff list…</p>
             )}
           </div>
 

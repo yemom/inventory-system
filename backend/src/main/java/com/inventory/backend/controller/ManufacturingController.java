@@ -3,6 +3,7 @@ package com.inventory.backend.controller;
 import com.inventory.backend.dto.ApiResponse;
 import com.inventory.backend.dto.ManufacturingDTO;
 import com.inventory.backend.service.ManufacturingService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,7 +27,7 @@ public class ManufacturingController {
     @PostMapping("/boms")
     @PreAuthorize("hasAuthority('INVENTORY_ADJUST')")
     public ResponseEntity<ApiResponse<ManufacturingDTO.Bom>> createBom(
-            @RequestBody ManufacturingDTO.BomRequest request) {
+            @Valid @RequestBody ManufacturingDTO.BomRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Bill of material created", manufacturingService.createBom(request)));
     }
@@ -40,7 +41,7 @@ public class ManufacturingController {
     @PostMapping("/orders")
     @PreAuthorize("hasAuthority('INVENTORY_ADJUST')")
     public ResponseEntity<ApiResponse<ManufacturingDTO.ProductionOrder>> createOrder(
-            @RequestBody ManufacturingDTO.ProductionRequest request) {
+            @Valid @RequestBody ManufacturingDTO.ProductionRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Production order created", manufacturingService.createOrder(request)));
     }

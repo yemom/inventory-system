@@ -23,6 +23,14 @@ import java.time.LocalDateTime;
  *
  * <p>No secret keys, card data or sensitive payment credentials are stored.
  * {@link #failureReason} is sanitized.
+ *
+ * <p>Tenant ownership: {@link #tenantId} is a plain column, and every service
+ * path checks it before acting (see {@code ChapaPaymentService} /
+ * {@code ChapaRefundService}). It deliberately does not use
+ * {@code @TenantId}: the public webhook has no JWT tenant, and settlement
+ * resolves the owner from the server-generated {@code tx_ref} first. The
+ * explicit checks are the isolation boundary and are covered by
+ * {@code ChapaSecurityIntegrationTest}.
  */
 @Entity
 @Table(name = "chapa_transactions",
@@ -73,7 +81,7 @@ public class ChapaTransaction {
     @Column(name = "customer_id")
     private Long customerId;
 
-    /** Tenant/organization that owns this transaction. */
+    /** Tenant/organization that owns this transaction. Checked by every service path. */
     @Column(name = "tenant_id", nullable = false, updatable = false, length = 100)
     private String tenantId = "default";
 
@@ -168,6 +176,14 @@ public class ChapaTransaction {
     /** Pending reservation expires at; expired pending can be reclaimed. */
     @Column(name = "reservation_expires_at")
     private LocalDateTime reservationExpiresAt;
+
+    /** True when payment was verified after reservation expiry and stock was unavailable. */
+    @Column(name = "reconciliation_required", nullable = false)
+    private boolean reconciliationRequired = false;
+
+    /** Reason / guidance for manual resolution or refund when reconciliation_required=true. */
+    @Column(name = "reconciliation_note", length = 500)
+    private String reconciliationNote;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

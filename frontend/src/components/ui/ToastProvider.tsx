@@ -53,9 +53,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
                 {KNOWN_TOAST_TRANSLATIONS[t.title] ? translate(KNOWN_TOAST_TRANSLATIONS[t.title]) : t.title}
               </p>
-              {t.message && <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t.message}</p>}
+              {t.message && <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">{t.message}</p>}
             </div>
-            <button onClick={() => remove(t.id)} aria-label={translate('common.dismissNotification')} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+            <button onClick={() => remove(t.id)} aria-label={translate('common.dismissNotification')} className="text-gray-500 hover:text-gray-600 dark:hover:text-gray-200">
               <X size={14} />
             </button>
           </div>

@@ -629,7 +629,7 @@ export default function NewPurchasePage() {
                           type="button"
                           onClick={() => removeLine(index)}
                           disabled={lines.length === 1}
-                          className="rounded p-2 text-gray-400 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-30"
+                          className="rounded p-2 text-gray-500 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-30"
                           title="Remove product"
                         >
                           <Trash2 size={16} />

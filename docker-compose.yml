@@ -163,7 +163,7 @@ services:
       # ============================================================
       CHAPA_ENABLED: ${CHAPA_ENABLED:-true}
       CHAPA_MODE: ${CHAPA_MODE:-sandbox}
-      CHAPA_SECRET_KEY: ${CHAPA_SECRET_KEY:-}
+      CHAPA_SECRET_KEY: ${CHAPA_SECRET_KEY:-${CHAPA_PRIVATE_KEY:-}}
       CHAPA_BASE_URL: ${CHAPA_BASE_URL:-https://api.chapa.co/v1}
       CHAPA_CALLBACK_URL: ${CHAPA_CALLBACK_URL:-}
       CHAPA_RETURN_URL: ${CHAPA_RETURN_URL:-}
@@ -213,7 +213,10 @@ services:
       dockerfile: Dockerfile
 
       args:
-        NEXT_PUBLIC_API_BASE_URL: http://localhost:8081/api/v1
+        # Use host.docker.internal to reach the host backend from within the container.
+        # On Docker Desktop/Colima: host.docker.internal resolves to the host machine.
+        # On Linux, use the host gateway IP (e.g., 172.17.0.1) or configure Docker's network gateway.
+        NEXT_PUBLIC_API_BASE_URL: http://host.docker.internal:8080/api/v1
         NEXT_PUBLIC_APP_URL: http://localhost:3005
 
     container_name: stockflow_frontend

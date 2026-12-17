@@ -21,7 +21,7 @@ function StatCard({ label, value, sub, isProfit }: { label: string; value: strin
       <p className={`mt-1 font-mono text-xl font-bold ${isProfit === undefined ? 'text-gray-900 dark:text-gray-100' : isProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
         {value}
       </p>
-      {sub && <p className="mt-0.5 text-xs text-gray-400">{sub}</p>}
+      {sub && <p className="mt-0.5 text-xs text-gray-500">{sub}</p>}
     </div>
   );
 }
@@ -86,7 +86,7 @@ export default function ProfitLossPage() {
                 onChange={e => setFrom(e.target.value)}
                 className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
               />
-              <span className="text-xs text-gray-400">to</span>
+              <span className="text-xs text-gray-500">to</span>
               <input
                 type="date"
                 value={to}

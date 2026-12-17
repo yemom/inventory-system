@@ -72,15 +72,14 @@ public class ChapaConfigurationValidator {
                         + "in development or automated tests. Active profiles: " + active);
             }
             // Live mode must reject sandbox/test credentials.
-            if (properties.hasSecretKey()
-                    && properties.getSecretKey().trim().startsWith(ChapaProperties.TEST_SECRET_KEY_PREFIX)) {
+            if (properties.hasTestSecretKey()) {
                 problems.add("CHAPA_MODE=live requires a Chapa LIVE secret key, not a test key "
-                        + "(test prefix " + ChapaProperties.TEST_SECRET_KEY_PREFIX + ")");
+                        + "(test credential detected)");
             }
         }
 
         if (!properties.hasSecretKey()) {
-            problems.add("CHAPA_SECRET_KEY is required when CHAPA_ENABLED=true");
+            problems.add("CHAPA_SECRET_KEY or CHAPA_PRIVATE_KEY is required when CHAPA_ENABLED=true");
         } else if (properties.isSandbox()) {
             String key = properties.getSecretKey().trim();
             if (key.startsWith(ChapaProperties.LIVE_SECRET_KEY_PREFIX)
@@ -118,6 +117,10 @@ public class ChapaConfigurationValidator {
 
         if (properties.getVerifyMaxAttempts() < 1 || properties.getVerifyMaxAttempts() > 5) {
             problems.add("chapa.verify-max-attempts must be between 1 and 5 (no unbounded retries)");
+        }
+
+        if (properties.getStockReservationMinutes() < 1 || properties.getStockReservationMinutes() > 1440) {
+            problems.add("CHAPA_STOCK_RESERVATION_MINUTES must be between 1 and 1440 minutes");
         }
 
         return problems;

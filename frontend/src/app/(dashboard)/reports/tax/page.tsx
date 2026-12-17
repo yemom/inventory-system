@@ -18,11 +18,11 @@ function KpiCard({
 }: { label: string; value: string; sub?: string; positive?: boolean; neutral?: boolean }) {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-      <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">{label}</p>
+      <p className="text-xs font-medium text-gray-500 dark:text-gray-500 uppercase tracking-wide">{label}</p>
       <p className={`mt-1 text-xl font-bold ${neutral ? 'text-gray-800 dark:text-gray-100' : positive ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
         {value}
       </p>
-      {sub && <p className="mt-1 text-xs text-gray-400">{sub}</p>}
+      {sub && <p className="mt-1 text-xs text-gray-500">{sub}</p>}
     </div>
   );
 }
@@ -305,7 +305,7 @@ export default function TaxReportPage() {
             </div>
           </section>
 
-          <p className="text-xs text-gray-400 dark:text-gray-500">
+          <p className="text-xs text-gray-500 dark:text-gray-500">
             All figures calculated from persisted transaction records using backend tax engine. VAT based on Ethiopian Proclamation No. 285/2002 and amendments. Verify with a certified tax professional before filing.
           </p>
         </>

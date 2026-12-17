@@ -63,6 +63,9 @@ public class SalesReportService {
             if ("CANCELLED".equalsIgnoreCase(s.getStatus())) {
                 continue;
             }
+            if ("CHAPA".equalsIgnoreCase(s.getPaymentMethod()) && "PENDING".equalsIgnoreCase(s.getStatus())) {
+                continue;
+            }
             transactionCount++;
             discount = discount.add(nz(s.getDiscount()));
             tax = tax.add(nz(s.getTax()));

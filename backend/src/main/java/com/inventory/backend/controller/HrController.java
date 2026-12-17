@@ -3,6 +3,7 @@ package com.inventory.backend.controller;
 import com.inventory.backend.dto.ApiResponse;
 import com.inventory.backend.dto.HrDTO;
 import com.inventory.backend.service.HrService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,7 +36,7 @@ public class HrController {
     @PostMapping("/attendance")
     @PreAuthorize("hasAuthority('STAFF_CREATE') or hasAuthority('STAFF_UPDATE') or hasAuthority('USER_UPDATE')")
     public ResponseEntity<ApiResponse<HrDTO.Attendance>> saveAttendance(
-            @RequestBody HrDTO.AttendanceRequest request) {
+            @Valid @RequestBody HrDTO.AttendanceRequest request) {
         return ResponseEntity.ok(ApiResponse.ok("Attendance saved", hrService.saveAttendance(request)));
     }
 
@@ -47,7 +48,7 @@ public class HrController {
 
     @PostMapping("/leave")
     @PreAuthorize("hasAuthority('STAFF_CREATE') or hasAuthority('STAFF_UPDATE') or hasAuthority('USER_UPDATE')")
-    public ResponseEntity<ApiResponse<HrDTO.Leave>> createLeave(@RequestBody HrDTO.LeaveRequest request) {
+    public ResponseEntity<ApiResponse<HrDTO.Leave>> createLeave(@Valid @RequestBody HrDTO.LeaveRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Leave request submitted", hrService.createLeave(request)));
     }
@@ -77,7 +78,7 @@ public class HrController {
     @PostMapping("/contracts")
     @PreAuthorize("hasAuthority('STAFF_UPDATE') or hasAuthority('PAYROLL_PROCESS')")
     public ResponseEntity<ApiResponse<HrDTO.Contract>> createContract(
-            @RequestBody HrDTO.ContractRequest request) {
+            @Valid @RequestBody HrDTO.ContractRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Employment contract recorded", hrService.createContract(request)));
     }

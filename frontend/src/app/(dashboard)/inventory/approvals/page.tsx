@@ -127,7 +127,7 @@ export default function StockApprovalsPage() {
     {
       key: 'notes',
       label: 'Note',
-      render: (v: unknown) => (v ? String(v) : <span className="text-gray-400">—</span>),
+      render: (v: unknown) => (v ? String(v) : <span className="text-gray-500">—</span>),
     },
   ];
 

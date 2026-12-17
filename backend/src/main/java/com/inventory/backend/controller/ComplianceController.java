@@ -2,6 +2,7 @@ package com.inventory.backend.controller;
 
 import com.inventory.backend.compliance.*;
 import com.inventory.backend.dto.ApiResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -42,7 +43,7 @@ public class ComplianceController {
     @PostMapping("/ask")
     @PreAuthorize("hasAuthority('AI_COMPLIANCE_ANALYZE')")
     public ResponseEntity<ApiResponse<ComplianceAiDTO.QuestionResponse>> ask(
-            @RequestBody ComplianceAiDTO.QuestionRequest request) {
+            @Valid @RequestBody ComplianceAiDTO.QuestionRequest request) {
         YearMonth month = (request.period() == null || request.period().isBlank())
                 ? YearMonth.now() : YearMonth.parse(request.period());
         return ResponseEntity.ok(ApiResponse.ok(

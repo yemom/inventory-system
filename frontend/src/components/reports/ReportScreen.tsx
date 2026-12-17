@@ -272,7 +272,7 @@ export default function ReportScreen({
         <div className="relative">
           <Search
             size={14}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400"
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500"
           />
           <input
             value={search}
@@ -317,7 +317,7 @@ export default function ReportScreen({
           <Card>
             <CardContent className="p-0">
               <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-gray-500 dark:text-gray-500">
                   {filteredRows.length.toLocaleString()} row
                   {filteredRows.length === 1 ? '' : 's'}
                   {search.trim() && (
@@ -335,7 +335,7 @@ export default function ReportScreen({
                   )}
                 </p>
                 {payload?.basis && (
-                  <p className="text-xs text-gray-400">{String(payload.basis)}</p>
+                  <p className="text-xs text-gray-500">{String(payload.basis)}</p>
                 )}
               </div>
 
@@ -414,7 +414,7 @@ export default function ReportScreen({
 
               {pageCount > 1 && (
                 <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-gray-700">
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-gray-500">
                     Page {safePage + 1} of {pageCount}
                   </p>
                   <div className="flex items-center gap-1">
@@ -485,7 +485,7 @@ function Cell({
   const asText = String(value);
   if (/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(asText)) {
     return (
-      <td className={`${className} text-gray-600 dark:text-gray-400`}>
+      <td className={`${className} text-gray-600 dark:text-gray-500`}>
         {formatDate(asText.slice(0, 10))}
       </td>
     );
@@ -509,10 +509,10 @@ function EmptyReport({
 }) {
   return (
     <div className="py-14 text-center px-6">
-      <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
+      <p className="text-sm font-medium text-gray-600 dark:text-gray-500">
         {filtered ? 'Nothing matches that search' : 'Nothing recorded in this period'}
       </p>
-      <p className="mt-1.5 text-xs text-gray-400 max-w-md mx-auto">
+      <p className="mt-1.5 text-xs text-gray-500 max-w-md mx-auto">
         {filtered ? (
           <>The search covers the rows fetched for this date range only.</>
         ) : dateFiltered ? (

@@ -36,7 +36,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         String requestId = request.getHeader(REQUEST_ID_HEADER);
-        if (requestId == null || requestId.isBlank()) {
+        if (requestId == null || !requestId.matches("[A-Za-z0-9._-]{1,64}")) {
             requestId = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
         }
 

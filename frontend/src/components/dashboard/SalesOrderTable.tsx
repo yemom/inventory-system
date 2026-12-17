@@ -114,7 +114,7 @@ export default function SalesOrderTable({
             <div className="relative">
               <Search
                 size={14}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400"
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500"
                 aria-hidden="true"
               />
               <input
@@ -198,7 +198,7 @@ export default function SalesOrderTable({
             </button>
           </div>
         </div>
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{scopeNote}</p>
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">{scopeNote}</p>
       </CardHeader>
 
       <CardContent>
@@ -249,7 +249,7 @@ export default function SalesOrderTable({
                   Sales orders you are authorised to see, newest first
                 </caption>
                 <thead>
-                  <tr className="border-b border-gray-200 dark:border-gray-700 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <tr className="border-b border-gray-200 dark:border-gray-700 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-500">
                     <th scope="col" className="py-2 pr-3">Order</th>
                     <th scope="col" className="py-2 pr-3">Date</th>
                     <th scope="col" className="py-2 pr-3">Customer</th>
@@ -274,7 +274,7 @@ export default function SalesOrderTable({
                           {order.orderNumber ?? order.reference ?? `#${order.id}`}
                         </Link>
                         {order.branch?.name ? (
-                          <span className="block text-xs font-normal text-gray-400">
+                          <span className="block text-xs font-normal text-gray-500">
                             {order.branch.name}
                           </span>
                         ) : order.warehouseName ? (
@@ -282,7 +282,7 @@ export default function SalesOrderTable({
                           // is often blank on older records. The warehouse the
                           // stock left is always there for a sale that moved
                           // goods, so it is what fills the line instead.
-                          <span className="block text-xs font-normal text-gray-400">
+                          <span className="block text-xs font-normal text-gray-500">
                             {order.warehouseName}
                           </span>
                         ) : null}
@@ -321,7 +321,7 @@ export default function SalesOrderTable({
               </table>
             </div>
 
-            <div className="mt-3 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+            <div className="mt-3 flex items-center justify-between text-xs text-gray-500 dark:text-gray-500">
               <span>
                 {showingFrom}–{showingTo} of {data.totalElements}
                 {data.totalElements > 0 && ` order${data.totalElements === 1 ? '' : 's'}`}

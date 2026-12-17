@@ -6,6 +6,7 @@ import Badge from '@/components/ui/Badge';
 import ErrorState from '@/components/ui/ErrorState';
 import { useStockMovements } from '@/hooks/useInventory';
 import { formatDate } from '@/lib/utils';
+import { isInboundMovement } from '@/lib/inventory/isInboundMovement';
 import type { StockMovement } from '@/lib/api/inventoryApi';
 import { ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
 
@@ -38,13 +39,6 @@ function movementVariant(type: string, direction?: string): 'success' | 'danger'
  * Direction for display. `direction` may be absent or uppercase; the signed
  * quantity is always present, so it is the authoritative fallback.
  */
-export function isInboundMovement(direction: string, quantity: number): boolean {
-  const d = direction.trim().toLowerCase();
-  if (d === 'in') return true;
-  if (d === 'out') return false;
-  return Number.isFinite(quantity) && quantity > 0;
-}
-
 /** `PURCHASE_RECEIPT` reads better as `PURCHASE RECEIPT` than as a constant. */
 function movementLabel(type: string): string {
   return String(type || '').replace(/_/g, ' ');

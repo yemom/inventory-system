@@ -2,6 +2,10 @@ package com.inventory.backend.controller;
 
 import com.inventory.backend.dto.AccountingDTO.*;
 import com.inventory.backend.dto.ApiResponse;
+import com.inventory.backend.dto.ApplyCreditNoteRequest;
+import com.inventory.backend.dto.IssueCreditNoteRequest;
+import com.inventory.backend.dto.PeriodCloseRequest;
+import com.inventory.backend.dto.PeriodReopenRequest;
 import com.inventory.backend.model.User;
 import com.inventory.backend.security.CustomUserDetails;
 import com.inventory.backend.service.AccountingService;
@@ -14,7 +18,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -179,22 +182,22 @@ public class AccountingController {
     @PreAuthorize("hasAuthority('ACCOUNTING_PERIOD_CLOSE')")
     public ResponseEntity<ApiResponse<AccountingPeriodResponse>> closePeriod(
             @PathVariable String periodCode,
-            @RequestBody(required = false) Map<String, String> body,
+            @Valid @RequestBody(required = false) PeriodCloseRequest body,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         User user = userDetails != null ? userDetails.getUser() : null;
         return ResponseEntity.ok(ApiResponse.ok("Accounting period closed",
-                accountingService.closePeriod(periodCode, body == null ? null : body.get("notes"), user)));
+                accountingService.closePeriod(periodCode, body == null ? null : body.getNotes(), user)));
     }
 
     @PostMapping("/periods/{periodCode}/reopen")
     @PreAuthorize("hasAuthority('ACCOUNTING_PERIOD_CLOSE')")
     public ResponseEntity<ApiResponse<AccountingPeriodResponse>> reopenPeriod(
             @PathVariable String periodCode,
-            @RequestBody(required = false) Map<String, String> body,
+            @Valid @RequestBody(required = false) PeriodReopenRequest body,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         User user = userDetails != null ? userDetails.getUser() : null;
         return ResponseEntity.ok(ApiResponse.ok("Accounting period reopened",
-                accountingService.reopenPeriod(periodCode, body == null ? null : body.get("reason"), user)));
+                accountingService.reopenPeriod(periodCode, body == null ? null : body.getReason(), user)));
     }
 
     @PostMapping("/opening-balances")
@@ -243,25 +246,20 @@ public class AccountingController {
 
     @PostMapping("/credit-notes")
     @PreAuthorize("hasAuthority('CREDIT_NOTE_CREATE')")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> issueCreditNote(@RequestBody Map<String, Object> body) {
-        String noteType = body.get("noteType") == null ? "CUSTOMER" : String.valueOf(body.get("noteType"));
-        Long customerId = body.get("customerId") != null ? Long.valueOf(String.valueOf(body.get("customerId"))) : null;
-        Long supplierId = body.get("supplierId") != null ? Long.valueOf(String.valueOf(body.get("supplierId"))) : null;
-        Long saleOrderId = body.get("saleOrderId") != null ? Long.valueOf(String.valueOf(body.get("saleOrderId"))) : null;
-        Long purchaseOrderId = body.get("purchaseOrderId") != null ? Long.valueOf(String.valueOf(body.get("purchaseOrderId"))) : null;
-        BigDecimal amount = new BigDecimal(String.valueOf(body.get("amount")));
-        String reason = body.get("reason") != null ? String.valueOf(body.get("reason")) : null;
+    public ResponseEntity<ApiResponse<Map<String, Object>>> issueCreditNote(
+            @Valid @RequestBody IssueCreditNoteRequest body) {
+        String noteType = body.getNoteType() == null ? "CUSTOMER" : body.getNoteType();
         return ResponseEntity.status(201).body(ApiResponse.ok("Credit note issued",
-                arApCreditNoteService.issueCreditNote(noteType, customerId, supplierId, saleOrderId, purchaseOrderId, amount, reason)));
+                arApCreditNoteService.issueCreditNote(noteType, body.getCustomerId(), body.getSupplierId(),
+                        body.getSaleOrderId(), body.getPurchaseOrderId(), body.getAmount(), body.getReason())));
     }
 
     @PostMapping("/credit-notes/{id}/apply")
     @PreAuthorize("hasAuthority('CREDIT_NOTE_CREATE')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> applyCreditNote(
             @PathVariable Long id,
-            @RequestBody Map<String, Object> body) {
-        Long targetOrderId = Long.valueOf(String.valueOf(body.get("targetOrderId")));
+            @Valid @RequestBody ApplyCreditNoteRequest body) {
         return ResponseEntity.ok(ApiResponse.ok("Credit note applied",
-                arApCreditNoteService.applyCreditNote(id, targetOrderId)));
+                arApCreditNoteService.applyCreditNote(id, body.getTargetOrderId())));
     }
 }

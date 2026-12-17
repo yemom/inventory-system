@@ -26,7 +26,7 @@ const STATUS_COLOR: Record<string, string> = {
 
 // ── Period detail rows ────────────────────────────────────────────────────────
 function PeriodItems({ items }: { items: PayrollItem[] }) {
-  if (!items.length) return <p className="p-4 text-sm text-gray-400">No payroll items in this period.</p>;
+  if (!items.length) return <p className="p-4 text-sm text-gray-500">No payroll items in this period.</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
@@ -47,7 +47,7 @@ function PeriodItems({ items }: { items: PayrollItem[] }) {
             <tr key={i.id} className="border-b hover:bg-gray-50 dark:hover:bg-gray-800/50">
               <td className="p-2">
                 <p className="font-medium">{i.fullName}</p>
-                <p className="text-gray-400">{i.employeeId}</p>
+                <p className="text-gray-500">{i.employeeId}</p>
               </td>
               <td className="p-2">{i.department ?? '—'}</td>
               <td className="p-2 font-semibold">{etb(i.basicSalary)}</td>
@@ -55,7 +55,7 @@ function PeriodItems({ items }: { items: PayrollItem[] }) {
               <td className="p-2">{etb(i.employeePension)}</td>
               <td className="p-2">{etb(i.employerPension)}</td>
               <td className="p-2 font-bold text-emerald-700 dark:text-emerald-300">{etb(i.netPay)}</td>
-              <td className="p-2 max-w-xs truncate text-gray-400" title={i.calculationBreakdown}>
+              <td className="p-2 max-w-xs truncate text-gray-500" title={i.calculationBreakdown}>
                 {i.calculationBreakdown}
               </td>
             </tr>
@@ -151,7 +151,7 @@ function PeriodRow({ period }: { period: PayrollPeriod }) {
             <button
               type="button"
               onClick={() => setExpanded(e => !e)}
-              className="rounded p-1 text-gray-400 hover:text-blue-600"
+              className="rounded p-1 text-gray-500 hover:text-blue-600"
             >
               {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
@@ -162,7 +162,7 @@ function PeriodRow({ period }: { period: PayrollPeriod }) {
         <tr className="bg-gray-50 dark:bg-gray-800/30">
           <td colSpan={8} className="px-4 py-2">
             {detail.isLoading ? (
-              <p className="text-sm text-gray-400 p-2">Loading items…</p>
+              <p className="text-sm text-gray-500 p-2">Loading items…</p>
             ) : (
               <PeriodItems items={detail.data?.items ?? []} />
             )}
@@ -172,7 +172,7 @@ function PeriodRow({ period }: { period: PayrollPeriod }) {
                   Payroll amounts have not been calculated. Verify the effective tax and pension rules, then create this period again.
                 </p>
               ) : (
-                <p className="px-2 pb-2 text-xs text-gray-400">Rule snapshot: {period.ruleVersion}</p>
+                <p className="px-2 pb-2 text-xs text-gray-500">Rule snapshot: {period.ruleVersion}</p>
               )
             )}
           </td>
@@ -321,14 +321,14 @@ export default function PayrollPage() {
       <Card>
         <CardHeader>
           <h2 className="font-semibold">Payroll Periods</h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
             Expand a period to view per-employee breakdown. Finalisation requires all effective
             tax rules to be in VERIFIED status.
           </p>
         </CardHeader>
         <CardContent>
           {periods.isLoading ? (
-            <p className="text-sm text-gray-400">Loading periods…</p>
+            <p className="text-sm text-gray-500">Loading periods…</p>
           ) : periods.error ? (
             <p className="text-sm text-red-500">
               Unable to load payroll periods. Backend may be unavailable.
@@ -336,7 +336,7 @@ export default function PayrollPage() {
           ) : !periods.data?.length ? (
             <div className="py-10 text-center">
               <p className="text-sm text-gray-500">No payroll periods yet.</p>
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-xs text-gray-500">
                 First <Link href="/payroll/profiles" className="text-blue-600 hover:underline">add employee payroll profiles</Link>,
                 then create a period above.
               </p>

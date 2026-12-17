@@ -124,7 +124,7 @@ export default function ReconciliationPage() {
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
-              <label htmlFor="asOf" className="text-xs font-medium text-gray-500 dark:text-gray-400">
+              <label htmlFor="asOf" className="text-xs font-medium text-gray-500 dark:text-gray-500">
                 As of Date:
               </label>
               <input
@@ -165,7 +165,7 @@ export default function ReconciliationPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Items Verified</p>
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">Items Verified</p>
           <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-gray-100">
             {report?.totalChecked ?? 0}
           </p>
@@ -173,7 +173,7 @@ export default function ReconciliationPage() {
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Discrepancy Count</p>
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">Discrepancy Count</p>
           <p className={`mt-2 text-2xl font-bold ${(report?.discrepanciesCount ?? 0) > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
             {report?.discrepanciesCount ?? 0}
           </p>
@@ -181,7 +181,7 @@ export default function ReconciliationPage() {
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Net Discrepancy Amount</p>
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">Net Discrepancy Amount</p>
           <p className={`mt-2 text-2xl font-bold ${(report?.totalDiscrepancyAmount ?? 0) !== 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'}`}>
             {ETB(report?.totalDiscrepancyAmount ?? 0)}
           </p>
@@ -189,7 +189,7 @@ export default function ReconciliationPage() {
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Review Status</p>
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">Review Status</p>
           <div className="mt-2 flex items-center gap-2">
             {(report?.discrepanciesCount ?? 0) === 0 ? (
               <span className="flex items-center gap-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">
@@ -208,7 +208,7 @@ export default function ReconciliationPage() {
       {/* Filter and Search Bar */}
       <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-gray-700 dark:bg-gray-800">
         <div className="flex flex-1 items-center gap-2">
-          <Search size={16} className="text-gray-400" />
+          <Search size={16} className="text-gray-500" />
           <input
             type="text"
             placeholder="Search reference, description, category..."
@@ -274,7 +274,7 @@ export default function ReconciliationPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:border-gray-700 dark:bg-gray-900/50 dark:text-gray-400">
+              <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:border-gray-700 dark:bg-gray-900/50 dark:text-gray-500">
                 <tr>
                   <th className="px-6 py-3">Category</th>
                   <th className="px-6 py-3">Reference</th>
@@ -294,7 +294,7 @@ export default function ReconciliationPage() {
                         {item.category}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-6 py-3.5 font-mono text-xs text-gray-600 dark:text-gray-400">
+                    <td className="whitespace-nowrap px-6 py-3.5 font-mono text-xs text-gray-600 dark:text-gray-500">
                       {item.reference}
                     </td>
                     <td className="px-6 py-3.5 text-gray-800 dark:text-gray-200">
@@ -312,7 +312,7 @@ export default function ReconciliationPage() {
                     <td className="whitespace-nowrap px-6 py-3.5 text-center">
                       {getStatusBadge(item.status)}
                     </td>
-                    <td className="px-6 py-3.5 text-xs text-gray-500 dark:text-gray-400">
+                    <td className="px-6 py-3.5 text-xs text-gray-500 dark:text-gray-500">
                       {item.notes || '—'}
                     </td>
                   </tr>
@@ -324,7 +324,7 @@ export default function ReconciliationPage() {
       </div>
 
       {/* Helpful links */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-800/50 dark:text-gray-400">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-800/50 dark:text-gray-500">
         <div>
           <span>Need to reconcile recent sales or purchases? </span>
           <Link href="/accountant/journal" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">

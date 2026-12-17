@@ -12,12 +12,7 @@ export function useCreateSale() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (data: any) => salesApi.create(data), onSuccess: () => qc.invalidateQueries({ queryKey: ['sales'] }) });
 }
-export function useUpdateSale() {
-  const qc = useQueryClient();
-  return useMutation({ mutationFn: ({ id, data }: { id: string; data: any }) => salesApi.update(id, data), onSuccess: () => qc.invalidateQueries({ queryKey: ['sales'] }) });
-}
 
-export function useDeleteSale() {
-  const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: string) => salesApi.delete(id), onSuccess: () => qc.invalidateQueries({ queryKey: ['sales'] }) });
-}
+// Sales are immutable: there is no update or delete on /api/v1/sales/{id}.
+// Use the void/refund approval workflow instead (POST /api/v1/sales/{id}/void-*,
+// POST /api/v1/sales/{id}/refund-*).

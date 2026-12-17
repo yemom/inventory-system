@@ -114,7 +114,7 @@ export default function SaleOrderDetailPage() {
                 <Receipt className="text-blue-600" size={22} />
                 Order {orderNumber}
               </h1>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-gray-500 dark:text-gray-500">
                 Created at {order.createdAt ? formatDateTime(order.createdAt) : '—'}
               </p>
             </div>
@@ -155,7 +155,7 @@ export default function SaleOrderDetailPage() {
                 <p className="font-semibold text-gray-900 dark:text-gray-100">
                   {order.cashier?.name ?? '—'}
                 </p>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-gray-500">
                   {order.branchName ?? order.branch?.name ?? '—'}
                   {order.warehouseName ? ` · ${order.warehouseName}` : ''}
                 </p>
@@ -173,7 +173,7 @@ export default function SaleOrderDetailPage() {
                 <p className="font-semibold text-gray-900 dark:text-gray-100">
                   {order.paymentMethod || 'CASH'}
                 </p>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-gray-500">
                   Paid: {formatCurrency(paidAmount)}
                 </p>
               </div>
@@ -236,7 +236,7 @@ export default function SaleOrderDetailPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                    <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-500">
                       <th scope="col" className="py-2.5 pr-4">Product</th>
                       <th scope="col" className="py-2.5 pr-4">SKU</th>
                       <th scope="col" className="py-2.5 pr-4 text-right">Quantity</th>
@@ -279,7 +279,7 @@ export default function SaleOrderDetailPage() {
             {/* Financial Summary Calculation Breakdown */}
             <div className="mt-6 flex flex-col items-end border-t border-gray-200 pt-4 dark:border-gray-700">
               <div className="w-full max-w-xs space-y-2 text-sm">
-                <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                <div className="flex justify-between text-gray-600 dark:text-gray-500">
                   <span>Gross Subtotal:</span>
                   <span className="font-mono">{formatCurrency(totalAmount)}</span>
                 </div>
@@ -290,7 +290,7 @@ export default function SaleOrderDetailPage() {
                   </div>
                 )}
                 {taxAmount > 0 && (
-                  <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                  <div className="flex justify-between text-gray-600 dark:text-gray-500">
                     <span>Tax:</span>
                     <span className="font-mono">+{formatCurrency(taxAmount)}</span>
                   </div>

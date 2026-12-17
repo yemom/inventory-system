@@ -22,7 +22,7 @@ const customJestConfig = {
   testTimeout: TEST_TIMEOUT_MS,
   // Next's standalone output includes another copy of package.json; scanning
   // generated build files makes Jest report a duplicate package name.
-  modulePathIgnorePatterns: ['<rootDir>/.next/'],
+  modulePathIgnorePatterns: ['<rootDir>/.next/', '<rootDir>/.next-deploy-check/'],
   // Browser specs use Playwright's runner and must never be collected by Jest.
   testPathIgnorePatterns: ['<rootDir>/node_modules/', '<rootDir>/e2e/'],
   moduleNameMapper: {

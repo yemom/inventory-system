@@ -1,8 +1,12 @@
 package com.inventory.backend.controller;
 
 import com.inventory.backend.dto.ApiResponse;
+import com.inventory.backend.dto.DelegateApprovalRequest;
+import com.inventory.backend.dto.EscalateApprovalRequest;
+import com.inventory.backend.dto.UpsertApprovalPolicyRequest;
 import com.inventory.backend.model.ApprovalPolicy;
 import com.inventory.backend.service.ApprovalService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -10,7 +14,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -41,25 +44,18 @@ public class ApprovalController {
     @PreAuthorize("hasAnyAuthority('SALE_VOID_APPROVE','SALE_REFUND_APPROVE','STOCK_ADJUSTMENT_APPROVE','EXPENSE_APPROVE','RETURN_APPROVE','PURCHASE_APPROVE')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> delegate(
             @PathVariable Long id,
-            @RequestBody Map<String, Object> body) {
-        Long targetUserId = body != null && body.get("targetUserId") != null
-                ? Long.valueOf(String.valueOf(body.get("targetUserId"))) : null;
-        if (targetUserId == null) {
-            throw new IllegalArgumentException("targetUserId is required.");
-        }
-        String note = body.get("note") == null ? null : String.valueOf(body.get("note"));
+            @Valid @RequestBody DelegateApprovalRequest body) {
         return ResponseEntity.ok(ApiResponse.ok("Approval request delegated",
-                approvalService.delegate(id, targetUserId, note)));
+                approvalService.delegate(id, body.getTargetUserId(), body.getNote())));
     }
 
     @PostMapping("/{id}/escalate")
     @PreAuthorize("hasAnyAuthority('SALE_VOID_APPROVE','SALE_REFUND_APPROVE','STOCK_ADJUSTMENT_APPROVE','EXPENSE_APPROVE','RETURN_APPROVE','PURCHASE_APPROVE')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> escalate(
             @PathVariable Long id,
-            @RequestBody(required = false) Map<String, String> body) {
-        String reason = body == null ? null : body.get("reason");
+            @Valid @RequestBody(required = false) EscalateApprovalRequest body) {
         return ResponseEntity.ok(ApiResponse.ok("Approval request escalated",
-                approvalService.escalate(id, reason)));
+                approvalService.escalate(id, body == null ? null : body.getReason())));
     }
 
     @GetMapping("/policies")
@@ -72,13 +68,9 @@ public class ApprovalController {
     @PreAuthorize("hasAuthority('SYSTEM_SETTINGS_MANAGE')")
     public ResponseEntity<ApiResponse<ApprovalPolicy>> upsertPolicy(
             @PathVariable String entityType,
-            @RequestBody Map<String, Object> body) {
-        String permission = body.get("requiredPermission") == null ? null : String.valueOf(body.get("requiredPermission"));
-        BigDecimal threshold = body.get("thresholdAmount") == null ? null : new BigDecimal(String.valueOf(body.get("thresholdAmount")));
-        Integer levels = body.get("requiredLevels") == null ? null : Integer.valueOf(String.valueOf(body.get("requiredLevels")));
-        Boolean makerChecker = body.get("makerCheckerEnforced") == null ? null : Boolean.valueOf(String.valueOf(body.get("makerCheckerEnforced")));
-        Boolean active = body.get("active") == null ? null : Boolean.valueOf(String.valueOf(body.get("active")));
+            @Valid @RequestBody UpsertApprovalPolicyRequest body) {
         return ResponseEntity.ok(ApiResponse.ok("Approval policy saved",
-                approvalService.upsertPolicy(entityType, permission, threshold, levels, makerChecker, active)));
+                approvalService.upsertPolicy(entityType, body.getRequiredPermission(), body.getThresholdAmount(),
+                        body.getRequiredLevels(), body.getMakerCheckerEnforced(), body.getActive())));
     }
 }

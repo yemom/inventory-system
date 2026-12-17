@@ -376,7 +376,7 @@ export default function CategoriesPage() {
                   className="
                     block
                     text-[11px]
-                    text-gray-400
+                    text-gray-500
                   "
                 >
                   Subcategory of: {parent.name}

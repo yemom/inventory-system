@@ -307,6 +307,7 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
     @Query("""
             SELECT s FROM SaleOrder s
             WHERE s.status <> 'CANCELLED'
+              AND NOT (UPPER(COALESCE(s.paymentMethod, '')) = 'CHAPA' AND UPPER(COALESCE(s.status, '')) = 'PENDING')
               AND (s.refundStatus IS NULL OR s.refundStatus <> 'APPROVED')
               AND COALESCE(s.amountPaid, 0) < COALESCE(s.finalAmount, 0)
               AND (CAST(:asOf AS java.time.LocalDateTime) IS NULL OR COALESCE(s.transactionDate, s.createdAt) <= :asOf)
@@ -364,6 +365,7 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
     @Query("""
             SELECT s FROM SaleOrder s
             WHERE s.status <> 'CANCELLED'
+              AND NOT (UPPER(COALESCE(s.paymentMethod, '')) = 'CHAPA' AND UPPER(COALESCE(s.status, '')) = 'PENDING')
               AND (s.refundStatus IS NULL OR s.refundStatus <> 'APPROVED')
               AND COALESCE(s.amountPaid, 0) < COALESCE(s.finalAmount, 0)
             ORDER BY COALESCE(s.transactionDate, s.createdAt) ASC

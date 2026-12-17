@@ -112,8 +112,8 @@ export function DateRangeFilter({
         className,
       )}
     >
-      <Calendar size={15} className="text-gray-400 shrink-0" />
-      <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">
+      <Calendar size={15} className="text-gray-500 shrink-0" />
+      <span className="text-xs text-gray-500 dark:text-gray-500 shrink-0">
         {label}
       </span>
 
@@ -131,7 +131,7 @@ export function DateRangeFilter({
           }
           className="rounded-md border border-gray-200 dark:border-gray-600 bg-transparent px-2 py-1 text-xs text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
-        <span className="text-xs text-gray-400">to</span>
+        <span className="text-xs text-gray-500">to</span>
         <label htmlFor="range-to" className="sr-only">
           To date
         </label>
@@ -155,7 +155,7 @@ export function DateRangeFilter({
             'rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
             activePreset === preset.label
               ? 'bg-blue-600 text-white'
-              : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700',
+              : 'text-gray-600 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700',
           )}
         >
           {preset.label}

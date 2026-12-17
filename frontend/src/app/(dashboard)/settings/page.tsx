@@ -200,7 +200,7 @@ export default function SettingsPage() {
               </div>
               <div className="pt-2 flex items-center gap-3">
                 <Button type="submit" disabled={!loaded}>Save to this browser</Button>
-                <span className="text-xs text-gray-400">Not persisted to the server</span>
+                <span className="text-xs text-gray-500">Not persisted to the server</span>
               </div>
             </form>
           </CardContent>
@@ -242,7 +242,7 @@ export default function SettingsPage() {
                         <div>
                           <p className="font-medium text-gray-900 dark:text-gray-100">
                             {branch.name}{' '}
-                            <span className="font-mono text-xs text-gray-400">({branch.code})</span>
+                            <span className="font-mono text-xs text-gray-500">({branch.code})</span>
                           </p>
                           <p className="text-xs text-gray-500">
                             {branch.active ? 'Active branch' : 'Inactive branch'}

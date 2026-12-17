@@ -195,7 +195,7 @@ export default function PayablesPage() {
           <span className="font-semibold text-gray-900 dark:text-gray-100">
             {row.supplier}
           </span>
-          <span className="block text-[11px] text-gray-400">
+          <span className="block text-[11px] text-gray-500">
             {row.orders?.slice(0, 2).join(' · ')}
             {(row.orders?.length ?? 0) > 2
               ? ` · +${(row.orders?.length ?? 0) - 2} more`
@@ -283,7 +283,7 @@ export default function PayablesPage() {
       />
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <label htmlFor="payables-asof" className="text-gray-500 dark:text-gray-400">
+        <label htmlFor="payables-asof" className="text-gray-500 dark:text-gray-500">
           Balances as at
         </label>
         <input
@@ -361,7 +361,7 @@ export default function PayablesPage() {
 
       {rows.length === 0 && !isLoading && (
         <Card>
-          <CardContent className="py-6 text-center text-xs text-gray-400">
+          <CardContent className="py-6 text-center text-xs text-gray-500">
             Nothing is owed to suppliers as at {asOf}. Only goods that have been
             received appear here — an order still in transit is neither stock nor a
             payable.
@@ -377,7 +377,7 @@ export default function PayablesPage() {
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-1 rounded-lg bg-gray-50 p-3 text-xs dark:bg-gray-800">
             <div className="flex justify-between">
-              <span className="text-gray-400">Total owed to this supplier:</span>
+              <span className="text-gray-500">Total owed to this supplier:</span>
               <strong className="text-red-600 dark:text-red-400">
                 {formatCurrency(selectedRow?.outstanding ?? 0)}
               </strong>

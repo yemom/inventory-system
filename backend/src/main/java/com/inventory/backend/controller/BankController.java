@@ -1,7 +1,11 @@
 package com.inventory.backend.controller;
 
 import com.inventory.backend.dto.ApiResponse;
+import com.inventory.backend.dto.CreateBankAccountRequest;
+import com.inventory.backend.dto.ReconcileBankRequest;
+import com.inventory.backend.dto.RecordBankTransactionRequest;
 import com.inventory.backend.service.BankManagementService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,16 +31,12 @@ public class BankController {
 
     @PostMapping("/accounts")
     @PreAuthorize("hasAuthority('BANK_ACCOUNT_MANAGE')")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> createAccount(@RequestBody Map<String, Object> body) {
-        String name = str(body, "accountName");
-        String number = str(body, "accountNumber");
-        String bankName = str(body, "bankName");
-        String type = str(body, "accountType");
-        String glCode = str(body, "glAccountCode");
-        BigDecimal opening = body != null && body.get("openingBalance") != null
-                ? new BigDecimal(String.valueOf(body.get("openingBalance"))) : BigDecimal.ZERO;
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createAccount(
+            @Valid @RequestBody CreateBankAccountRequest body) {
+        BigDecimal opening = body.getOpeningBalance() == null ? BigDecimal.ZERO : body.getOpeningBalance();
         return ResponseEntity.status(201).body(ApiResponse.ok("Bank account created",
-                bankService.createAccount(name, number, bankName, type, glCode, opening)));
+                bankService.createAccount(body.getAccountName(), body.getAccountNumber(), body.getBankName(),
+                        body.getAccountType(), body.getGlAccountCode(), opening)));
     }
 
     @GetMapping("/accounts/{id}/transactions")
@@ -49,18 +49,13 @@ public class BankController {
     @PreAuthorize("hasAnyAuthority('BANK_ACCOUNT_MANAGE', 'PAYMENT_CREATE')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> recordTransaction(
             @PathVariable Long id,
-            @RequestBody Map<String, Object> body) {
-        LocalDate date = body != null && body.get("transactionDate") != null
-                ? LocalDate.parse(String.valueOf(body.get("transactionDate"))) : LocalDate.now();
-        String type = str(body, "transactionType");
-        BigDecimal amount = new BigDecimal(String.valueOf(body.get("amount")));
-        String offset = str(body, "offsetAccountCode");
-        String ref = str(body, "reference");
-        String desc = str(body, "description");
-        Long counterparty = body != null && body.get("counterpartyAccountId") != null
-                ? Long.valueOf(String.valueOf(body.get("counterpartyAccountId"))) : null;
+            @Valid @RequestBody RecordBankTransactionRequest body) {
+        LocalDate date = body.getTransactionDate() == null || body.getTransactionDate().isBlank()
+                ? LocalDate.now() : parseDate(body.getTransactionDate(), "transactionDate");
         return ResponseEntity.status(201).body(ApiResponse.ok("Bank transaction recorded",
-                bankService.recordTransaction(id, date, type, amount, offset, ref, desc, counterparty)));
+                bankService.recordTransaction(id, date, body.getTransactionType(), body.getAmount(),
+                        body.getOffsetAccountCode(), body.getReference(), body.getDescription(),
+                        body.getCounterpartyAccountId())));
     }
 
     @GetMapping("/reconciliations")
@@ -74,20 +69,19 @@ public class BankController {
     @PreAuthorize("hasAuthority('ACCOUNTING_RECONCILE')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> reconcile(
             @PathVariable Long id,
-            @RequestBody Map<String, Object> body) {
-        LocalDate stmtDate = body != null && body.get("statementDate") != null
-                ? LocalDate.parse(String.valueOf(body.get("statementDate"))) : LocalDate.now();
-        BigDecimal stmtBal = new BigDecimal(String.valueOf(body.get("statementEndingBalance")));
-        @SuppressWarnings("unchecked")
-        List<Number> rawIds = body != null && body.get("clearedTransactionIds") instanceof List<?> list
-                ? (List<Number>) list : List.of();
-        List<Long> txIds = rawIds.stream().map(Number::longValue).toList();
-        String notes = str(body, "notes");
+            @Valid @RequestBody ReconcileBankRequest body) {
+        LocalDate stmtDate = body.getStatementDate() == null || body.getStatementDate().isBlank()
+                ? LocalDate.now() : parseDate(body.getStatementDate(), "statementDate");
+        List<Long> txIds = body.getClearedTransactionIds() == null ? List.of() : body.getClearedTransactionIds();
         return ResponseEntity.ok(ApiResponse.ok("Bank reconciliation saved",
-                bankService.reconcile(id, stmtDate, stmtBal, txIds, notes)));
+                bankService.reconcile(id, stmtDate, body.getStatementEndingBalance(), txIds, body.getNotes())));
     }
 
-    private String str(Map<String, Object> body, String key) {
-        return body == null || body.get(key) == null ? null : String.valueOf(body.get(key));
+    private static LocalDate parseDate(String value, String field) {
+        try {
+            return LocalDate.parse(value.trim());
+        } catch (Exception e) {
+            throw new IllegalArgumentException(field + " must be an ISO date (yyyy-MM-dd), got '" + value + "'.");
+        }
     }
 }

@@ -30,15 +30,8 @@ export const warehousesApi = {
     return fetchAllPages<Warehouse>('/warehouses', { allBranches: true });
   },
 
-  get: async (
-    id: string | number,
-  ): Promise<Warehouse> => {
-    const response = await apiClient.get(
-      `/warehouses/${id}`,
-    );
-
-    return response.data?.data;
-  },
+  // Warehouse detail is obtained from the list (client-side find by id).
+  // There is no GET /api/v1/warehouses/{id} on the backend.
 
   create: async (
     data: CreateWarehouseRequest,

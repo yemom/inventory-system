@@ -125,12 +125,12 @@ export default function CashierDashboard() {
                 {summary?.scope === 'ALL_SALES' ? 'Branch Scope' : 'Personal Scope'}
               </Badge>
               {summary?.branch && (
-                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-500">
                   Branch: {summary.branch}
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-500">
               Real-time shift summary and sales orders for today ({todayStr}). All metrics reflect verified persisted records.
             </p>
           </div>
@@ -167,7 +167,7 @@ export default function CashierDashboard() {
 
       {/* ── Today's Exact Sales Summary Cards ───────────────────────────── */}
       <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-3 flex items-center gap-2">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-500 mb-3 flex items-center gap-2">
           <Receipt size={16} className="text-blue-500" />
           Today&apos;s Shift Metrics (Persisted Records)
         </h2>
@@ -260,12 +260,12 @@ export default function CashierDashboard() {
       {/* ── AI Sales Forecasting & Operational Intelligence ──────────────── */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-500 flex items-center gap-2">
             <Sparkles size={16} className="text-purple-600" />
             AI-Assisted Sales Forecasting & Performance Insights
           </h2>
           {forecast && (
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-gray-500">
               Model: {forecast.algorithm ?? 'none'} • Historical:{' '}
               {forecast.historyDays} days ({forecast.observationCount} orders)
             </span>
@@ -284,7 +284,7 @@ export default function CashierDashboard() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <Card className="border-l-4 border-l-blue-500">
                 <CardContent className="p-4">
-                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                  <p className="text-xs font-medium text-gray-500 dark:text-gray-500">
                     Expected Remaining Today
                   </p>
                   <p className="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100 font-mono">
@@ -298,7 +298,7 @@ export default function CashierDashboard() {
 
               <Card className="border-l-4 border-l-indigo-500">
                 <CardContent className="p-4">
-                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                  <p className="text-xs font-medium text-gray-500 dark:text-gray-500">
                     Projected Full Day Total
                   </p>
                   <p className="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100 font-mono">
@@ -312,7 +312,7 @@ export default function CashierDashboard() {
 
               <Card className="border-l-4 border-l-emerald-500">
                 <CardContent className="p-4">
-                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                  <p className="text-xs font-medium text-gray-500 dark:text-gray-500">
                     Next Business Day Forecast
                   </p>
                   <p className="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100 font-mono">
@@ -326,7 +326,7 @@ export default function CashierDashboard() {
 
               <Card className="border-l-4 border-l-purple-500">
                 <CardContent className="p-4">
-                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                  <p className="text-xs font-medium text-gray-500 dark:text-gray-500">
                     AOV Benchmark
                   </p>
                   <p className="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100 font-mono">
@@ -358,7 +358,7 @@ export default function CashierDashboard() {
                     simply do not appear, and the reason is stated.
                   */}
                   {!forecast.aiInsights ? (
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                    <p className="text-xs text-gray-500 dark:text-gray-500">
                       No written analysis is available for this period. The
                       figures above are still calculated from your recorded
                       sales.
@@ -401,7 +401,7 @@ export default function CashierDashboard() {
                     </p>
                   </div>
 
-                  <p className="text-[11px] text-gray-400 italic">
+                  <p className="text-[11px] text-gray-500 italic">
                     Reliability: {forecast.aiInsights.decisionReadiness}
                     {forecast.aiInsights.aiEnriched === false &&
                       ' (deterministic — no AI provider configured)'}
@@ -419,12 +419,12 @@ export default function CashierDashboard() {
                       <TrendingUp size={16} className="text-emerald-600" />
                       Trending Items (Velocity Shift)
                     </h3>
-                    <span className="text-xs text-gray-400">14-Day Velocity</span>
+                    <span className="text-xs text-gray-500">14-Day Velocity</span>
                   </div>
                 </CardHeader>
                 <CardContent>
                   {(!forecast.productTrends || forecast.productTrends.length === 0) ? (
-                    <p className="py-6 text-center text-xs text-gray-400">
+                    <p className="py-6 text-center text-xs text-gray-500">
                       Product trend history requires at least 14 days of logged line items.
                     </p>
                   ) : (
@@ -438,7 +438,7 @@ export default function CashierDashboard() {
                             <p className="font-medium text-gray-900 dark:text-gray-100">
                               {p.name}
                             </p>
-                            <p className="text-[11px] font-mono text-gray-400">
+                            <p className="text-[11px] font-mono text-gray-500">
                               SKU: {p.sku} • {p.unitsSoldRecent} units recently (vs {p.unitsSoldPrior} prior)
                             </p>
                           </div>
@@ -518,7 +518,7 @@ export default function CashierDashboard() {
           </CardHeader>
           <CardContent>
             {paymentData.length === 0 ? (
-              <p className="py-16 text-center text-xs text-gray-400">
+              <p className="py-16 text-center text-xs text-gray-500">
                 No payment transactions recorded today yet.
               </p>
             ) : (
@@ -575,7 +575,7 @@ export default function CashierDashboard() {
                 <Calendar size={16} className="text-blue-600" />
                 7-Day Operational Sales Trajectory (With 80% Prediction Confidence Bounds)
               </h3>
-              <span className="text-xs text-gray-400">Deterministic Holt-Winters / Daily Pattern</span>
+              <span className="text-xs text-gray-500">Deterministic Holt-Winters / Daily Pattern</span>
             </div>
           </CardHeader>
           <CardContent>

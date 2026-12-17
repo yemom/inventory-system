@@ -146,7 +146,7 @@ function ReceiptUploadPanel({ onSaved }: { onSaved: () => void }) {
           <FileImage size={18} className="text-blue-600" />
           <h2 className="font-semibold">Upload Receipt &amp; Calculate Tax</h2>
         </div>
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
           Upload a receipt image or PDF, enter the total, and the system will calculate the VAT
           estimate using the current effective Ethiopian tax rules.
         </p>
@@ -171,9 +171,9 @@ function ReceiptUploadPanel({ onSaved }: { onSaved: () => void }) {
                 </div>
               ) : (
                 <>
-                  <Upload size={28} className="text-gray-400" />
+                  <Upload size={28} className="text-gray-500" />
                   <p className="text-sm text-gray-500">Click or drag a receipt here</p>
-                  <p className="text-xs text-gray-400">JPEG, PNG, or PDF</p>
+                  <p className="text-xs text-gray-500">JPEG, PNG, or PDF</p>
                 </>
               )}
               <input id="receipt-file" type="file" accept="image/*,.pdf" className="sr-only" onChange={handleFile} />
@@ -321,7 +321,7 @@ function ReceiptsTable({ receipts, onDelete }: { receipts: TaxReceipt[]; onDelet
 
   if (!receipts.length) {
     return (
-      <div className="py-10 text-center text-sm text-gray-400">
+      <div className="py-10 text-center text-sm text-gray-500">
         No receipts saved yet. Upload a receipt above to start tracking tax.
       </div>
     );
@@ -348,7 +348,7 @@ function ReceiptsTable({ receipts, onDelete }: { receipts: TaxReceipt[]; onDelet
               <tr key={r.id} className="border-b hover:bg-gray-50 dark:hover:bg-gray-800/50">
                 <td className="p-3">
                   <p className="font-medium">{r.receiptName ?? '—'}</p>
-                  <p className="text-xs text-gray-400">{r.fileType ?? ''}</p>
+                  <p className="text-xs text-gray-500">{r.fileType ?? ''}</p>
                 </td>
                 <td className="p-3">{r.vendorName ?? '—'}</td>
                 <td className="p-3">{r.receiptDate ? r.receiptDate.slice(0, 10) : new Date(r.createdAt).toLocaleDateString()}</td>
@@ -367,14 +367,14 @@ function ReceiptsTable({ receipts, onDelete }: { receipts: TaxReceipt[]; onDelet
                     <button
                       type="button"
                       onClick={() => setExpanded(expanded === r.id ? null : r.id)}
-                      className="rounded p-1 text-gray-400 hover:text-blue-600"
+                      className="rounded p-1 text-gray-500 hover:text-blue-600"
                     >
                       {expanded === r.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                     </button>
                     <button
                       type="button"
                       onClick={() => onDelete(r.id)}
-                      className="rounded p-1 text-gray-400 hover:text-red-600"
+                      className="rounded p-1 text-gray-500 hover:text-red-600"
                       title="Delete receipt"
                     >
                       <Trash2 size={14} />
@@ -384,7 +384,7 @@ function ReceiptsTable({ receipts, onDelete }: { receipts: TaxReceipt[]; onDelet
               </tr>
               {expanded === r.id && (
                 <tr key={`${r.id}-detail`} className="bg-gray-50 dark:bg-gray-800/30">
-                  <td colSpan={8} className="px-6 py-3 text-xs text-gray-600 dark:text-gray-400">
+                  <td colSpan={8} className="px-6 py-3 text-xs text-gray-600 dark:text-gray-500">
                     <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                       <div><span className="font-medium">Taxable base:</span> {etb(r.taxableAmount)}</div>
                       <div><span className="font-medium">VAT inclusive:</span> {r.taxInclusive ? 'Yes' : 'No'}</div>
@@ -620,7 +620,7 @@ export default function TaxPage() {
                   Every underlying sales order, purchase order, return credit note, and tax payment contributing to the liabilities.
                 </p>
               </div>
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-gray-500">
                 {transactions.data?.length ?? 0} transactions recorded
               </span>
             </div>
@@ -660,9 +660,9 @@ export default function TaxPage() {
                         </td>
                         <td className="p-3 font-medium text-gray-800 dark:text-gray-200">{tx.referenceNumber}</td>
                         <td className="p-3 text-gray-500">{tx.transactionDate ? tx.transactionDate.slice(0, 10) : '—'}</td>
-                        <td className="p-3 text-gray-600 dark:text-gray-400">{tx.partyName || 'Walk-in / Cash'}</td>
+                        <td className="p-3 text-gray-600 dark:text-gray-500">{tx.partyName || 'Walk-in / Cash'}</td>
                         <td className="p-3 text-right font-medium">{etb(tx.totalAmount)}</td>
-                        <td className="p-3 text-right text-gray-600 dark:text-gray-400">{etb(tx.taxableAmount)}</td>
+                        <td className="p-3 text-right text-gray-600 dark:text-gray-500">{etb(tx.taxableAmount)}</td>
                         <td className="p-3 text-gray-500">{tx.taxTreatment}</td>
                         <td className="p-3 text-right font-semibold text-blue-600">{etb(tx.taxAmount)}</td>
                         <td className="p-3">
@@ -741,13 +741,13 @@ export default function TaxPage() {
             <ReceiptText size={18} className="text-emerald-600" />
             <h2 className="font-semibold">Saved Receipts</h2>
             {receipts.data && (
-              <span className="ml-auto text-xs text-gray-400">{receipts.data.length} receipt{receipts.data.length !== 1 ? 's' : ''}</span>
+              <span className="ml-auto text-xs text-gray-500">{receipts.data.length} receipt{receipts.data.length !== 1 ? 's' : ''}</span>
             )}
           </div>
         </CardHeader>
         <CardContent>
           {receipts.isLoading ? (
-            <p className="text-sm text-gray-400">Loading receipts…</p>
+            <p className="text-sm text-gray-500">Loading receipts…</p>
           ) : receipts.error ? (
             <p className="text-sm text-red-500">Unable to load receipts. Backend may be unavailable.</p>
           ) : (

@@ -47,7 +47,7 @@ export default function Modal({ open, onClose, title, ariaLabel, children, class
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="text-gray-400 hover:text-gray-600 dark:text-gray-200"
+              className="text-gray-500 hover:text-gray-600 dark:text-gray-200"
             >
               <X size={20} />
             </button>

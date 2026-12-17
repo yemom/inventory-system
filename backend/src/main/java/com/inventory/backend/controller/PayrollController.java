@@ -2,15 +2,13 @@ package com.inventory.backend.controller;
 
 import com.inventory.backend.dto.*;
 import com.inventory.backend.service.PayrollService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/payroll")
@@ -33,14 +31,12 @@ public class PayrollController {
 
     @PostMapping("/profiles")
     @PreAuthorize("hasAuthority('PAYROLL_PROCESS')")
-    public ResponseEntity<ApiResponse<PayrollDTO.Profile>> profile(@RequestBody Map<String, Object> body) {
-        Long userId = Long.valueOf(String.valueOf(body.get("userId")));
-        BigDecimal salary = new BigDecimal(String.valueOf(body.get("basicSalary")));
-        LocalDate effective = LocalDate.parse(String.valueOf(body.get("effectiveFrom")));
-        boolean pension = !Boolean.FALSE.equals(body.get("pensionEligible"));
-        String maskedBank = (String) body.get("bankAccountMasked");
+    public ResponseEntity<ApiResponse<PayrollDTO.Profile>> profile(
+            @Valid @RequestBody PayrollProfileRequest body) {
+        boolean pension = !Boolean.FALSE.equals(body.getPensionEligible());
         return ResponseEntity.ok(ApiResponse.ok("Payroll profile saved",
-                payrollService.saveProfile(userId, salary, effective, pension, maskedBank)));
+                payrollService.saveProfile(body.getUserId(), body.getBasicSalary(), body.getEffectiveFrom(),
+                        pension, body.getBankAccountMasked())));
     }
 
     @GetMapping("/periods")
@@ -57,14 +53,10 @@ public class PayrollController {
 
     @PostMapping("/periods")
     @PreAuthorize("hasAuthority('PAYROLL_PROCESS')")
-    public ResponseEntity<ApiResponse<PayrollDTO.Period>> create(@RequestBody Map<String, Integer> body) {
-        Integer year = body == null ? null : body.get("year");
-        Integer month = body == null ? null : body.get("month");
-        if (year == null || month == null) {
-            throw new IllegalArgumentException("year and month are required to create a payroll period.");
-        }
+    public ResponseEntity<ApiResponse<PayrollDTO.Period>> create(
+            @Valid @RequestBody PayrollPeriodRequest body) {
         return ResponseEntity.ok(ApiResponse.ok("Draft payroll created",
-                payrollService.createPeriod(year, month)));
+                payrollService.createPeriod(body.getYear(), body.getMonth())));
     }
 
     @PostMapping("/periods/{id}/finalize")

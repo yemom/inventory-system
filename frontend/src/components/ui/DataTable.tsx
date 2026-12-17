@@ -70,7 +70,7 @@ export default function DataTable<T>({
           <thead className="bg-gray-50 dark:bg-gray-800/60 border-b border-gray-200 dark:border-gray-700">
             <tr>
               {columns.map((col, idx) => (
-                <th key={`${col.key}-${idx}`} className={cn('px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap', col.className)}>
+                <th key={`${col.key}-${idx}`} className={cn('px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-500 uppercase tracking-wider whitespace-nowrap', col.className)}>
                   {getDisplayLabel(col.label, t)}
                 </th>
               ))}

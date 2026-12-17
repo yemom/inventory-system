@@ -204,7 +204,7 @@ export default function ProfitLossPage() {
                       {formatCurrency(amount)}
                     </span>
                     {line.previous !== undefined && line.previous !== null && (
-                      <span className="block text-xs font-normal text-gray-400">
+                      <span className="block text-xs font-normal text-gray-500">
                         was {formatCurrency(Number(line.previous))}
                       </span>
                     )}
@@ -214,7 +214,7 @@ export default function ProfitLossPage() {
             })}
 
             {statement.length === 0 && (
-              <p className="px-5 py-10 text-center text-sm text-gray-400">
+              <p className="px-5 py-10 text-center text-sm text-gray-500">
                 Nothing was traded in this period, so there is nothing to report.
                 This is an empty answer, not a missing one.
               </p>
@@ -229,7 +229,7 @@ export default function ProfitLossPage() {
             <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
               Not part of the result
             </h3>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-xs text-gray-500 mt-0.5">
               Figures that are easy to mistake for income, profit or liability.
             </p>
           </div>
@@ -266,7 +266,7 @@ export default function ProfitLossPage() {
       )}
 
       {data?.basis && (
-        <p className="text-xs text-gray-400">{String(data.basis)}</p>
+        <p className="text-xs text-gray-500">{String(data.basis)}</p>
       )}
     </div>
   );
@@ -284,12 +284,12 @@ function MemoTerm({
   return (
     <div className="border-b border-gray-100 dark:divide-gray-700/40 py-2 last:border-0">
       <div className="flex justify-between gap-4">
-        <dt className="text-gray-600 dark:text-gray-400">{label}</dt>
+        <dt className="text-gray-600 dark:text-gray-500">{label}</dt>
         <dd className="tabular-nums font-medium text-gray-800 dark:text-gray-200 whitespace-nowrap">
           {formatCurrency(value)}
         </dd>
       </div>
-      <p className="text-xs text-gray-400 mt-0.5">{note}</p>
+      <p className="text-xs text-gray-500 mt-0.5">{note}</p>
     </div>
   );
 }

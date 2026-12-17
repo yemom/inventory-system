@@ -25,7 +25,7 @@ export default function StatCard({ title, value, change, changeLabel, icon, colo
     <div className={cn('bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 shadow-sm', className)}>
       <div className="flex items-start justify-between">
         <div className="flex-1">
-          <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{title}</p>
+          <p className="text-sm font-medium text-gray-500 dark:text-gray-500 mb-1">{title}</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{value}</p>
           {change !== undefined ? (
             <div className="flex items-center gap-1 mt-2">
@@ -33,7 +33,7 @@ export default function StatCard({ title, value, change, changeLabel, icon, colo
               <span className={cn('text-xs font-medium', isPositive ? 'text-emerald-600' : 'text-red-600')}>
                 {isPositive ? '+' : ''}{change}%
               </span>
-              {changeLabel && <span className="text-xs text-gray-400">{changeLabel}</span>}
+              {changeLabel && <span className="text-xs text-gray-500">{changeLabel}</span>}
             </div>
           ) : (
             // A caption is worth showing on its own. Rendering it only
@@ -42,7 +42,7 @@ export default function StatCard({ title, value, change, changeLabel, icon, colo
             // whole truth — disappeared whenever there was nothing to compare
             // against, which is most of the time.
             changeLabel && (
-              <p className="mt-2 text-xs text-gray-400">{changeLabel}</p>
+              <p className="mt-2 text-xs text-gray-500">{changeLabel}</p>
             )
           )}
         </div>

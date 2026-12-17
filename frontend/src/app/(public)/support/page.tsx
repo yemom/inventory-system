@@ -244,7 +244,7 @@ export default function CustomerSupportPage() {
             <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
               StockFlow Support
             </h1>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-500">
               Ask about products, your orders, returns and payments.
             </p>
           </div>
@@ -253,7 +253,7 @@ export default function CustomerSupportPage() {
             onSubmit={signIn}
             className="mt-6 rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800"
           >
-            <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+            <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-500">
               <ShieldCheck size={14} className="text-blue-600" />
               Sign in with the email and order number on your receipt.
               No password is needed or stored.
@@ -261,7 +261,7 @@ export default function CustomerSupportPage() {
 
             <label
               htmlFor="customer-email"
-              className="mt-4 block text-xs font-medium text-gray-600 dark:text-gray-400"
+              className="mt-4 block text-xs font-medium text-gray-600 dark:text-gray-500"
             >
               Email address
             </label>
@@ -278,7 +278,7 @@ export default function CustomerSupportPage() {
 
             <label
               htmlFor="customer-order"
-              className="mt-3 block text-xs font-medium text-gray-600 dark:text-gray-400"
+              className="mt-3 block text-xs font-medium text-gray-600 dark:text-gray-500"
             >
               Order number
             </label>
@@ -308,13 +308,13 @@ export default function CustomerSupportPage() {
               {signingIn ? 'Checking…' : 'Continue to the assistant'}
             </button>
 
-            <p className="mt-3 text-center text-[11px] text-gray-400">
+            <p className="mt-3 text-center text-[11px] text-gray-500">
               The token this creates works for this conversation and
               expires. It is never used for anything else.
             </p>
           </form>
 
-          <p className="mt-4 text-center text-xs text-gray-400">
+          <p className="mt-4 text-center text-xs text-gray-500">
             Are you a member of staff?{' '}
             <Link href="/login" className="text-blue-600 hover:underline dark:text-blue-400">
               Sign in to the dashboard
@@ -334,7 +334,7 @@ export default function CustomerSupportPage() {
           <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">
             StockFlow Support
           </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+          <p className="text-xs text-gray-500 dark:text-gray-500">
             Signed in as {session.customerName} ·{' '}
             {session.email}
           </p>
@@ -344,7 +344,7 @@ export default function CustomerSupportPage() {
           <button
             type="button"
             onClick={signOut}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-500 dark:hover:bg-gray-700"
           >
             <LogOut size={13} /> Sign out
           </button>
@@ -365,12 +365,12 @@ export default function CustomerSupportPage() {
               type="button"
               onClick={() => setListOpen((open) => !open)}
               aria-label="Open conversation list"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700/50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-500 dark:hover:bg-gray-700/50"
             >
               <MessageSquare size={14} /> History ({conversations.length})
             </button>
           </div>
-          <span className="text-[11px] text-gray-400">
+          <span className="text-[11px] text-gray-500">
             Read-only · cannot place orders or issue refunds
           </span>
         </div>
@@ -381,14 +381,14 @@ export default function CustomerSupportPage() {
             aria-label="Your conversations"
           >
             {conversations.length === 0 && (
-              <p className="px-1.5 py-1 text-xs text-gray-400">
+              <p className="px-1.5 py-1 text-xs text-gray-500">
                 No conversations yet. Ask a question to start one.
               </p>
             )}
             {conversations.map((conversation) => (
               <div
                 key={conversation.id}
-                className="group flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-700/50"
+                className="group flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:text-gray-500 dark:hover:bg-gray-700/50"
               >
                 <button
                   type="button"
@@ -401,7 +401,7 @@ export default function CustomerSupportPage() {
                   type="button"
                   onClick={() => void removeConversation(conversation.id)}
                   aria-label={`Delete conversation ${conversation.id}`}
-                  className="rounded p-0.5 text-gray-400 hover:text-red-600"
+                  className="rounded p-0.5 text-gray-500 hover:text-red-600"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -415,7 +415,7 @@ export default function CustomerSupportPage() {
           aria-label="Assistant"
         >
           <div className="mb-2">
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-gray-500 dark:text-gray-500">
               I can answer from the product catalogue and your own orders.
               I cannot see other customers, and I cannot take an order —
               for that, ask a member of staff.

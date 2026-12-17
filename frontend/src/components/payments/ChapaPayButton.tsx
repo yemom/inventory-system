@@ -16,6 +16,26 @@ function newAttemptKey(): string {
     : "chapa-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 }
 
+function attemptStorageKey(saleOrderId: string | number): string {
+  return `stockflow_chapa_attempt_${saleOrderId}`;
+}
+
+function loadOrCreateAttemptKey(saleOrderId: string | number): string {
+  const storageKey = attemptStorageKey(saleOrderId);
+  try {
+    if (typeof window !== "undefined") {
+      const saved = window.sessionStorage.getItem(storageKey);
+      if (saved) return saved;
+      const created = newAttemptKey();
+      window.sessionStorage.setItem(storageKey, created);
+      return created;
+    }
+  } catch {
+    // Session storage may be blocked; the in-memory key still protects clicks.
+  }
+  return newAttemptKey();
+}
+
 /**
  * "Pay with Chapa" for an existing sale. Creates a Chapa sandbox checkout
  * (server-validated) and redirects to Chapa's real hosted checkout. Nothing
@@ -45,8 +65,10 @@ export default function ChapaPayButton({
   const [amountInput, setAmountInput] = useState<string>(amount.toFixed(2));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [transactionReference, setTransactionReference] = useState<string | null>(null);
+  const [reconciliationNeeded, setReconciliationNeeded] = useState(false);
   const inFlight = useRef(false);
-  const attemptKey = useRef<string>(newAttemptKey());
+  const attemptKey = useRef<string>(loadOrCreateAttemptKey(saleOrderId));
 
   const canCreatePayment = hasPermission("PAYMENT_CREATE");
   if (!chapaEnabled || !canCreatePayment) {
@@ -59,6 +81,10 @@ export default function ChapaPayButton({
   const handleClick = async () => {
     setError(null);
     if (inFlight.current || submitting) return; // duplicate-click guard
+    if (transactionReference) {
+      setError("This checkout has a transaction reference. Reconcile it before starting another payment.");
+      return;
+    }
     if (!Number.isFinite(chosen) || chosen <= 0) {
       setError("Enter a positive amount.");
       return;
@@ -73,6 +99,7 @@ export default function ChapaPayButton({
     }
     inFlight.current = true;
     setSubmitting(true);
+    let keepAttemptKey = false;
     try {
       const result = await paymentsApi.chapaInitialize({
         saleOrderId,
@@ -92,16 +119,63 @@ export default function ChapaPayButton({
       }
       window.location.assign(url); // real Chapa hosted checkout; no fake page
     } catch (e) {
-      const msg =
-        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        (e as Error)?.message ??
-        "Unable to start Chapa payment.";
-      setError(String(msg));
+      const failure = e as {
+        response?: { status?: number; data?: { message?: string; code?: string; requestId?: string; transactionReference?: string }; headers?: Record<string, string> };
+        config?: { headers?: Record<string, string> };
+        request?: unknown;
+        message?: string;
+      };
+      const body = failure.response?.data;
+      const requestId = body?.requestId ?? failure.response?.headers?.["x-request-id"]
+        ?? failure.config?.headers?.["X-Request-ID"] ?? failure.config?.headers?.["x-request-id"];
+      const ambiguous = body?.code === "CHAPA_RECONCILIATION_REQUIRED"
+        || (!failure.response && Boolean(failure.request))
+        || Boolean(failure.response?.status && failure.response.status >= 500
+          && body?.code !== "CHAPA_NOT_CONFIGURED" && body?.code !== "CHAPA_PROVIDER_CONFIGURATION");
+      if (ambiguous) {
+        keepAttemptKey = true;
+        setReconciliationNeeded(true);
+        setTransactionReference(body?.transactionReference ?? null);
+        setError(`We could not confirm whether Chapa created checkout. Do not start another payment yet.${body?.transactionReference ? ` Transaction ${body.transactionReference}.` : " Retry only to resolve this same request."}${requestId ? ` Request ID ${requestId}.` : ""}`);
+      } else {
+        const categoryMessage = body?.code === "CHAPA_NOT_CONFIGURED" || body?.code === "CHAPA_PROVIDER_CONFIGURATION"
+          ? "Chapa is unavailable or needs merchant configuration. No payment was confirmed."
+          : body?.message ?? failure.message ?? "Unable to start Chapa payment.";
+        setError(`${categoryMessage}${requestId && !categoryMessage.includes(requestId) ? ` (Request ID: ${requestId})` : ""}`);
+      }
     } finally {
       inFlight.current = false;
       setSubmitting(false);
-      // next deliberate attempt uses a fresh idempotency key
-      attemptKey.current = newAttemptKey();
+      // Keep the key after an ambiguous outcome so a deliberate replay resolves
+      // this same attempt. A confirmed rejection starts a fresh attempt.
+      if (!keepAttemptKey) {
+        attemptKey.current = newAttemptKey();
+        try {
+          window.sessionStorage.setItem(attemptStorageKey(saleOrderId), attemptKey.current);
+        } catch {
+          // The in-memory key remains valid if storage is unavailable.
+        }
+      }
+    }
+  };
+
+  const reconcile = async () => {
+    if (!transactionReference || submitting) return;
+    setSubmitting(true);
+    try {
+      const result = await paymentsApi.chapaReconcile(transactionReference);
+      if (result.verified && result.status === "COMPLETED") {
+        setReconciliationNeeded(false);
+        setError("Payment verified successfully. The sale payment is now recorded.");
+      } else {
+        setError(result.message ?? `Payment status is ${result.status}. No new checkout was started.`);
+      }
+    } catch (e) {
+      const failure = e as { response?: { data?: { message?: string; requestId?: string } }; message?: string };
+      const requestId = failure.response?.data?.requestId;
+      setError(`${failure.response?.data?.message ?? failure.message ?? "Could not reconcile this payment."}${requestId ? ` (Request ID: ${requestId})` : ""}`);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -136,6 +210,11 @@ export default function ChapaPayButton({
         <p role="alert" className="mt-2 text-sm text-red-600">
           {error}
         </p>
+      )}
+      {reconciliationNeeded && transactionReference && (
+        <Button type="button" variant="outline" onClick={() => void reconcile()} disabled={submitting} className="mt-2">
+          Reconcile existing checkout
+        </Button>
       )}
       <p className="mt-1 text-xs text-gray-500">
         You'll be redirected to Chapa's secure checkout. Payment is recorded only after verification.

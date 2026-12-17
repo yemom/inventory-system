@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { customersApi } from "@/lib/api/customersApi";
+import { customersApi, type CreateCustomerRequest } from "@/lib/api/customersApi";
 
 export function useCustomers() {
   return useQuery({
@@ -43,7 +43,7 @@ export function useUpdateCustomer() {
       data,
     }: {
       id: string | number;
-      data: any;
+      data: Partial<CreateCustomerRequest>;
     }) => customersApi.update(id, data),
 
     onSuccess: (_, variables) => {

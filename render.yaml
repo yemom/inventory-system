@@ -15,7 +15,7 @@
 #   - REDIS_PASSWORD     (auto-linked below, but verify)
 #   - CHATBOT_API_KEY or OPENAI_API_KEY  (only if the assistant's optional
 #     LLM phrasing layer is switched on; see docs/chatbot.md)
-#   - CHAPA_SECRET_KEY, CHAPA_WEBHOOK_SECRET  (if CHAPA_ENABLED=true; Chapa
+#   - CHAPA_SECRET_KEY or CHAPA_PRIVATE_KEY, CHAPA_WEBHOOK_SECRET  (if CHAPA_ENABLED=true; Chapa
 #     sandbox test key in test mode; see docs/payments-chapa.md). Never commit.
 
 databases:
@@ -275,7 +275,7 @@ services:
       - key: NEXT_PUBLIC_API_BASE_URL
         value: https://inventory-system-vxcz.onrender.com/api/v1
       - key: NEXT_PUBLIC_APP_URL
-        value: https://inventory-system-vxcz.onrender.com
+        value: https://yemom-inventory-system.vercel.app
       - key: API_INTERNAL_BASE_URL
         value: https://inventory-system-vxcz.onrender.com/api/v1
 

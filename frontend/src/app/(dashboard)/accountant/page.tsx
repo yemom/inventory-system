@@ -76,7 +76,7 @@ function KpiCard({ label, value, sub, icon, color, href, badge }: KpiCardProps) 
 function SectionHeader({ icon, title, href }: { icon: React.ReactNode; title: string; href?: string }) {
   return (
     <div className="mb-3 flex items-center justify-between">
-      <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+      <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-500">
         {icon}{title}
       </h2>
       {href && (
@@ -582,7 +582,7 @@ export default function AccountantDashboardPage() {
         <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <form onSubmit={handleAskAi} className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <MessageSquare size={16} className="absolute left-3 top-3 text-gray-400" />
+              <MessageSquare size={16} className="absolute left-3 top-3 text-gray-500" />
               <input
                 type="text"
                 placeholder="Ask the AI Accounting Assistant (e.g. 'Explain our current VAT position' or 'Check inventory reconciliation')..."
@@ -641,7 +641,7 @@ export default function AccountantDashboardPage() {
         </div>
       </section>
 
-      <p className="text-xs text-gray-400 dark:text-gray-500">
+      <p className="text-xs text-gray-500 dark:text-gray-500">
         All financial figures are derived from persisted double-entry journal transactions and verified subledgers. Adheres to Ethiopian Proclamation No. 285/2002 (VAT), No. 979/2016 (Income Tax), and No. 715/2011 (Pension). Total Debits strictly equals Total Credits.
       </p>
     </div>

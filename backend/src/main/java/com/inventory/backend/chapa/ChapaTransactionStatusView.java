@@ -18,7 +18,10 @@ public record ChapaTransactionStatusView(
         int verificationAttempts,
         Long paymentId,
         String webhookStatus,
-        LocalDateTime settledAt
+        LocalDateTime settledAt,
+        LocalDateTime reservationExpiresAt,
+        boolean reconciliationRequired,
+        String reconciliationNote
 ) {
 
     public static ChapaTransactionStatusView of(ChapaTransaction tx) {
@@ -26,6 +29,7 @@ public record ChapaTransactionStatusView(
                 tx.getTxRef(), tx.getStatus(), tx.getSaleOrderId(), tx.getSaleOrderNumber(),
                 tx.getCustomerId(), tx.getAmount(), tx.getCurrency(),
                 tx.getCheckoutUrl() != null, tx.getInitializedAt(), tx.getVerifiedAt(),
-                tx.getVerificationAttempts(), tx.getPaymentId(), tx.getWebhookStatus(), tx.getSettledAt());
+                tx.getVerificationAttempts(), tx.getPaymentId(), tx.getWebhookStatus(), tx.getSettledAt(),
+                tx.getReservationExpiresAt(), tx.isReconciliationRequired(), tx.getReconciliationNote());
     }
 }

@@ -271,7 +271,7 @@ export default function WarehousesPage() {
 
         return (
           <span className="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
-            <MapPin size={12} className="text-gray-400" />
+            <MapPin size={12} className="text-gray-500" />
 
             {locationValue}
           </span>
@@ -296,14 +296,14 @@ export default function WarehousesPage() {
           <div className="text-xs">
             {hasManager && (
               <p className="flex items-center gap-1 font-medium text-gray-800 dark:text-gray-200">
-                <User size={12} className="text-gray-400" />
+                <User size={12} className="text-gray-500" />
 
                 {row.managerName}
               </p>
             )}
 
             {hasPhone && (
-              <p className="mt-0.5 flex items-center gap-1 text-gray-400">
+              <p className="mt-0.5 flex items-center gap-1 text-gray-500">
                 <Phone size={11} />
 
                 {row.contactPhone}

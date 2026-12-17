@@ -56,6 +56,7 @@ class SecurityConfigCorsTest {
         MockHttpServletRequest request = new MockHttpServletRequest("OPTIONS", "/api/v1/auth/login");
         request.addHeader("Origin", requestOrigin);
         request.addHeader("Access-Control-Request-Method", "POST");
+        request.addHeader("Access-Control-Request-Headers", "content-type,x-request-id");
 
         MockHttpServletResponse response = new MockHttpServletResponse();
         CorsConfiguration configuration = corsConfigurationSource(configuredOrigins)
@@ -145,6 +146,8 @@ class SecurityConfigCorsTest {
                 .containsAll(List.of("GET", "POST", "PUT", "PATCH", "DELETE")));
         assertTrue(configuration.getAllowedHeaders().contains("Authorization"));
         assertTrue(configuration.getAllowedHeaders().contains("Content-Type"));
+        assertTrue(configuration.getAllowedHeaders().contains("X-Request-ID"),
+                "the frontend attaches X-Request-ID to every API request, so preflight must allow it");
         assertNull(configuration.getAllowedOrigins(),
                 "allowedOrigins and allowedOriginPatterns must not both be set");
     }

@@ -107,8 +107,10 @@ class ChapaRestClientTest {
         ChapaProperties p = props();
         p.setEnabled(false);
         RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         ChapaRestClient client = new ChapaRestClient(p, builder.build());
         assertThrows(ChapaConfigurationException.class, () -> client.initializeTransaction(req()));
+        server.verify();
     }
 
     // ---- successful initialization ----

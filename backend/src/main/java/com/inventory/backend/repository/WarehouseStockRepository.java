@@ -72,6 +72,13 @@ public interface WarehouseStockRepository extends JpaRepository<WarehouseStock, 
     int totalQuantityForProduct(@Param("productId") Long productId);
 
     /**
+     * Total on-hand quantity grouped by product, as {@code [productId, quantity]}.
+     * One query for the whole catalogue instead of one per product.
+     */
+    @Query("SELECT ws.product.id, COALESCE(SUM(ws.quantity), 0) FROM WarehouseStock ws GROUP BY ws.product.id")
+    List<Object[]> totalQuantityByProduct();
+
+    /**
      * Total stock for a product, counting only active warehouses, used to decide
      * whether a per-warehouse split exists yet.
      */

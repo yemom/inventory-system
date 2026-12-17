@@ -3,6 +3,7 @@ package com.inventory.backend.controller;
 import com.inventory.backend.dto.*;
 import com.inventory.backend.model.TaxRule;
 import com.inventory.backend.service.TaxService;
+import jakarta.validation.Valid;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -16,7 +17,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/tax")
@@ -52,8 +52,8 @@ public class TaxController {
 
     @PostMapping("/rules")
     @PreAuthorize("hasAuthority('TAX_RULE_MANAGE')")
-    public ResponseEntity<ApiResponse<TaxRule>> save(@RequestBody TaxRule rule) {
-        return ResponseEntity.ok(ApiResponse.ok("Tax rule saved", taxService.saveRule(rule)));
+    public ResponseEntity<ApiResponse<TaxRule>> save(@Valid @RequestBody TaxRuleRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok("Tax rule saved", taxService.saveRule(request)));
     }
 
     @PostMapping("/rules/{id}/verify")
@@ -81,14 +81,12 @@ public class TaxController {
     @PostMapping("/calculate-receipt")
     @PreAuthorize("hasAuthority('TAX_DASHBOARD_VIEW')")
     public ResponseEntity<ApiResponse<TaxCalculationDTO>> calculateReceipt(
-            @RequestBody Map<String, Object> body) {
-        BigDecimal amount = new BigDecimal(String.valueOf(body.get("amount")));
-        boolean inclusive = Boolean.parseBoolean(
-                String.valueOf(body.getOrDefault("taxInclusive", false)));
-        String treatment = String.valueOf(body.getOrDefault("treatment", "STANDARD"));
-        String name = (String) body.get("receiptName");
+            @Valid @RequestBody CalculateReceiptTaxRequest body) {
+        boolean inclusive = Boolean.TRUE.equals(body.getTaxInclusive());
+        String treatment = body.getTreatment() == null || body.getTreatment().isBlank()
+                ? "STANDARD" : body.getTreatment();
         return ResponseEntity.ok(ApiResponse.ok("Receipt tax estimate calculated",
-                taxService.calculateReceipt(amount, treatment, inclusive, name)));
+                taxService.calculateReceipt(body.getAmount(), treatment, inclusive, body.getReceiptName())));
     }
 
     // ── Receipt upload & storage ──────────────────────────────────────────────
@@ -136,14 +134,13 @@ public class TaxController {
     @PreAuthorize("hasAnyAuthority('TAX_RULE_MANAGE', 'ACCOUNTING_JOURNAL_POST', 'PAYMENT_CREATE')")
     @Transactional
     public ResponseEntity<ApiResponse<PaymentDTO>> recordSettlement(
-            @RequestBody Map<String, Object> body) {
-        BigDecimal amount = new BigDecimal(String.valueOf(body.get("amount")));
-        String taxType = body.get("taxType") != null ? String.valueOf(body.get("taxType")) : "VAT";
-        String ref = body.get("reference") != null ? String.valueOf(body.get("reference")) : null;
-        String method = body.get("paymentMethod") != null ? String.valueOf(body.get("paymentMethod")) : "BANK_TRANSFER";
-        LocalDate date = body.get("settlementDate") != null
-                ? LocalDate.parse(String.valueOf(body.get("settlementDate"))) : LocalDate.now();
+            @Valid @RequestBody RecordTaxSettlementRequest body) {
+        String taxType = body.getTaxType() == null || body.getTaxType().isBlank() ? "VAT" : body.getTaxType();
+        String method = body.getPaymentMethod() == null || body.getPaymentMethod().isBlank()
+                ? "BANK_TRANSFER" : body.getPaymentMethod();
+        LocalDate date = body.getSettlementDate() == null ? LocalDate.now() : body.getSettlementDate();
         return ResponseEntity.status(201).body(ApiResponse.ok("Tax settlement recorded and posted to ledger",
-                PaymentDTO.from(taxService.recordTaxSettlement(amount, taxType, ref, method, date))));
+                PaymentDTO.from(taxService.recordTaxSettlement(
+                        body.getAmount(), taxType, body.getReference(), method, date))));
     }
 }

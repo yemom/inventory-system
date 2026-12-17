@@ -65,7 +65,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import AdjustmentsPage from '@/app/(dashboard)/inventory/adjustments/page';
 import TransfersPage from '@/app/(dashboard)/inventory/transfers/page';
-import { isInboundMovement } from '@/app/(dashboard)/inventory/movements/page';
+import { isInboundMovement } from '@/lib/inventory/isInboundMovement';
 import { approvalEndpoint } from '@/lib/salesApprovals';
 
 beforeEach(() => {

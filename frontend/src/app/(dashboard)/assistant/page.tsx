@@ -190,7 +190,7 @@ export default function AssistantPage() {
         <h1 className="mt-3 text-lg font-semibold text-gray-800 dark:text-gray-200">
           The assistant is not available to your role
         </h1>
-        <p className="mx-auto mt-1 max-w-md text-sm text-gray-500 dark:text-gray-400">
+        <p className="mx-auto mt-1 max-w-md text-sm text-gray-500 dark:text-gray-500">
           The AI Assistant needs the AI_ASSISTANT_USE permission. Ask a Super
           Admin or Manager to grant it to your role.
         </p>
@@ -205,7 +205,7 @@ export default function AssistantPage() {
           <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">
             AI Assistant
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-gray-500 dark:text-gray-500">
             Answers from live records, for {user?.fullName ?? user?.username}
             . Read-only: it cannot place orders, take payments or move stock.
           </p>
@@ -222,7 +222,7 @@ export default function AssistantPage() {
                 className={`rounded-md px-2 py-1 text-xs ${
                   period === preset.key
                     ? 'bg-blue-600 text-white'
-                    : 'text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-700/50'
+                    : 'text-gray-500 hover:bg-gray-50 dark:text-gray-500 dark:hover:bg-gray-700/50'
                 }`}
               >
                 {preset.label}
@@ -241,7 +241,7 @@ export default function AssistantPage() {
             type="button"
             onClick={() => setListOpen((open) => !open)}
             aria-label="Open conversation list"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700/50 sm:hidden"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-500 dark:hover:bg-gray-700/50 sm:hidden"
           >
             <MessageSquare size={14} /> History
           </button>
@@ -256,11 +256,11 @@ export default function AssistantPage() {
           }`}
           aria-label="Your conversations"
         >
-          <p className="px-1.5 py-1 text-[10px] font-medium uppercase tracking-wide text-gray-400">
+          <p className="px-1.5 py-1 text-[10px] font-medium uppercase tracking-wide text-gray-500">
             Conversations
           </p>
           {(conversations.data ?? []).length === 0 && (
-            <p className="px-1.5 py-1 text-xs text-gray-400">
+            <p className="px-1.5 py-1 text-xs text-gray-500">
               No conversations yet. Ask a question to start one.
             </p>
           )}
@@ -271,7 +271,7 @@ export default function AssistantPage() {
                 className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs ${
                   conversation.id === conversationId
                     ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-                    : 'text-gray-600 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-700/50'
+                    : 'text-gray-600 hover:bg-gray-50 dark:text-gray-500 dark:hover:bg-gray-700/50'
                 }`}
               >
                 <button
@@ -287,7 +287,7 @@ export default function AssistantPage() {
                   type="button"
                   onClick={() => void removeConversation(conversation.id)}
                   aria-label={`Delete conversation ${conversation.id}`}
-                  className="rounded p-0.5 text-gray-400 hover:text-red-600 group-hover:visible invisible"
+                  className="rounded p-0.5 text-gray-500 hover:text-red-600 group-hover:visible invisible"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -299,7 +299,7 @@ export default function AssistantPage() {
               <summary className="cursor-pointer px-1.5 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
                 What this can answer
               </summary>
-              <ul className="mt-1 space-y-1 px-1.5 text-gray-500 dark:text-gray-400">
+              <ul className="mt-1 space-y-1 px-1.5 text-gray-500 dark:text-gray-500">
                 {(capabilities.data as ChatCapability[]).map((capability) => (
                   <li key={capability.name} className="text-[11px]">
                     {capability.description}
@@ -315,7 +315,7 @@ export default function AssistantPage() {
           <div className="mb-2 flex items-center gap-2">
             <Badge variant="default">Read-only</Badge>
             {Object.keys(range).length > 0 && (
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-gray-500">
                 Answers cover {range.from} to {range.to}
               </span>
             )}

@@ -61,8 +61,12 @@ class PayrollPeriodIdempotencyIntegrationTest extends BaseIntegrationTest {
 
             ResponseEntity<String> responseOne = first.get(30, TimeUnit.SECONDS);
             ResponseEntity<String> responseTwo = second.get(30, TimeUnit.SECONDS);
-            assertThat(responseOne.getStatusCode().is2xxSuccessful()).isTrue();
-            assertThat(responseTwo.getStatusCode().is2xxSuccessful()).isTrue();
+            assertThat(responseOne.getStatusCode().is2xxSuccessful())
+                    .as("first create response: %s %s", responseOne.getStatusCode(), responseOne.getBody())
+                    .isTrue();
+            assertThat(responseTwo.getStatusCode().is2xxSuccessful())
+                    .as("second create response: %s %s", responseTwo.getStatusCode(), responseTwo.getBody())
+                    .isTrue();
 
             long periodIdOne = objectMapper.readTree(responseOne.getBody()).path("data").path("id").asLong();
             long periodIdTwo = objectMapper.readTree(responseTwo.getBody()).path("data").path("id").asLong();
@@ -111,7 +115,9 @@ class PayrollPeriodIdempotencyIntegrationTest extends BaseIntegrationTest {
 
         ResponseEntity<String> createRes = restTemplate.exchange("/api/v1/payroll/periods", HttpMethod.POST,
                 new HttpEntity<>(Map.of("year", year, "month", month), initHeaders), String.class);
-        assertThat(createRes.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(createRes.getStatusCode().is2xxSuccessful())
+                .as("create response: %s %s", createRes.getStatusCode(), createRes.getBody())
+                .isTrue();
         long periodId = objectMapper.readTree(createRes.getBody()).path("data").path("id").asLong();
 
         long itemsBefore = jdbcTemplate.queryForObject(

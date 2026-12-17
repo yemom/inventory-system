@@ -23,7 +23,7 @@
 | `PurchaseOrderController` | `/api/v1/purchases` | `GET`, `POST`, `POST /{id}/receive`, `POST /{id}/receive-partial`, `POST /{id}/cancel`, `GET /outstanding` | `purchasesApi.ts` | **LOCALLY VERIFIED** |
 | `ReturnController` | `/api/v1/returns` | `GET`, `GET /pending`, `POST /sales/{id}`, `POST /purchases/{id}`, `POST /{id}/approve`, `POST /{id}/reject` | Sales / Purchase return pages | **LOCALLY VERIFIED** |
 | `PaymentController` | `/api/v1/payments` | `GET`, `POST /sales/{id}`, `POST /purchases/{id}`, `POST /refunds` | `paymentsApi.ts` | **LOCALLY VERIFIED** |
-| `ChapaPaymentController` | `/api/v1/payments/chapa` | `status`, `initialize`, `verify/{txRef}`, `refunds`, `transactions` | `paymentsApi.ts` | **LOCALLY VERIFIED** (Mock/unit tests; live Chapa disabled in test) |
+| `ChapaPaymentController` | `/api/v1/payments/chapa` | `status`, `initialize`, `verify/{txRef}`, `cancel/{txRef}`, `reconcile/{txRef}`, `refunds`, `transactions` | `paymentsApi.ts` | **LOCALLY VERIFIED** (Integration + Unit tests; see `docs/payments-chapa.md`) |
 | `ExpenseController` | `/api/v1/expenses` | `GET`, `GET /pending`, `POST`, `POST /{id}/approve`, `POST /{id}/reject`, `DELETE /{id}` | `expensesApi.ts` | **LOCALLY VERIFIED** (Integration + Jest + Chrome E2E) |
 | `FinanceController` | `/api/v1/finance` | `GET /summary`, `GET /intelligence`, `GET /cash-flow`, `GET /receivables`, `GET /periods` | `aiApi.ts`, `financeApi.ts` | **LOCALLY VERIFIED** |
 | `AccountingController` | `/api/v1/accounting` | Accounts CRUD, `journal-entries`, `post`, `reverse`, `sync`, `ledger`, `trial-balance`, `profit-loss`, `balance-sheet`, `reconciliation`, `ai-insights` | `accountingApi.ts` | **LOCALLY VERIFIED** (Chrome E2E + Integration) |

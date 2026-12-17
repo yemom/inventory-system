@@ -1,5 +1,9 @@
 package com.inventory.backend.compliance;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,7 +37,10 @@ public final class ComplianceAiDTO {
     ) {}
 
     public record QuestionRequest(
+            @NotBlank(message = "A question is required.")
+            @Size(max = 1000, message = "Question must not exceed 1000 characters.")
             String question,
+            @Pattern(regexp = "\\d{4}-\\d{2}", message = "Period must use YYYY-MM format.")
             String period
     ) {}
 

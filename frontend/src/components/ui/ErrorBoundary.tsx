@@ -84,14 +84,14 @@ export default class ErrorBoundary extends React.Component<
             : 'This page could not be displayed'}
         </h2>
 
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-2 max-w-md">
+        <p className="text-sm text-gray-500 dark:text-gray-500 mb-2 max-w-md">
           Something in the data this page received was not in the expected shape.
           The rest of the application is unaffected.
         </p>
 
         {/* The message only. A stack trace is noise to a reader and can leak
             internals; it is in the console for whoever is debugging. */}
-        <p className="text-xs text-gray-400 dark:text-gray-500 mb-6 font-mono max-w-lg break-words">
+        <p className="text-xs text-gray-500 dark:text-gray-500 mb-6 font-mono max-w-lg break-words">
           {error.message}
         </p>
 

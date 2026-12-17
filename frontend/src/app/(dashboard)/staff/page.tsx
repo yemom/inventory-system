@@ -495,7 +495,7 @@ export default function StaffManagementPage() {
               <thead className="bg-gray-50 dark:bg-gray-800/60 border-b border-gray-200 dark:border-gray-700">
                 <tr>
                   {['Staff Name', 'Employee ID', 'Email', 'Phone', 'Role', 'Department', 'Status', 'Date Joined', 'Last Login', 'Actions'].map(header => (
-                    <th key={header} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap">{header}</th>
+                    <th key={header} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-500 uppercase tracking-wider whitespace-nowrap">{header}</th>
                   ))}
                 </tr>
               </thead>
@@ -704,7 +704,7 @@ export default function StaffManagementPage() {
 
                   <div className="flex flex-wrap gap-2">
                     {(viewing.permissions || []).length === 0 ? (
-                      <span className="text-xs text-gray-400">No permissions assigned to this account.</span>
+                      <span className="text-xs text-gray-500">No permissions assigned to this account.</span>
                     ) : (
                       (viewing.permissions || []).map(permission => (
                         <span
@@ -718,7 +718,7 @@ export default function StaffManagementPage() {
                               title={`Remove ${permission}`}
                               disabled={permSaving}
                               onClick={() => handleRemovePermission(permission)}
-                              className="rounded-full p-0.5 text-gray-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/40 dark:hover:text-red-400 disabled:opacity-50"
+                              className="rounded-full p-0.5 text-gray-500 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/40 dark:hover:text-red-400 disabled:opacity-50"
                             >
                               <X size={12} />
                             </button>
@@ -732,7 +732,7 @@ export default function StaffManagementPage() {
                 <div className="space-y-3 rounded-xl border border-gray-200 dark:border-gray-700 p-3 bg-gray-50/60 dark:bg-gray-900/40">
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="relative flex-1 min-w-[200px]">
-                      <Search size={14} className="absolute left-3 top-2.5 text-gray-400" />
+                      <Search size={14} className="absolute left-3 top-2.5 text-gray-500" />
                       <input
                         type="text"
                         placeholder="Filter permissions (e.g. ACCOUNTING, SALE, TAX)..."
@@ -849,7 +849,7 @@ function Detail({ title, items }: { title: string; items: [string, string | unde
       <div className="space-y-2">
         {items.map(([label, value]) => (
           <div key={label}>
-            <div className="text-xs uppercase tracking-wider text-gray-400">{label}</div>
+            <div className="text-xs uppercase tracking-wider text-gray-500">{label}</div>
             <div className="text-gray-700 dark:text-gray-300">{value || '-'}</div>
           </div>
         ))}

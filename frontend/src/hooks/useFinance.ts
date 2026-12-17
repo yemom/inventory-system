@@ -1,7 +1,7 @@
 ﻿'use client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { paymentsApi } from '@/lib/api/paymentsApi';
-import { expensesApi } from '@/lib/api/expensesApi';
+import { expensesApi, type CreateExpenseRequest } from '@/lib/api/expensesApi';
 
 export function usePayments() {
   return useQuery({ queryKey: ['payments'], queryFn: () => paymentsApi.list() });
@@ -82,7 +82,7 @@ export function useExpenses() {
 }
 export function useCreateExpense() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (data: any) => expensesApi.create(data), onSuccess: () => qc.invalidateQueries({ queryKey: ['expenses'] }) });
+  return useMutation({ mutationFn: (data: CreateExpenseRequest) => expensesApi.create(data), onSuccess: () => qc.invalidateQueries({ queryKey: ['expenses'] }) });
 }
 export function useDeleteExpense() {
   const qc = useQueryClient();

@@ -15,10 +15,9 @@ export function useCreatePurchase() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['purchases'] }),
   });
 }
-export function useUpdatePurchase() {
-  const qc = useQueryClient();
-  return useMutation({ mutationFn: ({ id, data }: { id: string; data: any }) => purchasesApi.update(id, data), onSuccess: () => qc.invalidateQueries({ queryKey: ['purchases'] }) });
-}
+
+// Purchase orders are immutable after creation: no update endpoint.
+// Use approve / receive / receive-partial / cancel instead.
 
 function invalidatePurchaseData(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ['purchases'] });

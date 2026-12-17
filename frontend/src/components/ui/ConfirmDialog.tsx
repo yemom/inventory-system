@@ -25,7 +25,7 @@ export default function ConfirmDialog({
       <div className="flex flex-col items-center text-center gap-4">
         <AlertTriangle size={40} className="text-amber-500" />
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{title}</h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400">{message}</p>
+        <p className="text-sm text-gray-500 dark:text-gray-500">{message}</p>
         <div className="flex gap-3 w-full">
           <Button variant="outline" className="flex-1" onClick={onClose}>Cancel</Button>
           <Button variant="danger" className="flex-1" onClick={onConfirm} loading={loading}>{confirmLabel}</Button>

@@ -31,6 +31,23 @@ public interface ChapaTransactionRepository extends JpaRepository<ChapaTransacti
 
     List<ChapaTransaction> findBySaleOrderIdAndStatus(Long saleOrderId, ChapaTransaction.Status status);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM ChapaTransaction c WHERE c.saleOrderId = :saleOrderId ORDER BY c.id ASC")
+    List<ChapaTransaction> findBySaleOrderIdForUpdate(@Param("saleOrderId") Long saleOrderId);
+
+    @Query("""
+            SELECT c FROM ChapaTransaction c
+            WHERE c.tenantId = :tenantId
+              AND c.status = com.inventory.backend.chapa.ChapaTransaction$Status.PENDING
+              AND c.initializationAmbiguous = false
+              AND c.reservationExpiresAt IS NOT NULL
+              AND c.reservationExpiresAt < :now
+            ORDER BY c.id ASC
+            """)
+    List<ChapaTransaction> findExpiredPendingForTenant(
+            @Param("tenantId") String tenantId,
+            @Param("now") java.time.LocalDateTime now);
+
     /**
      * Total reserved by pending (not yet settled) Chapa checkouts on a sale.
      * Expired reservations are NOT counted; ambiguous pending still counts.
@@ -49,4 +66,12 @@ public interface ChapaTransactionRepository extends JpaRepository<ChapaTransacti
 
     /** Any tenant+key match (key reuse with a different sale is rejected). */
     List<ChapaTransaction> findByTenantIdAndIdempotencyKey(String tenantId, String idempotencyKey);
+
+    /**
+     * Looks up the tenant_id for a tx_ref without Hibernate tenant filtering.
+     * Used by the public webhook endpoint before the tenant context is established.
+     * {@code tx_ref} is globally unique, so this is safe.
+     */
+    @Query(value = "SELECT tenant_id FROM chapa_transactions WHERE tx_ref = :txRef", nativeQuery = true)
+    Optional<String> findTenantIdByTxRef(@Param("txRef") String txRef);
 }

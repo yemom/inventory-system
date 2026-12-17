@@ -100,7 +100,7 @@ export default function InventoryValuePage() {
               />
             </div>
             {payload.method && (
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500">
                 Costing method: {String(payload.method)}.
               </p>
             )}

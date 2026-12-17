@@ -94,14 +94,25 @@ public class PurchaseOrderController {
      * silently failing to match.
      */
     private static Map<Long, Integer> byLineId(Map<String, Integer> body) {
+        if (body == null || body.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "At least one {lineId: quantity} entry is required to receive an order.");
+        }
         Map<Long, Integer> result = new java.util.LinkedHashMap<>();
         for (Map.Entry<String, Integer> entry : body.entrySet()) {
+            Long lineId;
             try {
-                result.put(Long.parseLong(entry.getKey()), entry.getValue());
+                lineId = Long.parseLong(entry.getKey());
             } catch (NumberFormatException e) {
                 throw new IllegalArgumentException(
                         "'" + entry.getKey() + "' is not a purchase line id.");
             }
+            Integer quantity = entry.getValue();
+            if (quantity == null || quantity <= 0) {
+                throw new IllegalArgumentException(
+                        "Received quantity for line " + entry.getKey() + " must be a positive number.");
+            }
+            result.put(lineId, quantity);
         }
         return result;
     }

@@ -18,7 +18,7 @@ export default function Badge({ children, variant = 'default', className }: Badg
     warning: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
     danger: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
     info: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-    outline: 'border border-gray-300 text-gray-600 dark:border-gray-600 dark:text-gray-400',
+    outline: 'border border-gray-300 text-gray-600 dark:border-gray-600 dark:text-gray-500',
   };
   return (
     <span className={cn('inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium', variants[variant], className)}>

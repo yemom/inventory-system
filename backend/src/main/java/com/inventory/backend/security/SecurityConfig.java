@@ -351,6 +351,7 @@ public class SecurityConfig {
                                 "Origin",
                                 "X-Requested-With",
                                 "X-Chatbot-Token",
+                                "X-Request-ID",
                                 "X-Branch-Id",
                                 "X-Tenant-Id",
                                 "X-Idempotency-Key"));

@@ -57,7 +57,7 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(function Select(
         {options.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
       </select>
       {hint && !error && (
-        <p id={`${selectId}-help`} className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</p>
+        <p id={`${selectId}-help`} className="mt-1 text-xs text-gray-500 dark:text-gray-500">{hint}</p>
       )}
       {error && <p id={`${selectId}-help`} className="mt-1 text-xs text-red-500">{error}</p>}
     </div>

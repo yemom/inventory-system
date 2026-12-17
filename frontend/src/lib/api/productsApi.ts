@@ -35,6 +35,12 @@ export interface Product {
 
   quantity: number;
 
+  physicalQuantity?: number;
+
+  reservedQuantity?: number;
+
+  availableQuantity?: number;
+
   warehouseId?: number;
 
   sellable?: boolean;

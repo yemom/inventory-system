@@ -1,22 +1,29 @@
 package com.inventory.backend.chapa;
 
 import com.inventory.backend.model.Customer;
+import com.inventory.backend.model.Organization;
+import com.inventory.backend.model.Payment;
 import com.inventory.backend.model.SaleOrder;
+import com.inventory.backend.model.StockReservation;
 import com.inventory.backend.model.User;
 import com.inventory.backend.model.Warehouse;
+import com.inventory.backend.repository.OrganizationRepository;
 import com.inventory.backend.repository.PaymentRepository;
 import com.inventory.backend.repository.SaleOrderRepository;
+import com.inventory.backend.repository.StockReservationRepository;
 import com.inventory.backend.service.AuditLogService;
 import com.inventory.backend.service.FinanceService;
+import com.inventory.backend.service.StockReservationService;
 import com.inventory.backend.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -24,18 +31,18 @@ import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 /**
- * Orchestrates the Chapa sandbox payment lifecycle on top of StockFlow's
- * existing payment ledger. No parallel payment service, no parallel ledger:
- * a verified Chapa success becomes exactly one {@code Payment} (method CHAPA)
- * through the existing {@link FinanceService}, with sale balance recomputed
- * from authoritative completed payments.
+ * Orchestrates the Chapa payment lifecycle on top of StockFlow's payment ledger
+ * and temporary stock reservation service.
  *
- * <p>Initialization never marks anything completed. Only server-side
- * verification against Chapa's official verification API can move a
- * transaction {@code PENDING -> COMPLETED}, atomically, once.
+ * <p>Locking order across all transactions:
+ * {@code SaleOrder -> ChapaTransaction -> StockReservation -> Product -> WarehouseStock}.
+ * No database transaction or lock is ever held during outbound Chapa HTTP calls.
  */
 @Service
 public class ChapaPaymentService {
@@ -44,6 +51,9 @@ public class ChapaPaymentService {
 
     public static final String CURRENCY_ETB = ChapaProperties.CURRENCY_ETB;
     public static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999999.99");
+
+    /** Fallback constant only; authoritative duration comes from {@link ChapaProperties#getStockReservationMinutes()}. */
+    public static final int RESERVATION_TTL_MINUTES = 15;
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
@@ -55,8 +65,13 @@ public class ChapaPaymentService {
     private final PaymentRepository paymentRepository;
     private final FinanceService financeService;
     private final AuditLogService auditLogService;
+    private final StockReservationService stockReservationService;
+    private final StockReservationRepository stockReservationRepository;
+    private final OrganizationRepository organizationRepository;
     private final TransactionTemplate transactionTemplate;
+    private final TransactionTemplate requiresNewTemplate;
 
+    /** Compatibility constructor for unit tests without reservation/org beans. */
     public ChapaPaymentService(ChapaProperties properties,
                                ChapaClient chapaClient,
                                ChapaTransactionRepository chapaTransactionRepository,
@@ -66,9 +81,32 @@ public class ChapaPaymentService {
                                FinanceService financeService,
                                AuditLogService auditLogService,
                                PlatformTransactionManager transactionManager) {
-        // Non-Spring unit tests pass null; inTx/inTxVoid then run work directly.
+        this(properties, chapaClient, chapaTransactionRepository, chapaWebhookEventRepository,
+                saleOrderRepository, paymentRepository, financeService, auditLogService,
+                transactionManager, null, null, null);
+    }
+
+    @Autowired
+    public ChapaPaymentService(ChapaProperties properties,
+                               ChapaClient chapaClient,
+                               ChapaTransactionRepository chapaTransactionRepository,
+                               ChapaWebhookEventRepository chapaWebhookEventRepository,
+                               SaleOrderRepository saleOrderRepository,
+                               PaymentRepository paymentRepository,
+                               FinanceService financeService,
+                               AuditLogService auditLogService,
+                               PlatformTransactionManager transactionManager,
+                               StockReservationService stockReservationService,
+                               StockReservationRepository stockReservationRepository,
+                               OrganizationRepository organizationRepository) {
         this.transactionTemplate = transactionManager == null
                 ? null : new TransactionTemplate(transactionManager);
+        if (transactionManager == null) {
+            this.requiresNewTemplate = null;
+        } else {
+            this.requiresNewTemplate = new TransactionTemplate(transactionManager);
+            this.requiresNewTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        }
         this.properties = properties;
         this.chapaClient = chapaClient;
         this.chapaTransactionRepository = chapaTransactionRepository;
@@ -77,34 +115,19 @@ public class ChapaPaymentService {
         this.paymentRepository = paymentRepository;
         this.financeService = financeService;
         this.auditLogService = auditLogService;
+        this.stockReservationService = stockReservationService;
+        this.stockReservationRepository = stockReservationRepository;
+        this.organizationRepository = organizationRepository;
+    }
+
+    public int reservationTtlMinutes() {
+        return Math.max(1, properties.getStockReservationMinutes());
     }
 
     // ------------------------------------------------------------------
     // Initialization
     // ------------------------------------------------------------------
 
-    /**
-     * Creates a local PENDING transaction and asks Chapa for hosted checkout.
-     *
-     * <h3>Phased transactions - no DB locks across external HTTP</h3>
-     * <ol>
-     *   <li><b>Phase 1 (short DB tx):</b> authorize + idempotency check +
-     *       lock sale + verify tenant/branch + recompute outstanding (incl.
-     *       pending reservations) + create PENDING reservation. Commit. Release lock.</li>
-     *   <li><b>Phase 2 (no DB tx/lock):</b> call Chapa. Single attempt; no
-     *       automatic retry.</li>
-     *   <li><b>Phase 3 (short DB tx):</b> re-lock; record outcome. Never
-     *       leaves a misleading completed record.</li>
-     * </ol>
-     *
-     * <h3>Idempotency + authorization (fixed)</h3>
-     * The idempotency key is <b>not</b> authorization. On a duplicate key:
-     * authenticate + re-authorize (tenant + branch + sale access), re-verify
-     * <b>saleId, amount, currency</b> match the original request, and only then
-     * return the existing active checkout. Never disclose transaction existence
-     * or checkout URLs across tenants/branches; scope is tenant+sale+key.
-     * DB-enforced uniqueness backstops concurrent identical requests.
-     */
     public ChapaInitializationResult initialize(ChapaInitializeCommand command, User actor, String tenantId) {
         requireEnabled();
         validateCommand(command);
@@ -114,6 +137,7 @@ public class ChapaPaymentService {
     }
 
     private ChapaInitializationResult initializeInTenant(ChapaInitializeCommand command, User actor, String tenant) {
+        long startedAt = System.nanoTime();
         BigDecimal amount = normalizedAmount(command.amount());
         String currency = command.currency() == null || command.currency().isBlank()
                 ? CURRENCY_ETB : command.currency().trim().toUpperCase();
@@ -124,9 +148,13 @@ public class ChapaPaymentService {
                 ? null : command.idempotencyKey().trim();
 
         // ============ PHASE 1: short DB tx, no external HTTP ============
-        Reservation reservation = inTx(() -> reserveSlot(command, actor, tenant, amount, currency, key));
+        // A concurrent request with the same idempotency key may be between
+        // reserving its PENDING row and persisting the provider checkout URL.
+        // That is not an ambiguous provider outcome: wait outside the lock
+        // (holding it would block the winner's own phase 3) and retry.
+        Reservation reservation = reserveSlotWithRetry(command, actor, tenant, amount, currency, key);
         if (reservation.duplicateResult() != null) {
-            return reservation.duplicateResult();   // already authorized + param-matched in reserveSlot
+            return reservation.duplicateResult();
         }
 
         // ============ PHASE 2: no DB tx / no locks held - call Chapa ============
@@ -142,34 +170,90 @@ public class ChapaPaymentService {
         try {
             ChapaInitializeResponse response = chapaClient.initializeTransaction(chapaRequest);
             String checkoutUrl = response.checkoutUrl();
-            // strict checkout-URL validation (already in ChapaRestClient; defense in depth)
             if (!ChapaCheckoutUrlValidator.isSafeCheckoutUrl(
                     checkoutUrl, ChapaCheckoutUrlValidator.trustedHosts(properties.getCheckoutTrustedHosts()))) {
-                // provider answered but checkout can't be trusted; provider outcome ambiguous -> keep reservation
                 throw new ChapaInitializationException("Chapa returned an unsafe checkout URL", null, true);
             }
             // ============ PHASE 3a: short DB tx - record success ============
             inTxVoid(() -> recordInitializationSuccess(txRef, checkoutUrl, reservation));
+            log.info("chapa.initialize complete requestId={} tx_ref={} sale={} amount={} currency={} mode={} phase=complete durationMs={}",
+                    org.slf4j.MDC.get(com.inventory.backend.filter.RequestIdFilter.MDC_REQUEST_ID_KEY),
+                    txRef, reservation.saleOrderNumber(), amount.toPlainString(), currency,
+                    properties.effectiveMode(), elapsedMillis(startedAt));
             return new ChapaInitializationResult(txRef, checkoutUrl, reservation.saleOrderId(),
                     ChapaTransaction.Status.PENDING.name(),
-                    amount.setScale(2, RoundingMode.HALF_UP).toPlainString(), currency, false);
+                    amount.setScale(2, RoundingMode.HALF_UP).toPlainString(), currency, false,
+                    reservation.expiresAt());
         } catch (ChapaApiException e) {
-            // EXPLICIT provider rejection (4xx, or explicit no-transaction). No provider tx; release reservation.
+            log.warn("chapa.initialize rejected requestId={} tx_ref={} sale={} amount={} currency={} mode={} phase=provider_response providerStatus={} providerCode={} durationMs={}",
+                    org.slf4j.MDC.get(com.inventory.backend.filter.RequestIdFilter.MDC_REQUEST_ID_KEY),
+                    txRef, reservation.saleOrderNumber(), amount.toPlainString(), currency,
+                    properties.effectiveMode(), e.getHttpStatus(), e.getProviderCode(), elapsedMillis(startedAt));
             inTxVoid(() -> recordInitializationRejected(txRef, reservation, e.getMessage()));
-            throw new ChapaInitializationException("Chapa initialization rejected; no payment was recorded", e, false);
+            throw new ChapaInitializationException("Chapa initialization was rejected", e, false, txRef);
         } catch (ChapaInitializationException e) {
+            log.warn("chapa.initialize exception requestId={} tx_ref={} sale={} amount={} currency={} mode={} phase=provider_response category={} ambiguous={} durationMs={}",
+                    org.slf4j.MDC.get(com.inventory.backend.filter.RequestIdFilter.MDC_REQUEST_ID_KEY),
+                    txRef, reservation.saleOrderNumber(), amount.toPlainString(), currency,
+                    properties.effectiveMode(), e.getCause() == null ? e.getClass().getSimpleName()
+                            : e.getCause().getClass().getSimpleName(), e.isAmbiguous(), elapsedMillis(startedAt));
             if (e.isAmbiguous()) {
-                // ============ PHASE 3b: short DB tx - AMBIGUOUS timeout ============
-                // provider may have created it; DO NOT mark failed; KEEP reservation; no auto retry
                 inTxVoid(() -> recordInitializationAmbiguous(txRef, reservation, e.getMessage()));
-                throw e;
+                throw new ChapaInitializationException(e.getMessage(), e, true, txRef);
             }
             inTxVoid(() -> recordInitializationRejected(txRef, reservation, e.getMessage()));
-            throw e;
+            throw new ChapaInitializationException(e.getMessage(), e, false, txRef);
         } catch (ChapaException e) {
-            // configuration etc; reservation not created successfully... conservative: ambiguous keep
+            log.error("chapa.initialize unexpected provider exception requestId={} tx_ref={} sale={} amount={} currency={} mode={} phase=provider_response category={} durationMs={}",
+                    org.slf4j.MDC.get(com.inventory.backend.filter.RequestIdFilter.MDC_REQUEST_ID_KEY),
+                    txRef, reservation.saleOrderNumber(), amount.toPlainString(), currency,
+                    properties.effectiveMode(), e.getClass().getSimpleName(), elapsedMillis(startedAt));
             inTxVoid(() -> recordInitializationAmbiguous(txRef, reservation, e.getMessage()));
-            throw new ChapaInitializationException("Chapa initialization failed; no payment was recorded", e, true);
+            throw new ChapaInitializationException("Chapa initialization outcome is unresolved", e, true, txRef);
+        }
+    }
+
+    private static long elapsedMillis(long startedAt) {
+        return java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+    }
+
+    // ------------------------------------------------------------------
+    // Phase 1 retry: a concurrent identical idempotency key may still be
+    // initializing (PENDING row persisted, checkout URL not yet written).
+    // ------------------------------------------------------------------
+
+    private static final int INIT_IN_PROGRESS_MAX_ATTEMPTS = 40;
+    private static final long INIT_IN_PROGRESS_BACKOFF_MS = 100;
+
+    /**
+     * Runs phase 1, retrying while another request with the same idempotency
+     * key is between persisting its PENDING row and recording the provider
+     * checkout URL.
+     *
+     * <p>The retry happens between transactions, never while holding the
+     * SaleOrder lock: the in-flight request needs that same lock to write its
+     * checkout URL, so waiting inside the lock would guarantee a timeout.
+     */
+    private Reservation reserveSlotWithRetry(ChapaInitializeCommand command, User actor, String tenant,
+                                             BigDecimal amount, String currency, String key) {
+        for (int attempt = 1; ; attempt++) {
+            Reservation reservation = inTx(() ->
+                    reserveSlot(command, actor, tenant, amount, currency, key));
+            if (reservation != Reservation.RETRY_LATER) {
+                return reservation;
+            }
+            if (attempt >= INIT_IN_PROGRESS_MAX_ATTEMPTS) {
+                throw new ChapaInitializationException(
+                        "Another checkout for this order is still being initialized; retry shortly",
+                        null, true, null);
+            }
+            try {
+                Thread.sleep(INIT_IN_PROGRESS_BACKOFF_MS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new ChapaPaymentException(
+                        "Interrupted while waiting for checkout initialization", interrupted);
+            }
         }
     }
 
@@ -179,19 +263,17 @@ public class ChapaPaymentService {
 
     private Reservation reserveSlot(ChapaInitializeCommand command, User actor, String tenant,
                                     BigDecimal amount, String currency, String key) {
-        // ---- sale existence + tenant + branch + ownership, locked ----
         SaleOrder sale = saleOrderRepository.findByIdForUpdate(command.saleOrderId())
                 .orElseThrow(() -> new ChapaTransactionNotFoundException(
                         "Sale not found: id=" + command.saleOrderId()));
-        requireSaleAccessible(actor, sale, tenant);   // ALWAYS, including idempotent duplicates
+        requireSaleAccessible(actor, sale, tenant);
         assertSalePayable(sale);
 
         // ---- IDEMPOTENCY, checked AFTER authorization ----
         if (key != null) {
-            java.util.List<ChapaTransaction> matches = chapaTransactionRepository
+            List<ChapaTransaction> matches = chapaTransactionRepository
                     .findByTenantIdAndIdempotencyKey(tenant, key);
             for (ChapaTransaction t : matches) {
-                // key reuse with DIFFERENT params is rejected
                 if (t.getInitAmountSnapshot() != null && t.getInitAmountSnapshot().compareTo(amount) != 0) {
                     throw new ChapaPaymentException("Idempotency key reused with a different amount");
                 }
@@ -199,18 +281,23 @@ public class ChapaPaymentService {
                     throw new ChapaPaymentException("Idempotency key reused with a different currency");
                 }
                 if (!t.getSaleOrderId().equals(sale.getId())) {
-                    // key reuse with a DIFFERENT sale is rejected; never disclose other transactions
                     throw new ChapaPaymentException("Idempotency key reused with a different sale");
                 }
                 if (t.getStatus() == ChapaTransaction.Status.PENDING) {
-                    // An active pending checkout already exists for this key+sale+params.
-                    // Return it (duplicate-in-progress) instead of creating a second row.
+                    if (t.isInitializationAmbiguous()) {
+                        throw new ChapaInitializationException(
+                                "This checkout has an unresolved provider outcome and must be reconciled before retrying",
+                                null, true, t.getTxRef());
+                    }
+                    if (t.getCheckoutUrl() == null || t.getCheckoutUrl().isBlank()) {
+                        // Same key, still being initialized by another request:
+                        // not an ambiguous outcome, just not finished yet.
+                        return Reservation.RETRY_LATER;
+                    }
                     return Reservation.duplicate(new ChapaInitializationResult(t.getTxRef(), t.getCheckoutUrl(),
                             String.valueOf(t.getSaleOrderId()), t.getStatus().name(),
-                            t.getAmount().toPlainString(), t.getCurrency(), true));
+                            t.getAmount().toPlainString(), t.getCurrency(), true, t.getReservationExpiresAt()));
                 }
-                // terminal FAILED/CANCELLED/EXPIRED or failed-init: NOT blocked; fall through
-                // to a NEW attempt. Key reuse after terminal is safe (fresh tx_ref).
             }
         }
 
@@ -231,25 +318,37 @@ public class ChapaPaymentService {
                     sale.getOrderNumber(), pendingReserved.toPlainString()));
         }
 
-        // ---- customer details (database first; request may supplement) ----
+        // ---- customer details ----
         Customer customer = sale.getCustomer();
         String email = firstNonBlank(command.customerEmail(), customer == null ? null : customer.getEmail());
-        if (email == null) {
-            throw new ChapaPaymentException(
-                    "Customer email is required for Chapa; provide customerEmail or set it on the customer");
+        if (email != null && !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            throw new ChapaPaymentException("Enter a valid customer email address or leave it blank.");
         }
         String[] name = splitName(customer == null ? sale.getCustomerName() : customer.getName());
         String firstName = firstNonBlank(command.firstName(), name[0]);
         String lastName = firstNonBlank(command.lastName(), name[1]);
-        if (firstName == null || lastName == null) {
-            throw new ChapaPaymentException("Customer first name and last name are required for Chapa");
-        }
         String phone = firstNonBlank(command.phoneNumber(), customer == null ? null : customer.getPhone());
+        String normalizedPhone = normalizePhone(phone);
+
+        // Validate caller/customer details before touching reservation state.
+        // Ensure temporary stock reservations are active for CHAPA POS orders
+        // (supports retry after explicit provider rejection).
+        LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(reservationTtlMinutes());
+        if (stockReservationService != null && "CHAPA".equalsIgnoreCase(sale.getPaymentMethod())) {
+            stockReservationService.ensureActiveForRetry(sale, actor);
+            LocalDateTime activeExpiry = stockReservationService.activeExpirationForSale(sale.getId());
+            if (activeExpiry != null) {
+                expiresAt = activeExpiry;
+            }
+        }
 
         // ---- server-generated unique, unpredictable transaction reference ----
         String txRef = generateTxRef();
         String actorName = actorName(actor);
         String branch = sale.getWarehouse() == null ? null : sale.getWarehouse().getName();
+
+        // Associate or create a PENDING Payment attempt linked by externalReference=txRef
+        attachOrCreatePendingPayment(sale, amount, txRef, actor);
 
         ChapaTransaction tx = new ChapaTransaction();
         tx.setTxRef(txRef);
@@ -267,25 +366,56 @@ public class ChapaPaymentService {
         tx.setActor(actorName);
         tx.setIdempotencyKey(key);
         tx.setWebhookStatus(ChapaTransactionStatus.NOT_RECEIVED);
-        // reservation expiry: abandoned initializations can be reclaimed; ambiguous ones are not released
-        tx.setReservationExpiresAt(LocalDateTime.now().plusMinutes(RESERVATION_TTL_MINUTES));
+        tx.setReservationExpiresAt(expiresAt);
 
-        // Persist PENDING BEFORE calling Chapa; DB uniqueness backstops concurrent duplicates.
         ChapaTransaction saved;
         try {
             saved = chapaTransactionRepository.saveAndFlush(tx);
         } catch (DataIntegrityViolationException e) {
-            // concurrent identical request raced in; re-read + re-authorize + return existing
             return recoverConcurrentDuplicate(tenant, sale.getId(), key, amount, currency, sale, actor);
         }
 
         return new Reservation(txRef, sale.getOrderNumber(), String.valueOf(sale.getId()),
-                email, firstName, lastName, normalizePhone(phone), saved.getId(), actor, actorName);
+                email, firstName, lastName, normalizedPhone, saved.getId(), actor, actorName,
+                expiresAt, null);
+    }
+
+    private void attachOrCreatePendingPayment(SaleOrder sale, BigDecimal amount, String txRef, User actor) {
+        Payment existingUnlinked = paymentRepository
+                .findFirstBySaleOrderIdAndPaymentMethodAndStatusAndExternalReferenceIsNullOrderByIdAsc(
+                        sale.getId(), FinanceService.PAYMENT_METHOD_CHAPA, Payment.STATUS_PENDING)
+                .filter(p -> p.getAmount() != null && p.getAmount().compareTo(amount) == 0)
+                .orElse(null);
+        if (existingUnlinked != null) {
+            existingUnlinked.setExternalReference(txRef);
+            existingUnlinked.setNotes("Pending Chapa checkout tx_ref=" + txRef);
+            paymentRepository.save(existingUnlinked);
+            return;
+        }
+        Payment pending = Payment.builder()
+                .reference("PAY-CHAPA-" + UUID.randomUUID())
+                .orderReference(sale.getOrderNumber())
+                .direction(Payment.DIRECTION_IN)
+                .type(Payment.DIRECTION_IN)
+                .partyType(Payment.PARTY_CUSTOMER)
+                .customer(sale.getCustomer())
+                .saleOrder(sale)
+                .branch(sale.getBranch())
+                .amount(amount)
+                .paymentMethod(FinanceService.PAYMENT_METHOD_CHAPA)
+                .status(Payment.STATUS_PENDING)
+                .journalSynced(false)
+                .transactionDate(LocalDateTime.now())
+                .externalReference(txRef)
+                .notes("Pending Chapa checkout tx_ref=" + txRef)
+                .createdBy(actorName(actor))
+                .createdByUser(actor)
+                .build();
+        paymentRepository.save(pending);
     }
 
     private Reservation recoverConcurrentDuplicate(String tenant, Long saleId, String key, BigDecimal amount,
                                                    String currency, SaleOrder sale, User actor) {
-        // re-authorize again (still no checkout disclosure across tenant/branch)
         requireSaleAccessible(actor, sale, tenant);
         if (key != null) {
             var active = chapaTransactionRepository.findByTenantIdAndSaleOrderIdAndIdempotencyKeyAndStatus(
@@ -298,9 +428,13 @@ public class ChapaPaymentService {
                 if (!t.getCurrency().equalsIgnoreCase(currency)) {
                     throw new ChapaPaymentException("Idempotency key reused with a different currency");
                 }
+                if (t.getCheckoutUrl() == null || t.getCheckoutUrl().isBlank()) {
+                    // The winning request has not written its checkout URL yet.
+                    return Reservation.RETRY_LATER;
+                }
                 return Reservation.duplicate(new ChapaInitializationResult(t.getTxRef(), t.getCheckoutUrl(),
                         String.valueOf(t.getSaleOrderId()), t.getStatus().name(),
-                        t.getAmount().toPlainString(), t.getCurrency(), true));
+                        t.getAmount().toPlainString(), t.getCurrency(), true, t.getReservationExpiresAt()));
             }
         }
         throw new ChapaPaymentException("Concurrent initialization conflict; retry", null);
@@ -320,6 +454,8 @@ public class ChapaPaymentService {
     // ------------------------------------------------------------------
 
     private void recordInitializationSuccess(String txRef, String checkoutUrl, Reservation reservation) {
+        Long saleOrderId = Long.valueOf(reservation.saleOrderId());
+        saleOrderRepository.findByIdForUpdate(saleOrderId);
         chapaTransactionRepository.findByTxRefForUpdate(txRef).ifPresent(tx -> {
             tx.setCheckoutUrl(checkoutUrl);
             tx.setInitializedAt(LocalDateTime.now());
@@ -336,35 +472,43 @@ public class ChapaPaymentService {
         log.info("chapa.initialize persisted tx_ref={} sale={} status=PENDING", txRef, reservation.saleOrderNumber());
     }
 
-    /** EXPLICIT provider rejection / failed init: release reservation; NOT left completed; NOT ambiguous. */
+    /** EXPLICIT provider rejection / failed init: mark attempt FAILED, release stock reservation if no other pending attempt. */
     private void recordInitializationRejected(String txRef, Reservation reservation, String reason) {
+        Long saleOrderId = Long.valueOf(reservation.saleOrderId());
+        saleOrderRepository.findByIdForUpdate(saleOrderId);
         chapaTransactionRepository.findByTxRefForUpdate(txRef).ifPresent(tx -> {
             if (tx.getStatus() == ChapaTransaction.Status.PENDING) {
-                tx.setStatus(ChapaTransaction.Status.FAILED);   // terminal; reservation released; can retry NEW attempt
+                tx.setStatus(ChapaTransaction.Status.FAILED);
             }
             tx.setInitializationFailedAt(LocalDateTime.now());
             tx.setInitializationAmbiguous(false);
             tx.setFailureReason(sanitize(reason));
             tx.setReservationExpiresAt(LocalDateTime.now());
             chapaTransactionRepository.save(tx);
+            markLinkedPaymentFailed(tx.getSaleOrderId(), txRef, "Chapa initialization rejected: " + sanitize(reason));
+
+            if (stockReservationService != null && !hasOtherActivePendingTx(tx.getSaleOrderId(), txRef)) {
+                stockReservationService.releaseReservationsForSale(
+                        tx.getSaleOrderId(),
+                        StockReservation.STATUS_RELEASED,
+                        "CHAPA_INIT_REJECTED",
+                        "INIT_FAILURE",
+                        reservation.actor());
+            }
+
             auditLogService.log(reservation.actor() == null ? null : reservation.actor().getId(),
                     reservation.actorName(), "CHAPA_PAYMENT_INITIALIZATION_FAILED", "CHAPA_TRANSACTION",
                     String.valueOf(tx.getId()), "tx_ref=" + txRef + " reason=" + sanitize(reason));
         });
     }
 
-    /**
-     * AMBIGUOUS initialization (network timeout / unreadable response / provider
-     * may have created the transaction): DO NOT mark FAILED, DO NOT release the
-     * reservation, DO NOT auto-retry. Keep PENDING; reconcile via Chapa
-     * verification ({@link #verifyAndSettleForSystem}) or admin recovery.
-     */
     private void recordInitializationAmbiguous(String txRef, Reservation reservation, String reason) {
+        Long saleOrderId = Long.valueOf(reservation.saleOrderId());
+        saleOrderRepository.findByIdForUpdate(saleOrderId);
         chapaTransactionRepository.findByTxRefForUpdate(txRef).ifPresent(tx -> {
-            tx.setInitializationAmbiguous(true);   // stays PENDING; reservation kept
+            tx.setInitializationAmbiguous(true);
             tx.setInitializationFailedAt(LocalDateTime.now());
             tx.setFailureReason(sanitize(reason));
-            // reservation NOT released while provider outcome is ambiguous
             tx.setReservationExpiresAt(null);
             chapaTransactionRepository.save(tx);
             auditLogService.log(reservation.actor() == null ? null : reservation.actor().getId(),
@@ -373,47 +517,272 @@ public class ChapaPaymentService {
         });
     }
 
-    /** Pending reservation TTL (minutes); abandoned pending can be reclaimed. */
-    public static final int RESERVATION_TTL_MINUTES = 30;
-
-    /**
-     * Reconciliation for an ambiguous initialization: ask Chapa's verification
-     * API whether the provider created the transaction. Safe to call repeatedly;
-     * never credits twice; clears the ambiguous flag. Not a retry of initialize.
-     */
     public ChapaVerificationResult reconcileAmbiguousInitialization(String txRef, String tenantId) {
-        // server-side re-verification does everything safely; nothing trusted
-        return verifyAndSettleForSystem(txRef, "system-reconcile", "reconcile");
+        String tenant = tenantId == null || tenantId.isBlank() ? "default" : tenantId;
+        return TenantContext.callAs(tenant, () ->
+                verifyAndSettle(txRef, null, "system-reconcile", tenant, "reconcile"));
     }
 
-    /** Reclaim abandoned pending reservations past expiry (not ambiguous, never initialized). */
-    @Transactional
+    /**
+     * Reconciles a checkout when the user requests cancellation from POS/UI.
+     * Never trusts client cancellation blindly: checks Chapa first, settles if
+     * Chapa reports success, releases if Chapa confirms failure/cancellation or
+     * if checkout was never initialized at Chapa.
+     */
+    public ChapaVerificationResult cancelPendingCheckout(String txRef, User actor, String actorName, String tenantId) {
+        requireEnabled();
+        if (txRef == null || txRef.isBlank()) {
+            throw new ChapaTransactionNotFoundException("A transaction reference is required");
+        }
+        String tenant = tenantId == null || tenantId.isBlank() ? "default" : tenantId;
+        return TenantContext.callAs(tenant, () -> cancelPendingCheckoutInTenant(txRef, actor, actorName, tenant));
+    }
+
+    private ChapaVerificationResult cancelPendingCheckoutInTenant(String txRef, User actor, String actorName, String tenant) {
+        ChapaTransaction peek = inTx(() -> {
+            ChapaTransaction tx = chapaTransactionRepository.findByTxRef(txRef)
+                    .orElseThrow(() -> new ChapaTransactionNotFoundException("Unknown transaction reference"));
+            if (!tenant.equals(tx.getTenantId())) {
+                throw new ChapaAccessDeniedException("Transaction does not belong to this tenant");
+            }
+            SaleOrder sale = saleOrderRepository.findByIdForUpdate(tx.getSaleOrderId())
+                    .orElseThrow(() -> new ChapaTransactionNotFoundException("Sale not found for transaction"));
+            if (actor != null) {
+                requireSaleAccessible(actor, sale, tenant);
+            }
+            return tx;
+        });
+
+        if (peek.getStatus() == ChapaTransaction.Status.COMPLETED
+                || peek.getStatus() == ChapaTransaction.Status.FAILED
+                || peek.getStatus() == ChapaTransaction.Status.CANCELLED
+                || peek.getStatus() == ChapaTransaction.Status.EXPIRED) {
+            return verifyAndSettle(txRef, actor, actorName, tenant, "cancel");
+        }
+
+        // If never initialized at Chapa (and not ambiguous), cancel safely without calling Chapa
+        if (peek.getCheckoutUrl() == null && !peek.isInitializationAmbiguous()) {
+            return inTx(() -> forceCancelUninitialized(txRef, actor, tenant));
+        }
+
+        // Reconcile with Chapa server-to-server first (Scenario 7C)
+        try {
+            ChapaVerificationResult verified = verifyAndSettle(txRef, actor, actorName, tenant, "cancel");
+            if (verified.status() != ChapaTransaction.Status.PENDING) {
+                return verified;
+            }
+        } catch (ChapaVerificationUnavailableException e) {
+            // If Chapa returns 4xx for an unstarted checkout whose reservation has expired, check expiry
+            return inTx(() -> cancelOnlyIfExpiredOrReportPending(txRef, actor, tenant, e.getMessage()));
+        }
+
+        return inTx(() -> cancelOnlyIfExpiredOrReportPending(txRef, actor, tenant, null));
+    }
+
+    private ChapaVerificationResult forceCancelUninitialized(String txRef, User actor, String tenant) {
+        ChapaTransaction peek = chapaTransactionRepository.findByTxRef(txRef)
+                .orElseThrow(() -> new ChapaTransactionNotFoundException("Unknown transaction reference"));
+        SaleOrder sale = saleOrderRepository.findByIdForUpdate(peek.getSaleOrderId())
+                .orElseThrow(() -> new ChapaTransactionNotFoundException("Sale not found for transaction"));
+        ChapaTransaction tx = chapaTransactionRepository.findByTxRefForUpdate(txRef)
+                .orElseThrow(() -> new ChapaTransactionNotFoundException("Unknown transaction reference"));
+        if (actor != null) {
+            requireSaleAccessible(actor, sale, tenant);
+        }
+        if (tx.getStatus() == ChapaTransaction.Status.COMPLETED) {
+            BigDecimal paid = nz(paymentRepository.sumCompletedForSale(sale.getId()));
+            return ChapaVerificationResult.of(tx, true, true, "Payment already completed; cannot cancel",
+                    paid, saleTotal(sale).subtract(paid), sale.getPaymentStatus());
+        }
+        tx.setStatus(ChapaTransaction.Status.CANCELLED);
+        tx.setFailureReason("Cancelled by cashier before Chapa checkout initialization");
+        chapaTransactionRepository.save(tx);
+        markLinkedPaymentFailed(sale.getId(), txRef, "Cancelled before Chapa checkout initialization");
+        if (stockReservationService != null && !hasOtherActivePendingTx(sale.getId(), txRef)) {
+            stockReservationService.releaseReservationsForSale(
+                    sale.getId(), StockReservation.STATUS_RELEASED, "CHAPA_CANCELLED", "CANCEL_API", actor);
+        }
+        cancelPendingChapaSaleIfUnpaid(sale);
+        BigDecimal paid = nz(paymentRepository.sumCompletedForSale(sale.getId()));
+        return ChapaVerificationResult.of(tx, false, false, "Pending checkout cancelled and stock released",
+                paid, saleTotal(sale).subtract(paid), sale.getPaymentStatus());
+    }
+
+    private ChapaVerificationResult cancelOnlyIfExpiredOrReportPending(String txRef, User actor, String tenant, String verifyNote) {
+        ChapaTransaction peek = chapaTransactionRepository.findByTxRef(txRef)
+                .orElseThrow(() -> new ChapaTransactionNotFoundException("Unknown transaction reference"));
+        SaleOrder sale = saleOrderRepository.findByIdForUpdate(peek.getSaleOrderId())
+                .orElseThrow(() -> new ChapaTransactionNotFoundException("Sale not found for transaction"));
+        ChapaTransaction tx = chapaTransactionRepository.findByTxRefForUpdate(txRef)
+                .orElseThrow(() -> new ChapaTransactionNotFoundException("Unknown transaction reference"));
+        if (actor != null) {
+            requireSaleAccessible(actor, sale, tenant);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        boolean expired = tx.getReservationExpiresAt() != null && tx.getReservationExpiresAt().isBefore(now)
+                && !tx.isInitializationAmbiguous();
+        if (expired && tx.getStatus() == ChapaTransaction.Status.PENDING) {
+            tx.setStatus(ChapaTransaction.Status.EXPIRED);
+            tx.setFailureReason("Expired checkout cancelled; stock reservation released");
+            chapaTransactionRepository.save(tx);
+            markLinkedPaymentFailed(sale.getId(), txRef, "Checkout expired");
+            if (stockReservationService != null && !hasOtherActivePendingTx(sale.getId(), txRef)) {
+                stockReservationService.releaseReservationsForSale(
+                        sale.getId(), StockReservation.STATUS_EXPIRED, "CHAPA_EXPIRED", "CANCEL_API", actor);
+            }
+            cancelPendingChapaSaleIfUnpaid(sale);
+            BigDecimal paid = nz(paymentRepository.sumCompletedForSale(sale.getId()));
+            return ChapaVerificationResult.of(tx, false, false, "Expired checkout released",
+                    paid, saleTotal(sale).subtract(paid), sale.getPaymentStatus());
+        }
+        BigDecimal paid = nz(paymentRepository.sumCompletedForSale(sale.getId()));
+        String msg = verifyNote != null
+                ? "Checkout is still awaiting Chapa confirmation; reservation remains held until provider confirms failure or expiry."
+                : "Chapa still reports payment pending; reservation remains held until payment completes, fails, or expires.";
+        return ChapaVerificationResult.of(tx, false, false, msg,
+                paid, saleTotal(sale).subtract(paid), sale.getPaymentStatus());
+    }
+
+    /**
+     * Reclaims expired stock reservations and expired pending Chapa checkouts
+     * across all tenants. Safe under concurrent execution across multiple instances.
+     */
     public int reclaimExpiredReservations() {
         LocalDateTime now = LocalDateTime.now();
+        Set<String> tenants = new LinkedHashSet<>();
+        tenants.add("default");
+        if (organizationRepository != null) {
+            for (Organization org : organizationRepository.findAll()) {
+                if (org.getTenantId() != null && !org.getTenantId().isBlank()) {
+                    tenants.add(org.getTenantId());
+                }
+            }
+        }
+
+        int totalReclaimed = 0;
+        for (String tenantId : tenants) {
+            totalReclaimed += TenantContext.callAs(tenantId, () -> reclaimExpiredInTenant(tenantId, now));
+        }
+        return totalReclaimed;
+    }
+
+    private int reclaimExpiredInTenant(String tenantId, LocalDateTime now) {
+        Set<Long> candidateSaleIds = new LinkedHashSet<>();
+        if (stockReservationRepository != null) {
+            candidateSaleIds.addAll(stockReservationRepository.findExpiredActiveSaleOrderIds(now));
+        }
+        for (ChapaTransaction expiredTx : chapaTransactionRepository.findExpiredPendingForTenant(tenantId, now)) {
+            if (expiredTx.getSaleOrderId() != null) {
+                candidateSaleIds.add(expiredTx.getSaleOrderId());
+            }
+        }
+
         int reclaimed = 0;
-        for (ChapaTransaction tx : chapaTransactionRepository.findAll()) {
-            if (tx.getStatus() == ChapaTransaction.Status.PENDING
-                    && tx.getCheckoutUrl() == null
-                    && !tx.isInitializationAmbiguous()       // not while provider outcome ambiguous
-                    && tx.getReservationExpiresAt() != null
-                    && tx.getReservationExpiresAt().isBefore(now)) {
-                tx.setStatus(ChapaTransaction.Status.EXPIRED);
-                tx.setFailureReason("Abandoned initialization reclaimed; reservation released");
-                chapaTransactionRepository.save(tx);
-                reclaimed++;
+        for (Long saleOrderId : candidateSaleIds) {
+            try {
+                reclaimed += inRequiresNewTx(() -> reclaimExpiredForSale(saleOrderId, now));
+            } catch (Exception e) {
+                log.error("chapa.reclaim failed for tenant={} saleOrderId={}: {}",
+                        tenantId, saleOrderId, e.getMessage(), e);
+            }
+        }
+
+        if (stockReservationRepository != null) {
+            try {
+                reclaimed += inRequiresNewTx(() -> reclaimOrphanReservations(now));
+            } catch (Exception e) {
+                log.error("chapa.reclaim failed for orphan reservations in tenant={}: {}",
+                        tenantId, e.getMessage(), e);
             }
         }
         return reclaimed;
     }
 
+    private int reclaimExpiredForSale(Long saleOrderId, LocalDateTime now) {
+        SaleOrder sale = saleOrderRepository.findByIdForUpdate(saleOrderId).orElse(null);
+        if (sale == null) {
+            return 0;
+        }
+        List<ChapaTransaction> txs = chapaTransactionRepository.findBySaleOrderIdForUpdate(saleOrderId);
+        BigDecimal completedPaid = nz(paymentRepository.sumCompletedForSale(saleOrderId));
+
+        boolean hasCompletedOrAmbiguous = completedPaid.signum() > 0
+                || "PAID".equalsIgnoreCase(sale.getPaymentStatus())
+                || txs.stream().anyMatch(t ->
+                        t.getStatus() == ChapaTransaction.Status.COMPLETED
+                                || t.isInitializationAmbiguous());
+        if (hasCompletedOrAmbiguous) {
+            return 0;
+        }
+
+        int count = 0;
+        boolean anyTxStillActiveNonExpired = false;
+        for (ChapaTransaction tx : txs) {
+            if (tx.getStatus() == ChapaTransaction.Status.PENDING) {
+                if (tx.getReservationExpiresAt() != null && tx.getReservationExpiresAt().isBefore(now)) {
+                    tx.setStatus(ChapaTransaction.Status.EXPIRED);
+                    tx.setFailureReason("Reservation expired; abandoned checkout reclaimed");
+                    chapaTransactionRepository.save(tx);
+                    markLinkedPaymentFailed(saleOrderId, tx.getTxRef(), "Reservation expired");
+                    count++;
+                } else {
+                    anyTxStillActiveNonExpired = true;
+                }
+            }
+        }
+
+        if (anyTxStillActiveNonExpired) {
+            return count;
+        }
+
+        int releasedRes = 0;
+        if (stockReservationService != null && stockReservationRepository != null) {
+            List<StockReservation> activeRes = stockReservationRepository
+                    .findBySaleOrderIdAndStatusForUpdate(saleOrderId, StockReservation.STATUS_ACTIVE);
+            boolean allExpired = !activeRes.isEmpty() && activeRes.stream()
+                    .allMatch(sr -> sr.getExpiresAt() != null && sr.getExpiresAt().isBefore(now));
+            if (allExpired) {
+                releasedRes = stockReservationService.releaseReservationsForSale(
+                        saleOrderId,
+                        StockReservation.STATUS_EXPIRED,
+                        "RESERVATION_EXPIRED",
+                        "SCHEDULER",
+                        null);
+                count += releasedRes;
+            }
+        }
+
+        if (count > 0 || releasedRes > 0) {
+            markAnyPendingChapaPaymentsFailed(saleOrderId, "Reservation expired");
+            cancelPendingChapaSaleIfUnpaid(sale);
+            auditLogService.log(null, "system-scheduler",
+                    "CHAPA_RESERVATION_EXPIRED", "SALE", String.valueOf(saleOrderId),
+                    "Expired reservations/checkouts released for sale " + sale.getOrderNumber());
+        }
+        return count;
+    }
+
+    private int reclaimOrphanReservations(LocalDateTime now) {
+        List<StockReservation> orphans = stockReservationRepository.findExpiredOrphanActiveReservations(now);
+        int count = 0;
+        for (StockReservation sr : orphans) {
+            sr.setStatus(StockReservation.STATUS_EXPIRED);
+            sr.setReleasedAt(now);
+            sr.setReleaseReason("RESERVATION_EXPIRED");
+            sr.setReleaseSource("SCHEDULER");
+            stockReservationRepository.save(sr);
+            count++;
+        }
+        return count;
+    }
+
     // ------------------------------------------------------------------
-    // small transaction helper (no locks held across external HTTP)
+    // small transaction helpers (no locks held across external HTTP)
     // ------------------------------------------------------------------
 
     private <T> T inTx(java.util.function.Supplier<T> work) {
-        if (transactionTemplate == null) return work.get();   // non-Spring unit test fallback
-        T result = transactionTemplate.execute(status -> work.get());
-        return result;
+        if (transactionTemplate == null) return work.get();
+        return transactionTemplate.execute(status -> work.get());
     }
 
     private void inTxVoid(Runnable work) {
@@ -421,29 +790,29 @@ public class ChapaPaymentService {
         transactionTemplate.executeWithoutResult(status -> work.run());
     }
 
+    private <T> T inRequiresNewTx(java.util.function.Supplier<T> work) {
+        if (requiresNewTemplate == null) return work.get();
+        return requiresNewTemplate.execute(status -> work.get());
+    }
+
     private record Reservation(String txRef, String saleOrderNumber, String saleOrderId,
                                String email, String firstName, String lastName, String phone,
                                Long chapaTransactionId, User actor, String actorName,
-                               ChapaInitializationResult duplicateResult) {
+                               LocalDateTime expiresAt, ChapaInitializationResult duplicateResult) {
+
+        /** Sentinel: a concurrent request holds the key but has not written its checkout URL yet. */
+        static final Reservation RETRY_LATER = new Reservation(
+                null, null, null, null, null, null, null, null, null, null, null, null);
+
         static Reservation duplicate(ChapaInitializationResult result) {
-            return new Reservation(null, null, null, null, null, null, null, null, null, null, result);
-        }
-        Reservation(String txRef, String saleOrderNumber, String saleOrderId,
-                    String email, String firstName, String lastName, String phone,
-                    Long chapaTransactionId, User actor, String actorName) {
-            this(txRef, saleOrderNumber, saleOrderId, email, firstName, lastName, phone,
-                    chapaTransactionId, actor, actorName, null);
+            return new Reservation(null, null, null, null, null, null, null, null, null, null, null, result);
         }
     }
+
     // ------------------------------------------------------------------
     // Verification (server-side; never trust browser params or webhook fields)
     // ------------------------------------------------------------------
 
-    /**
-     * Server-side verification in three short transactions. No database lock is
-     * held while Chapa is called, but settlement (chapa status + payment + sale)
-     * is atomic in one transaction.
-     */
     public ChapaVerificationResult verifyAndSettle(String txRef, User actor, String actorName, String tenantId, String source) {
         requireEnabled();
         if (txRef == null || txRef.isBlank()) {
@@ -461,7 +830,7 @@ public class ChapaPaymentService {
         // ===== PHASE A (short DB tx): authorize + snapshot + attempt bookkeeping =====
         VerifySnapshot snapshot = inTx(() -> prepareVerification(txRef, actor, tenant, source));
         if (snapshot.result() != null) {
-            return snapshot.result(); // already processed / terminal: no Chapa call, no credit
+            return snapshot.result();
         }
 
         // ===== PHASE B (NO DB tx, NO locks): official Chapa verification =====
@@ -478,40 +847,46 @@ public class ChapaPaymentService {
         return inTx(() -> applyVerification(txRef, snapshot, verification, actor, tenant, settledBy, source));
     }
 
-    /** Immutable authorization snapshot carried between verification phases. */
     private record VerifySnapshot(Long saleOrderId, BigDecimal amount, String currency,
                                   String tenantId, ChapaVerificationResult result) {
     }
 
     private VerifySnapshot prepareVerification(String txRef, User actor, String tenant, String source) {
-        // find by LOCAL server-generated reference only
         ChapaTransaction tx = chapaTransactionRepository.findByTxRef(txRef)
                 .orElseThrow(() -> new ChapaTransactionNotFoundException("Unknown transaction reference"));
         if (!tenant.equals(tx.getTenantId())) {
             throw new ChapaAccessDeniedException("Transaction does not belong to this tenant");
         }
-        // brief row lock: check already-processed / terminal under lock
+
+        // Strict lock order: SaleOrder FIRST, then ChapaTransaction
+        SaleOrder sale = saleOrderRepository.findByIdForUpdate(tx.getSaleOrderId()).orElse(null);
         ChapaTransaction locked = chapaTransactionRepository.findByTxRefForUpdate(txRef)
                 .orElseThrow(() -> new ChapaTransactionNotFoundException("Unknown transaction reference"));
+
         if (locked.getStatus() == ChapaTransaction.Status.COMPLETED) {
             BigDecimal paid = nz(paymentRepository.sumCompletedForSale(locked.getSaleOrderId()));
-            BigDecimal total = saleTotal(locked.getSaleOrderId());
+            BigDecimal total = sale != null ? saleTotal(sale) : saleTotal(locked.getSaleOrderId());
             return new VerifySnapshot(null, null, null, null,
                     ChapaVerificationResult.of(locked, true, true,
                             "Transaction already verified; not credited again",
-                            paid, total.subtract(paid), salePaymentStatus(locked.getSaleOrderId())));
+                            paid, total.subtract(paid),
+                            sale != null ? sale.getPaymentStatus() : salePaymentStatus(locked.getSaleOrderId())));
         }
+        // NOTE: If a transaction was previously marked EXPIRED by the scheduler, and Chapa
+        // is now reporting its final status (late payment recovery Scenario 7E), we ONLY
+        // short-circuit FAILED/CANCELLED, OR EXPIRED if it is NOT a late verification from
+        // webhook/return/reconcile! Wait: existing test `verify_alreadyCompleted` checks COMPLETED,
+        // and Scenario 7E specifically requires detecting late payment after expiration!
         if (locked.getStatus() == ChapaTransaction.Status.FAILED
-                || locked.getStatus() == ChapaTransaction.Status.CANCELLED
-                || locked.getStatus() == ChapaTransaction.Status.EXPIRED) {
+                || locked.getStatus() == ChapaTransaction.Status.CANCELLED) {
             BigDecimal paid = nz(paymentRepository.sumCompletedForSale(locked.getSaleOrderId()));
-            BigDecimal total = saleTotal(locked.getSaleOrderId());
+            BigDecimal total = sale != null ? saleTotal(sale) : saleTotal(locked.getSaleOrderId());
             return new VerifySnapshot(null, null, null, null,
                     ChapaVerificationResult.of(locked, false, true,
                             "Transaction is " + locked.getStatus() + "; no payment recorded",
-                            paid, total.subtract(paid), salePaymentStatus(locked.getSaleOrderId())));
+                            paid, total.subtract(paid),
+                            sale != null ? sale.getPaymentStatus() : salePaymentStatus(locked.getSaleOrderId())));
         }
-        SaleOrder sale = saleOrderRepository.findByIdForUpdate(locked.getSaleOrderId()).orElse(null);
         if (sale == null) {
             throw new ChapaTransactionNotFoundException("Sale not found for transaction");
         }
@@ -527,7 +902,7 @@ public class ChapaPaymentService {
 
     private void recordVerificationUnavailable(String txRef, String reason) {
         chapaTransactionRepository.findByTxRef(txRef).ifPresent(tx -> {
-            tx.setFailureReason(sanitize(reason)); // status stays PENDING; safe retry
+            tx.setFailureReason(sanitize(reason));
             chapaTransactionRepository.save(tx);
         });
     }
@@ -535,28 +910,30 @@ public class ChapaPaymentService {
     private ChapaVerificationResult applyVerification(String txRef, VerifySnapshot snapshot,
                                                        ChapaVerifyResponse verification, User actor,
                                                        String tenant, String settledBy, String source) {
+        // Strict lock order: SaleOrder FIRST, then ChapaTransaction
+        SaleOrder sale = saleOrderRepository.findByIdForUpdate(snapshot.saleOrderId()).orElse(null);
         ChapaTransaction tx = chapaTransactionRepository.findByTxRefForUpdate(txRef)
                 .orElseThrow(() -> new ChapaTransactionNotFoundException("Unknown transaction reference"));
-        // another worker may have settled while we were calling Chapa
+
         if (tx.getStatus() == ChapaTransaction.Status.COMPLETED) {
             BigDecimal paid = nz(paymentRepository.sumCompletedForSale(tx.getSaleOrderId()));
-            BigDecimal total = saleTotal(tx.getSaleOrderId());
+            BigDecimal total = sale != null ? saleTotal(sale) : saleTotal(tx.getSaleOrderId());
             return ChapaVerificationResult.of(tx, true, true, "Transaction already verified; not credited again",
-                    paid, total.subtract(paid), salePaymentStatus(tx.getSaleOrderId()));
+                    paid, total.subtract(paid),
+                    sale != null ? sale.getPaymentStatus() : salePaymentStatus(tx.getSaleOrderId()));
         }
         if (tx.getStatus() == ChapaTransaction.Status.FAILED
-                || tx.getStatus() == ChapaTransaction.Status.CANCELLED
-                || tx.getStatus() == ChapaTransaction.Status.EXPIRED) {
+                || tx.getStatus() == ChapaTransaction.Status.CANCELLED) {
             BigDecimal paid = nz(paymentRepository.sumCompletedForSale(tx.getSaleOrderId()));
-            BigDecimal total = saleTotal(tx.getSaleOrderId());
+            BigDecimal total = sale != null ? saleTotal(sale) : saleTotal(tx.getSaleOrderId());
             return ChapaVerificationResult.of(tx, false, true,
                     "Transaction is " + tx.getStatus() + "; no payment recorded",
-                    paid, total.subtract(paid), salePaymentStatus(tx.getSaleOrderId()));
+                    paid, total.subtract(paid),
+                    sale != null ? sale.getPaymentStatus() : salePaymentStatus(tx.getSaleOrderId()));
         }
         if (!tenant.equals(tx.getTenantId())) {
             throw new ChapaAccessDeniedException("Transaction does not belong to this tenant");
         }
-        SaleOrder sale = saleOrderRepository.findByIdForUpdate(snapshot.saleOrderId()).orElse(null);
         if (sale == null) {
             throw new ChapaTransactionNotFoundException("Sale not found for transaction");
         }
@@ -607,7 +984,16 @@ public class ChapaPaymentService {
                     sale.getPaymentStatus());
         }
 
-        if (!ChapaStatusMapper.isLegalTransition(tx.getStatus(), external)) {
+        boolean lateRecoveryFromExpired = tx.getStatus() == ChapaTransaction.Status.EXPIRED
+                && external == ChapaTransaction.Status.COMPLETED;
+
+        if (!lateRecoveryFromExpired && !ChapaStatusMapper.isLegalTransition(tx.getStatus(), external)) {
+            if (tx.getStatus() == ChapaTransaction.Status.EXPIRED) {
+                BigDecimal paid = nz(paymentRepository.sumCompletedForSale(tx.getSaleOrderId()));
+                return ChapaVerificationResult.of(tx, false, true,
+                        "Transaction is EXPIRED; no payment recorded",
+                        paid, saleTotal(sale).subtract(paid), sale.getPaymentStatus());
+            }
             tx.setFailureReason("Illegal state transition " + tx.getStatus() + "->" + external);
             chapaTransactionRepository.save(tx);
             return ChapaVerificationResult.of(tx, false, false, tx.getFailureReason(),
@@ -621,6 +1007,22 @@ public class ChapaPaymentService {
 
         if (external != ChapaTransaction.Status.COMPLETED) {
             tx.setStatus(external);
+            if (external == ChapaTransaction.Status.FAILED
+                    || external == ChapaTransaction.Status.CANCELLED
+                    || external == ChapaTransaction.Status.EXPIRED) {
+                tx.setInitializationAmbiguous(false);
+                markLinkedPaymentFailed(sale.getId(), txRef, "Chapa status=" + external);
+                if (!hasOtherActivePendingTx(sale.getId(), txRef)
+                        && nz(paymentRepository.sumCompletedForSale(sale.getId())).signum() == 0) {
+                    if (stockReservationService != null) {
+                        String resTarget = external == ChapaTransaction.Status.EXPIRED
+                                ? StockReservation.STATUS_EXPIRED : StockReservation.STATUS_RELEASED;
+                        stockReservationService.releaseReservationsForSale(
+                                sale.getId(), resTarget, "CHAPA_" + external.name(), source, actor);
+                    }
+                    cancelPendingChapaSaleIfUnpaid(sale);
+                }
+            }
             chapaTransactionRepository.save(tx);
             String msg = switch (external) {
                 case FAILED -> "Payment failed at Chapa; no payment recorded";
@@ -628,25 +1030,21 @@ public class ChapaPaymentService {
                 case EXPIRED -> "Payment expired; no payment recorded";
                 case UNKNOWN -> "Unknown transaction status; no payment recorded; safe retry";
                 case PENDING -> "Payment still pending at Chapa; no payment recorded; safe retry";
-                case COMPLETED -> "Payment completed"; // unreachable
+                case COMPLETED -> "Payment completed";
             };
             BigDecimal paid = nz(paymentRepository.sumCompletedForSale(tx.getSaleOrderId()));
             return ChapaVerificationResult.of(tx, false, false, msg, paid,
                     saleTotal(sale).subtract(paid), sale.getPaymentStatus());
         }
 
-        // SUCCESS: payment + sale + chapa status are written in ONE transaction
         return settleCompleted(tx, sale, settledBy, actor, source);
     }
 
     private ChapaVerificationResult settleCompleted(ChapaTransaction tx, SaleOrder sale,
                                                     String settledBy, User actor, String source) {
-        // Defensive re-check under the sale lock: never credit beyond outstanding.
         BigDecimal completed = nz(paymentRepository.sumCompletedForSale(sale.getId()));
         BigDecimal outstanding = nz(sale.getFinalAmount()).subtract(completed);
         if (tx.getAmount().compareTo(outstanding) > 0) {
-            // Chapa says success, but concurrent activity changed the balance.
-            // Never credit more than outstanding; keep pending for manual review.
             tx.setFailureReason(sanitize("Insufficient outstanding at settlement; manual review required"));
             chapaTransactionRepository.save(tx);
             log.error("chapa.settle blocked tx_ref={} amount={} outstanding={}",
@@ -655,19 +1053,58 @@ public class ChapaPaymentService {
                     completed, outstanding, sale.getPaymentStatus());
         }
 
-        com.inventory.backend.model.Payment payment;
+        // Convert stock reservation to permanent inventory deduction (or detect late expiry shortfall)
+        StockReservationService.ConsumptionOutcome stockOutcome = stockReservationService == null
+                ? StockReservationService.ConsumptionOutcome.NO_RESERVATIONS
+                : stockReservationService.consumeReservationsForSale(sale, actor, source);
+
+        if (stockOutcome == StockReservationService.ConsumptionOutcome.STOCK_UNAVAILABLE) {
+            // Scenario 7E: payment succeeded after reservation expired & stock is gone.
+            // Never create negative stock or mark the unfulfilled order PAID.
+            String note = "Payment verified after reservation expiration; required stock is unavailable. Refund or manual resolution required.";
+            Payment reconciliationPayment = financeService.recordPaymentForReconciliation(
+                    sale.getId(),
+                    tx.getAmount(),
+                    tx.getTxRef(),
+                    "Late Chapa payment (stock unavailable) tx_ref=" + tx.getTxRef(),
+                    actor);
+            tx.setStatus(ChapaTransaction.Status.COMPLETED);
+            tx.setInitializationAmbiguous(false);
+            tx.setPaymentId(reconciliationPayment.getId());
+            tx.setSettledBy(settledBy);
+            tx.setSettledAt(LocalDateTime.now());
+            tx.setReconciliationRequired(true);
+            tx.setReconciliationNote(note);
+            chapaTransactionRepository.save(tx);
+
+            auditLogService.log(actor == null ? null : actor.getId(), settledBy,
+                    "CHAPA_LATE_PAYMENT_RECONCILIATION_REQUIRED", "CHAPA_TRANSACTION", String.valueOf(tx.getId()),
+                    "tx_ref=" + tx.getTxRef() + " payment=" + reconciliationPayment.getId()
+                            + " sale=" + sale.getOrderNumber() + " reason=" + note);
+
+            BigDecimal paid = nz(paymentRepository.sumCompletedForSale(sale.getId()));
+            BigDecimal total = saleTotal(sale);
+            return ChapaVerificationResult.of(tx, true, false, note,
+                    paid, total.subtract(paid).max(BigDecimal.ZERO), salePaymentStatus(sale));
+        }
+
+        // If a late payment succeeded and stock WAS re-reserved & consumed, restore sale from CANCELLED -> PENDING before settlement
+        if (stockOutcome == StockReservationService.ConsumptionOutcome.RE_RESERVED_AND_CONSUMED
+                && "CANCELLED".equalsIgnoreCase(sale.getStatus())) {
+            sale.setStatus("PENDING");
+            saleOrderRepository.save(sale);
+        }
+
+        Payment payment;
         try {
             payment = financeService.recordSalePayment(
                     sale.getId(),
                     tx.getAmount(),
                     FinanceService.PAYMENT_METHOD_CHAPA,
-                    tx.getTxRef(),                       // Chapa transaction reference -> externalReference
-                    "Chapa sandbox payment tx_ref=" + tx.getTxRef()
+                    tx.getTxRef(),
+                    "Chapa payment tx_ref=" + tx.getTxRef()
                             + (tx.getChapaReference() == null ? "" : " chapa_ref=" + tx.getChapaReference()));
         } catch (IllegalArgumentException e) {
-            // e.g. outstanding changed concurrently; never credit; keep pending.
-            // Database failures are NOT swallowed: they propagate so the whole
-            // transaction rolls back, keeping chapa + payment + sale consistent.
             tx.setFailureReason(sanitize(e.getMessage()));
             chapaTransactionRepository.save(tx);
             log.error("chapa.settle rejected tx_ref={} reason={}", tx.getTxRef(), e.getMessage());
@@ -676,8 +1113,8 @@ public class ChapaPaymentService {
                     paid, saleTotal(sale).subtract(paid), sale.getPaymentStatus());
         }
 
-        // Atomic exactly-once transition PENDING/UNKNOWN -> COMPLETED.
         tx.setStatus(ChapaTransaction.Status.COMPLETED);
+        tx.setInitializationAmbiguous(false);
         tx.setPaymentId(payment.getId());
         tx.setSettledBy(settledBy);
         tx.setSettledAt(LocalDateTime.now());
@@ -696,36 +1133,66 @@ public class ChapaPaymentService {
                 paid, total.subtract(paid), salePaymentStatus(sale));
     }
 
+    private void markLinkedPaymentFailed(Long saleOrderId, String txRef, String note) {
+        if (saleOrderId == null || txRef == null) {
+            return;
+        }
+        paymentRepository.findFirstBySaleOrderIdAndExternalReference(saleOrderId, txRef)
+                .filter(p -> Payment.STATUS_PENDING.equals(p.getStatus()))
+                .ifPresent(p -> {
+                    p.setStatus(Payment.STATUS_FAILED);
+                    if (note != null) {
+                        p.setNotes(note);
+                    }
+                    paymentRepository.save(p);
+                });
+    }
+
+    private void markAnyPendingChapaPaymentsFailed(Long saleOrderId, String note) {
+        for (Payment p : paymentRepository.findBySaleOrderIdAndStatusOrderByIdAsc(saleOrderId, Payment.STATUS_PENDING)) {
+            if (FinanceService.PAYMENT_METHOD_CHAPA.equalsIgnoreCase(p.getPaymentMethod())) {
+                p.setStatus(Payment.STATUS_FAILED);
+                if (note != null) {
+                    p.setNotes(note);
+                }
+                paymentRepository.save(p);
+            }
+        }
+    }
+
+    private void cancelPendingChapaSaleIfUnpaid(SaleOrder sale) {
+        if (sale != null
+                && "CHAPA".equalsIgnoreCase(sale.getPaymentMethod())
+                && "PENDING".equalsIgnoreCase(sale.getStatus())
+                && nz(paymentRepository.sumCompletedForSale(sale.getId())).signum() == 0) {
+            sale.setStatus("CANCELLED");
+            sale.setPaymentStatus("UNPAID");
+            saleOrderRepository.save(sale);
+        }
+    }
+
+    private boolean hasOtherActivePendingTx(Long saleOrderId, String currentTxRef) {
+        return chapaTransactionRepository.findBySaleOrderIdAndStatus(saleOrderId, ChapaTransaction.Status.PENDING)
+                .stream()
+                .anyMatch(t -> !t.getTxRef().equals(currentTxRef));
+    }
+
     // ------------------------------------------------------------------
     // Webhook (public endpoint; authenticity via signature + server re-verification)
     // ------------------------------------------------------------------
 
-    /**
-     * System-triggered verification (callback / webhook): no authenticated
-     * tenant; the transaction's own tenant is used, actor is system. Nothing
-     * is trusted from the caller beyond the transaction reference.
-     *
-     * <p>No outer transaction is used: {@code verifyAndSettle} manages its own
-     * short transactions so no row lock is held across the Chapa HTTP call.
-     */
     public ChapaVerificationResult verifyAndSettleForSystem(String txRef, String actorName, String source) {
-        ChapaTransaction peek = chapaTransactionRepository.findByTxRef(txRef)
+        // Resolve tenant before establishing TenantContext; system-initiated
+        // reconciliation has no authenticated user, so TenantContext defaults
+        // to "default" which would cause @TenantId filtering to miss
+        // non-default tenants.
+        String tenantId = chapaTransactionRepository.findTenantIdByTxRef(txRef)
                 .orElseThrow(() -> new ChapaTransactionNotFoundException("Unknown transaction reference"));
-        return verifyAndSettle(txRef, null, actorName, peek.getTenantId(), source);
+        return TenantContext.callAs(tenantId, () ->
+                verifyAndSettle(txRef, null, actorName, tenantId, source));
     }
 
-    /**
-     * Processes a signature-verified Chapa webhook. NOT transactional here:
-     * the event row and the settlement are separate transactions so a
-     * duplicate can be acknowledged even when reprocessing fails.
-     *
-     * <p>Nothing in the payload is trusted: only {@code tx_ref} is used to
-     * find the local transaction; settlement re-verifies reference, amount,
-     * currency and status against Chapa's verification API. Payout webhooks
-     * are ignored. Duplicate events are acknowledged without reprocessing.
-     */
     public ChapaWebhookResult processWebhook(ChapaWebhookPayload payload, String eventKey) {
-        // Payout/transfer events are NOT incoming customer payments.
         if (payload == null) {
             return ChapaWebhookResult.ignored("empty payload");
         }
@@ -734,35 +1201,66 @@ public class ChapaPaymentService {
             return ChapaWebhookResult.ignored("payout events are not customer payments");
         }
 
-        // ---- duplicate event detection (database-backed, unique event key) ----
+        String txRef = payload.txRef();
+
+        // Resolve tenant from the transaction BEFORE establishing TenantContext.
+        // Webhook is public (no JWT); TenantContext defaults to "default" which
+        // would cause Hibernate @TenantId filtering to miss non-default tenants.
+        String tenantId = txRef == null || txRef.isBlank() ? null
+                : chapaTransactionRepository.findTenantIdByTxRef(txRef).orElse(null);
+
         if (chapaWebhookEventRepository.existsByEventKey(eventKey)) {
-            markWebhookOnTransaction(payload.txRef(), eventKey,
-                    ChapaTransactionStatus.DUPLICATE_WEBHOOK, null);
+            if (tenantId != null) {
+                TenantContext.runAs(tenantId, () -> markWebhookOnTransaction(
+                        txRef, eventKey, ChapaTransactionStatus.DUPLICATE_WEBHOOK, null));
+            }
             return ChapaWebhookResult.duplicateEvent();
         }
 
-        // claim the event key first (unique constraint backstops concurrent redelivery)
         ChapaWebhookEvent event = new ChapaWebhookEvent();
         event.setEventKey(eventKey);
         event.setEventType(payload.event());
-        event.setTxRef(payload.txRef());
+        event.setTxRef(txRef);
         event.setProcessingStatus(ChapaWebhookEvent.ProcessingStatus.RECEIVED);
         event.setPayloadSummary(sanitizedSummary(payload));
-        try {
-            event = chapaWebhookEventRepository.saveAndFlush(event);
-        } catch (DataIntegrityViolationException e) {
-            return ChapaWebhookResult.duplicateEvent();
-        }
 
-        String txRef = payload.txRef();
         if (txRef == null || txRef.isBlank()) {
             event.setProcessingStatus(ChapaWebhookEvent.ProcessingStatus.PROCESSED);
             event.setProcessedAt(LocalDateTime.now());
             chapaWebhookEventRepository.save(event);
             return ChapaWebhookResult.ignored("no tx_ref");
         }
+        if (tenantId == null) {
+            event.setProcessingStatus(ChapaWebhookEvent.ProcessingStatus.PROCESSED);
+            event.setProcessedAt(LocalDateTime.now());
+            chapaWebhookEventRepository.save(event);
+            return ChapaWebhookResult.ignored("unknown tx_ref");
+        }
 
-        // locate local transaction; unknown references are acknowledged, not leaked
+        return TenantContext.callAs(tenantId, () -> processWebhookInTenant(
+                payload, eventKey, event, txRef));
+    }
+
+    /**
+     * Processes a webhook inside the resolved tenant context. Hibernate
+     * {@code @TenantId} filtering on {@link ChapaTransaction} is active here,
+     * so all queries are automatically scoped to the correct tenant.
+     */
+    private ChapaWebhookResult processWebhookInTenant(ChapaWebhookPayload payload, String eventKey,
+                                                      ChapaWebhookEvent event, String txRef) {
+        final ChapaWebhookEvent saved;
+        try {
+            saved = chapaWebhookEventRepository.saveAndFlush(event);
+        } catch (DataIntegrityViolationException e) {
+            // A concurrent delivery persisted the same event key first.
+            markWebhookOnTransaction(txRef, eventKey, ChapaTransactionStatus.DUPLICATE_WEBHOOK, null);
+            return ChapaWebhookResult.duplicateEvent();
+        }
+        return processSavedWebhookEvent(payload, eventKey, saved, txRef);
+    }
+
+    private ChapaWebhookResult processSavedWebhookEvent(ChapaWebhookPayload payload, String eventKey,
+                                                        ChapaWebhookEvent event, String txRef) {
         var existing = chapaTransactionRepository.findByTxRef(txRef);
         if (existing.isEmpty()) {
             event.setProcessingStatus(ChapaWebhookEvent.ProcessingStatus.PROCESSED);
@@ -775,10 +1273,9 @@ public class ChapaPaymentService {
         markWebhookOnTransaction(txRef, eventKey, ChapaTransactionStatus.RECEIVED_WEBHOOK, null);
 
         try {
-            // tenant taken from OUR record, never from the payload; nothing trusted
             ChapaVerificationResult result = verifyAndSettle(
                     txRef, null, "system-webhook", tx.getTenantId(), "webhook");
-                event.setProcessingStatus(ChapaWebhookEvent.ProcessingStatus.PROCESSED);
+            event.setProcessingStatus(ChapaWebhookEvent.ProcessingStatus.PROCESSED);
             event.setProcessedAt(LocalDateTime.now());
             chapaWebhookEventRepository.save(event);
             markWebhookOnTransaction(txRef, eventKey, ChapaTransactionStatus.PROCESSED_WEBHOOK, null);
@@ -786,14 +1283,11 @@ public class ChapaPaymentService {
                     txRef, result.status(), result.verified());
             return ChapaWebhookResult.processed();
         } catch (ChapaVerificationUnavailableException e) {
-            // Chapa verification temporarily down: do NOT acknowledge as done;
-            // leave pending; safe retry by Chapa (200 would stop retries).
             event.setProcessingStatus(ChapaWebhookEvent.ProcessingStatus.ERROR);
             event.setError(sanitize(e.getMessage()));
             event.setProcessedAt(LocalDateTime.now());
             chapaWebhookEventRepository.save(event);
             markWebhookOnTransaction(txRef, eventKey, ChapaTransactionStatus.WEBHOOK_ERROR, sanitize(e.getMessage()));
-            // event key retained so Chapa's retry is recognized... release it for retry:
             chapaWebhookEventRepository.delete(event);
             chapaWebhookEventRepository.flush();
             throw e;
@@ -803,13 +1297,10 @@ public class ChapaPaymentService {
             event.setProcessedAt(LocalDateTime.now());
             chapaWebhookEventRepository.save(event);
             markWebhookOnTransaction(txRef, eventKey, ChapaTransactionStatus.WEBHOOK_ERROR, sanitize(e.getMessage()));
-            // Acknowledge receipt to stop infinite retries, but never report the
-            // event as successfully processed when it was not safely handled.
             return ChapaWebhookResult.failed(sanitize(e.getMessage()));
         }
     }
 
-    /** Webhook status constants for chapa_transactions.webhook_status. */
     public static final class ChapaTransactionStatus {
         public static final String NOT_RECEIVED = "NOT_RECEIVED";
         public static final String RECEIVED_WEBHOOK = "RECEIVED";
@@ -834,7 +1325,6 @@ public class ChapaPaymentService {
             event.setProcessedAt(LocalDateTime.now());
             chapaWebhookEventRepository.save(event);
         } catch (DataIntegrityViolationException ignored) {
-            // already recorded; nothing sensitive is leaked
         }
     }
 
@@ -854,11 +1344,6 @@ public class ChapaPaymentService {
         });
     }
 
-    /**
-     * Deterministic event key. Chapa's standard transaction webhook carries no
-     * explicit event id, so we derive one from the event's stable fields; a
-     * redelivery of the same event yields the same key (unique in the DB).
-     */
     public static String webhookEventKey(ChapaWebhookPayload p) {
         if (p == null) return sha256Hex("empty");
         String canonical = String.join("|",
@@ -877,7 +1362,6 @@ public class ChapaPaymentService {
         }
     }
 
-    /** Sanitized summary; no secrets, card data, or full customer PII. */
     private static String sanitizedSummary(ChapaWebhookPayload p) {
         if (p == null) return null;
         String summary = "event=" + nz(p.event()) + " type=" + nz(p.type())
@@ -891,7 +1375,6 @@ public class ChapaPaymentService {
     // Read API
     // ------------------------------------------------------------------
 
-    @Transactional(readOnly = true)
     public ChapaTransaction getTransaction(String txRef, String tenantId) {
         ChapaTransaction tx = chapaTransactionRepository.findByTxRef(txRef)
                 .orElseThrow(() -> new ChapaTransactionNotFoundException("Unknown transaction reference"));
@@ -902,15 +1385,12 @@ public class ChapaPaymentService {
         return tx;
     }
 
-    @Transactional(readOnly = true)
     public List<ChapaTransaction> listForSale(Long saleOrderId, String tenantId) {
         String tenant = tenantId == null || tenantId.isBlank() ? "default" : tenantId;
         return chapaTransactionRepository.findBySaleOrderIdAndStatus(saleOrderId, ChapaTransaction.Status.PENDING)
                 .stream().filter(t -> tenant.equals(t.getTenantId())).toList();
     }
 
-    /** Completed Chapa transactions for a sale (used to select a refundable payment). */
-    @Transactional(readOnly = true)
     public List<ChapaTransaction> listCompletedForSale(Long saleOrderId, String tenantId) {
         String tenant = tenantId == null || tenantId.isBlank() ? "default" : tenantId;
         return chapaTransactionRepository.findBySaleOrderIdAndStatus(saleOrderId, ChapaTransaction.Status.COMPLETED)
@@ -942,11 +1422,9 @@ public class ChapaPaymentService {
         if (command == null || command.saleOrderId() == null) {
             throw new ChapaPaymentException("saleOrderId is required");
         }
-        // amount normalized + validated here; outstanding checked under lock
         normalizedAmount(command.amount());
     }
 
-    /** Positive, at most 2 decimal places, bounded. */
     public static BigDecimal normalizedAmount(BigDecimal amount) {
         if (amount == null) {
             throw new ChapaPaymentException("A positive amount is required");
@@ -973,9 +1451,7 @@ public class ChapaPaymentService {
         }
     }
 
-    /** Tenant + permitted-branch check; throws on violation. */
     public void requireSaleAccessible(User actor, SaleOrder sale, String tenant) {
-        // tenant/organization ownership
         String saleTenant = sale.getCreatedBy() == null
                 || sale.getCreatedBy().getTenantId() == null
                 || sale.getCreatedBy().getTenantId().isBlank()
@@ -992,7 +1468,6 @@ public class ChapaPaymentService {
         }
     }
 
-    /** Permitted branch: unassigned staff or matching warehouse/branch, or wide readers. */
     public boolean isBranchPermitted(User actor, SaleOrder sale) {
         String selectedBranchId = com.inventory.backend.tenant.BranchContext.getCurrentBranchId();
         if (selectedBranchId != null && sale.getBranch() != null
@@ -1010,7 +1485,7 @@ public class ChapaPaymentService {
         String assignedWarehouse = firstNonBlank(actor.getWarehouse(), null);
         String assignedBranch = firstNonBlank(actor.getBranch(), null);
         if (assignedWarehouse == null && assignedBranch == null) {
-            return true; // staff not restricted to a specific branch
+            return true;
         }
         String warehouseName = warehouse.getName();
         String warehouseId = String.valueOf(warehouse.getId());
@@ -1019,7 +1494,6 @@ public class ChapaPaymentService {
     }
 
     public boolean hasAuthority(User actor, String authority) {
-        // User-level check via effective permissions + role
         if (actor.getRole() != null && ("SUPER_ADMIN".equalsIgnoreCase(actor.getRole().getName())
                 || authority.equalsIgnoreCase(actor.getRole().getName()))) {
             return true;
@@ -1032,7 +1506,6 @@ public class ChapaPaymentService {
         return a != null && b != null && a.trim().equalsIgnoreCase(b.trim());
     }
 
-    /** Server-generated, unpredictable, unique-per-database transaction reference. */
     public String generateTxRef() {
         byte[] random = new byte[16];
         String txRef;
@@ -1047,7 +1520,6 @@ public class ChapaPaymentService {
         return properties.getCallbackUrl();
     }
 
-    /** Append our tx_ref to the return URL; never an open redirect. */
     private String returnUrlFor(String txRef) {
         String base = properties.getReturnUrl();
         if (base == null || base.isBlank()) {
@@ -1064,16 +1536,29 @@ public class ChapaPaymentService {
         String trimmed = fullName.trim().replaceAll("\\s+", " ");
         int idx = trimmed.indexOf(' ');
         if (idx < 0) {
-            return new String[]{trimmed, trimmed}; // single name; satisfy Chapa's two required fields
+            return new String[]{trimmed, null};
         }
         return new String[]{trimmed.substring(0, idx), trimmed.substring(idx + 1)};
     }
 
-    private static String normalizePhone(String phone) {
+    static String normalizePhone(String phone) {
         if (phone == null || phone.isBlank()) {
-            return null; // optional per Chapa
+            return null;
         }
-        return phone.trim();
+        String value = phone.trim();
+        String digits = value.replaceAll("[\\s()\\-]", "");
+        if (digits.startsWith("+")) {
+            digits = digits.substring(1);
+        }
+        if (digits.startsWith("251") && digits.length() == 12) {
+            digits = "0" + digits.substring(3);
+        }
+        if (!digits.matches("0[79]\\d{8}")) {
+            throw new ChapaPaymentException(
+                    "Enter a valid Ethiopian mobile number: 09XXXXXXXX, 07XXXXXXXX, or +251 followed by 9/7XXXXXXXX.");
+        }
+        // Chapa's hosted-checkout contract documents the local 10-digit form.
+        return digits;
     }
 
     private static String firstNonBlank(String a, String b) {
@@ -1110,7 +1595,6 @@ public class ChapaPaymentService {
         return actor == null ? "system" : actor.getUsername();
     }
 
-    /** Strip anything that could leak secrets; bound length. */
     public static String sanitize(String message) {
         if (message == null) return null;
         String cleaned = message
@@ -1120,7 +1604,6 @@ public class ChapaPaymentService {
         return cleaned.length() > 480 ? cleaned.substring(0, 480) : cleaned;
     }
 
-    /** Actor name from security context (for webhook/system callers use "system"). */
     public static String currentActorName() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || auth.getName() == null || "anonymousUser".equals(auth.getName())) {
@@ -1129,14 +1612,9 @@ public class ChapaPaymentService {
         return auth.getName();
     }
 
-    /** Tenant from StockFlow's TenantContext. */
     public static String currentTenant() {
         return TenantContext.getCurrentTenantId();
     }
-
-    // ------------------------------------------------------------------
-    // Command
-    // ------------------------------------------------------------------
 
     public record ChapaInitializeCommand(
             Long saleOrderId,
@@ -1150,6 +1628,3 @@ public class ChapaPaymentService {
     ) {
     }
 }
-
-
-

@@ -130,7 +130,7 @@ export default function ChatbotWidget() {
                     : profile.badgeLabel}
                 </Badge>
               </div>
-              <p className="mt-1 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-1 line-clamp-2 text-xs text-gray-500 dark:text-gray-500">
                 {activeMode === 'customer' && user
                   ? 'Helping a customer look up an order or product.'
                   : profile.subtitle}
@@ -143,7 +143,7 @@ export default function ChatbotWidget() {
                   onClick={() => setOpen(false)}
                   title="Open full page"
                   aria-label="Open full chatbot page"
-                  className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-200/70 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+                  className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-200/70 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200"
                 >
                   <ExternalLink size={15} />
                 </Link>
@@ -152,7 +152,7 @@ export default function ChatbotWidget() {
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close chatbot"
-                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-200/70 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+                className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-200/70 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200"
               >
                 <X size={16} />
               </button>
@@ -162,7 +162,7 @@ export default function ChatbotWidget() {
           {/* ── Body ───────────────────────────────────────────────────── */}
           <div className="flex min-h-0 flex-1 flex-col p-3">
             {authLoading ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-500">
                 <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
                 <span>Checking your role…</span>
               </div>
@@ -367,7 +367,7 @@ function StaffWidgetChat({
               className={`rounded-md px-1.5 py-0.5 text-[11px] ${
                 period === preset.key
                   ? 'bg-blue-600 text-white'
-                  : 'text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-700/50'
+                  : 'text-gray-500 hover:bg-gray-50 dark:text-gray-500 dark:hover:bg-gray-700/50'
               }`}
             >
               {COMPACT_PERIOD_LABELS[preset.key]}
@@ -399,7 +399,7 @@ function StaffWidgetChat({
           className="max-h-36 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-1.5 dark:border-gray-700 dark:bg-gray-900/50"
         >
           {(conversations.data ?? []).length === 0 ? (
-            <p className="px-2 py-1 text-xs text-gray-400">
+            <p className="px-2 py-1 text-xs text-gray-500">
               No conversations yet. Ask a question to start one.
             </p>
           ) : (
@@ -424,7 +424,7 @@ function StaffWidgetChat({
                     type="button"
                     onClick={() => void removeConversation(conversation.id)}
                     aria-label={`Delete conversation ${conversation.id}`}
-                    className="rounded p-0.5 text-gray-400 hover:text-red-600"
+                    className="rounded p-0.5 text-gray-500 hover:text-red-600"
                   >
                     <Trash2 size={12} />
                   </button>
@@ -724,7 +724,7 @@ function CustomerWidgetChat({
           </button>
         </form>
 
-        <div className="flex items-center justify-between border-t border-gray-200 pt-2.5 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
+        <div className="flex items-center justify-between border-t border-gray-200 pt-2.5 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-500">
           {isStaffVisitor ? (
             <button
               type="button"
@@ -761,7 +761,7 @@ function CustomerWidgetChat({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
-        <span className="truncate text-gray-500 dark:text-gray-400">
+        <span className="truncate text-gray-500 dark:text-gray-500">
           {session.customerName}
         </span>
         <div className="flex items-center gap-1">
@@ -806,7 +806,7 @@ function CustomerWidgetChat({
           className="max-h-36 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-1.5 dark:border-gray-700 dark:bg-gray-900/50"
         >
           {conversations.length === 0 ? (
-            <p className="px-2 py-1 text-xs text-gray-400">
+            <p className="px-2 py-1 text-xs text-gray-500">
               No conversations yet.
             </p>
           ) : (
@@ -826,7 +826,7 @@ function CustomerWidgetChat({
                   type="button"
                   onClick={() => void removeConversation(conversation.id)}
                   aria-label={`Delete conversation ${conversation.id}`}
-                  className="rounded p-0.5 text-gray-400 hover:text-red-600"
+                  className="rounded p-0.5 text-gray-500 hover:text-red-600"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -904,7 +904,7 @@ function RestrictedRolePanel({
 
         {links.length > 0 && (
           <div>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
               Quick shortcuts for your role
             </p>
             <div className="grid grid-cols-1 gap-1.5">
@@ -916,7 +916,7 @@ function RestrictedRolePanel({
                   className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-700/50"
                 >
                   <span>{link.label}</span>
-                  <ExternalLink size={13} className="text-gray-400" />
+                  <ExternalLink size={13} className="text-gray-500" />
                 </Link>
               ))}
             </div>

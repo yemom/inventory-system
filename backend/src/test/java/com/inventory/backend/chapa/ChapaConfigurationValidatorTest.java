@@ -42,6 +42,13 @@ class ChapaConfigurationValidatorTest {
     }
 
     @Test
+    void dashboardPrivateTestKey_isAcceptedInSandbox() {
+        ChapaProperties p = sandboxProps();
+        p.setSecretKey(ChapaProperties.TEST_PRIVATE_KEY_PREFIX + "test-key");
+        assertTrue(validator(p, "test").validate().isEmpty());
+    }
+
+    @Test
     void missingSecretKey_fails() {
         ChapaProperties p = sandboxProps();
         p.setSecretKey("");
@@ -99,6 +106,15 @@ class ChapaConfigurationValidatorTest {
         p.setSecretKey("CHASECK-fakelivekey");
         assertTrue(validator(p, "prod").validate().isEmpty());
         assertTrue(validator(p, "chapa-live").validate().isEmpty());
+    }
+
+    @Test
+    void liveMode_rejectsDashboardTestPrivateKey() {
+        ChapaProperties p = sandboxProps();
+        p.setMode(ChapaProperties.MODE_LIVE);
+        p.setSecretKey(ChapaProperties.TEST_PRIVATE_KEY_PREFIX + "test-key");
+        assertTrue(validator(p, "prod").validate().stream()
+                .anyMatch(s -> s.contains("not a test key")));
     }
 
     @Test

@@ -85,11 +85,11 @@ export default function ModelEvaluationPage() {
       ) : (data ?? []).length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center">
-            <Sparkles size={20} className="mx-auto text-gray-400 mb-2" />
-            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
+            <Sparkles size={20} className="mx-auto text-gray-500 mb-2" />
+            <p className="text-sm font-medium text-gray-600 dark:text-gray-500">
               No model has been trained yet
             </p>
-            <p className="mt-1 text-xs text-gray-400 max-w-md mx-auto">
+            <p className="mt-1 text-xs text-gray-500 max-w-md mx-auto">
               A model is trained the first time a forecast is requested with
               enough recorded history behind it. Until then the system says so
               rather than producing a number from almost nothing.
@@ -155,7 +155,7 @@ export default function ModelEvaluationPage() {
                             ? `${model.mapePercent}%`
                             : '—'}
                         </td>
-                        <td className="px-4 py-2.5 text-xs text-gray-400">
+                        <td className="px-4 py-2.5 text-xs text-gray-500">
                           {formatDateTime(String(model.trainedAt))}
                         </td>
                       </tr>

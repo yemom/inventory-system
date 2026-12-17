@@ -49,7 +49,7 @@ const PasswordStrength = ({ password }: { password: string }) => {
       <div className="flex items-center justify-between">
         <div className="flex gap-3 flex-wrap">
           {checks.map(c => (
-            <span key={c.key} className={`flex items-center gap-1 text-xs ${c.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400'}`}>
+            <span key={c.key} className={`flex items-center gap-1 text-xs ${c.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500'}`}>
               <CheckCircle2 size={11} className={c.ok ? 'opacity-100' : 'opacity-30'} />
               {t(c.key)}
             </span>
@@ -148,7 +148,7 @@ export default function SignupPage() {
             <CheckCircle2 className="text-emerald-600 dark:text-emerald-400" size={34} />
           </div>
           <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('authentication.accountCreated')}</h2>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">{t('authentication.registrationSuccess')}</p>
+          <p className="text-gray-500 dark:text-gray-500 text-sm mb-6">{t('authentication.registrationSuccess')}</p>
           <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-1.5">
             <div className="bg-emerald-500 h-1.5 rounded-full animate-[width_2s_linear]" style={{ width: '100%', transition: 'width 2s linear' }} />
           </div>
@@ -210,7 +210,7 @@ export default function SignupPage() {
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8">
             <div className="mb-7">
               <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">{t('authentication.createAccount')}</h1>
-                  <p className="text-gray-500 dark:text-gray-400 text-sm">{t('authentication.fillDetails')}</p>
+                  <p className="text-gray-500 dark:text-gray-500 text-sm">{t('authentication.fillDetails')}</p>
             </div>
 
             {serverError && (
@@ -225,7 +225,7 @@ export default function SignupPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.fullName')}</label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"><User size={16} /></span>
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500"><User size={16} /></span>
                   <input
                     type="text"
                     placeholder={t('authentication.fullNamePlaceholder')}
@@ -241,7 +241,7 @@ export default function SignupPage() {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.email')}</label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"><Mail size={16} /></span>
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500"><Mail size={16} /></span>
                     <input
                       type="email"
                       placeholder="you@company.com"
@@ -254,7 +254,7 @@ export default function SignupPage() {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.phone')}</label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"><Phone size={16} /></span>
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500"><Phone size={16} /></span>
                     <input
                       type="tel"
                       placeholder="+251 91 234 5678"
@@ -270,7 +270,7 @@ export default function SignupPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.username')}</label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 font-mono text-sm">@</span>
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 font-mono text-sm">@</span>
                   <input
                     type="text"
                     placeholder="your_username"
@@ -285,14 +285,14 @@ export default function SignupPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.password')}</label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"><Lock size={16} /></span>
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500"><Lock size={16} /></span>
                   <input
                     type={showPassword ? 'text' : 'password'}
                     placeholder={t('authentication.createStrongPassword')}
                     {...register('password')}
                     className={`w-full pl-10 pr-11 py-2.5 rounded-xl border text-sm bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition ${errors.password ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                   />
-                  <button type="button" aria-label={showPassword ? t('authentication.hidePassword') : t('authentication.showPassword')} onClick={() => setShowPassword(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  <button type="button" aria-label={showPassword ? t('authentication.hidePassword') : t('authentication.showPassword')} onClick={() => setShowPassword(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600">
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
@@ -304,14 +304,14 @@ export default function SignupPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('authentication.confirmPassword')}</label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"><Lock size={16} /></span>
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500"><Lock size={16} /></span>
                   <input
                     type={showConfirm ? 'text' : 'password'}
                     placeholder={t('authentication.repeatPassword')}
                     {...register('confirmPassword')}
                     className={`w-full pl-10 pr-11 py-2.5 rounded-xl border text-sm bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition ${errors.confirmPassword ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'}`}
                   />
-                  <button type="button" aria-label={showConfirm ? t('authentication.hidePassword') : t('authentication.showPassword')} onClick={() => setShowConfirm(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  <button type="button" aria-label={showConfirm ? t('authentication.hidePassword') : t('authentication.showPassword')} onClick={() => setShowConfirm(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600">
                     {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
@@ -326,7 +326,7 @@ export default function SignupPage() {
                   {...register('agreeToTerms')}
                   className="mt-0.5 w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                 />
-                <label htmlFor="terms" className="text-sm text-gray-600 dark:text-gray-400">
+                <label htmlFor="terms" className="text-sm text-gray-600 dark:text-gray-500">
                   {t('authentication.termsIntro')}{' '}
                   <Link href="/terms" className="text-blue-600 hover:underline font-medium">{t('authentication.terms')}</Link>{' '}
                   {t('authentication.and')}{' '}
@@ -355,14 +355,14 @@ export default function SignupPage() {
               </button>
             </form>
 
-            <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
+            <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-500">
               {t('authentication.alreadyAccount')}{' '}
               <Link href="/login" className="text-blue-600 hover:text-blue-700 dark:text-blue-400 font-semibold">
                 {t('authentication.signIn')}
               </Link>
             </p>
           </div>
-          <p className="mt-6 text-center text-xs text-gray-400 dark:text-gray-600">
+          <p className="mt-6 text-center text-xs text-gray-500 dark:text-gray-600">
             © {new Date().getFullYear()} StockFlow. All rights reserved.
           </p>
         </div>
