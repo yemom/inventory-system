@@ -178,14 +178,39 @@ const ROLE_PROFILES: Record<Role, RoleChatProfile> = {
   },
   CASHIER: {
     title: 'Cashier Assistant',
-    subtitle: 'Staff AI Assistant is restricted for Cashiers; jump to your till tools or customer support.',
+    subtitle: 'Answers from live records scoped to your role permissions.',
     badgeLabel: 'Cashier',
-    badgeVariant: 'warning',
-    placeholder: 'Ask about products or sales…',
+    badgeVariant: 'info',
+    placeholder: 'Ask about products, your sales or stock at the till…',
     quickLinks: [
+      { label: 'Full Assistant', href: '/assistant', anyOf: ['AI_ASSISTANT_USE'] },
       { label: 'New Sale / POS', href: '/sales/pos', anyOf: ['SALE_CREATE'] },
       { label: 'Sales Orders', href: '/sales', anyOf: ['SALE_READ'] },
       { label: 'Customers', href: '/customers', anyOf: ['CUSTOMER_READ', 'CUSTOMER_CREATE'] },
+    ],
+  },
+  HR: {
+    title: 'HR Assistant',
+    subtitle: 'Workforce, payroll and leave insights from live records.',
+    badgeLabel: 'Human Resources',
+    badgeVariant: 'success',
+    placeholder: 'Ask about payroll, leave, attendance or staff…',
+    quickLinks: [
+      { label: 'Full Assistant', href: '/assistant', anyOf: ['AI_ASSISTANT_USE'] },
+      { label: 'Human Resources', href: '/hr', anyOf: ['STAFF_VIEW', 'USER_READ', 'PAYROLL_SUMMARY_VIEW'] },
+      { label: 'Payroll', href: '/payroll', anyOf: ['PAYROLL_SUMMARY_VIEW'] },
+    ],
+  },
+  MANUFACTURING: {
+    title: 'Manufacturing Assistant',
+    subtitle: 'Production orders, bills of materials and component stock.',
+    badgeLabel: 'Manufacturing',
+    badgeVariant: 'info',
+    placeholder: 'Ask about production, BOMs or component stock…',
+    quickLinks: [
+      { label: 'Full Assistant', href: '/assistant', anyOf: ['AI_ASSISTANT_USE'] },
+      { label: 'Manufacturing', href: '/manufacturing', anyOf: ['INVENTORY_READ'] },
+      { label: 'Stock Overview', href: '/inventory', anyOf: ['INVENTORY_READ'] },
     ],
   },
   INVENTORY_STAFF: {

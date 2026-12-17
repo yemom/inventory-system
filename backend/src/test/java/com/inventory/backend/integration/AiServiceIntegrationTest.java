@@ -680,6 +680,26 @@ class AiServiceIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    @DisplayName("a cashier's assistant is enabled, and profit stays out of reach")
+    void cashierAssistantIsEnabledButFinanceIsStillRefused() throws Exception {
+        String cashier = tokenForRole("CASHIER");
+
+        // AI_ASSISTANT_USE is part of the cashier role now: the chatbot is a
+        // read-only till helper. The capability endpoint is the cheapest proof
+        // that the role-based chat is active end to end.
+        mockMvc.perform(get("/api/v1/ai/assistant/capabilities")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cashier))
+                .andExpect(status().isOk());
+
+        // ...and it is still not a way to reach figures the till may not read.
+        mockMvc.perform(post("/api/v1/ai/assistant")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + cashier)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"What was my gross profit last month?\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("a supervisor may use the assistant but is refused the profit figures")
     void profitIsRefusedWithoutProfitPermission() throws Exception {
         String supervisor = tokenForRole("SUPERVISOR");

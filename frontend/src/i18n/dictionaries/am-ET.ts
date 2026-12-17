@@ -13,6 +13,7 @@ export const amET: Dictionary = {
     draft: 'ረቂቅ', processing: 'በሂደት ላይ', roleSuperAdmin: 'ዋና አስተዳዳሪ',
     roleManager: 'አስተዳዳሪ', roleSupervisor: 'ተቆጣጣሪ', roleStorekeeper: 'የመጋዘን ሰራተኛ',
     roleInventoryStaff: 'የእቃ ሰራተኛ', roleCashier: 'ገንዘብ ተቀባይ', roleAccountant: 'የሂሳብ ሰራተኛ',
+    roleHr: 'የሰው ኃይል', roleManufacturing: 'ማምረት',
     breadcrumb: 'የገጽ መንገድ', switchToLight: 'ወደ ብርሃን ገጽታ ቀይር',
     switchToDark: 'ወደ ጨለማ ገጽታ ቀይር', dismissNotification: 'ማሳወቂያውን ዝጋ',
     noData: 'ምንም ውሂብ የለም', language: 'ቋንቋ', noRecords: 'ምንም መዝገብ አልተገኘም',

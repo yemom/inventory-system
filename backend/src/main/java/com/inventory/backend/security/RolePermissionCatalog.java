@@ -45,6 +45,8 @@ public final class RolePermissionCatalog {
     public static final String CASHIER = "CASHIER";
     public static final String INVENTORY_STAFF = "INVENTORY_STAFF";
     public static final String ACCOUNTANT = "ACCOUNTANT";
+    public static final String HR = "HR";
+    public static final String MANUFACTURING = "MANUFACTURING";
 
     /** @deprecated legacy name for {@link #INVENTORY_STAFF}; kept only for existing rows. */
     @Deprecated(forRemoval = true)
@@ -62,8 +64,8 @@ public final class RolePermissionCatalog {
      * — that is the privilege-escalation boundary.
      */
     private static final Map<String, Set<String>> ASSIGNABLE_ROLES = Map.of(
-            SUPER_ADMIN, orderedSet(MANAGER, SUPERVISOR, CASHIER, INVENTORY_STAFF, ACCOUNTANT),
-            MANAGER, orderedSet(SUPERVISOR, CASHIER, INVENTORY_STAFF));
+            SUPER_ADMIN, orderedSet(MANAGER, SUPERVISOR, CASHIER, INVENTORY_STAFF, ACCOUNTANT, HR, MANUFACTURING),
+            MANAGER, orderedSet(SUPERVISOR, CASHIER, INVENTORY_STAFF, HR, MANUFACTURING));
 
     /** Every permission that exists, so {@code DataInitializer} creates the rows. */
     public static final List<String> ALL_PERMISSIONS = List.of(
@@ -249,6 +251,12 @@ public final class RolePermissionCatalog {
             "CUSTOMER_CREATE", "CUSTOMER_READ", "CUSTOMER_UPDATE",
             "PAYMENT_CREATE", "PAYMENT_READ",
 
+            // The in-app assistant is enabled for the till. It is read-only, and
+            // the assistant checks the permission of each resolved question, so
+            // granting it cannot surface profit or other reports the cashier
+            // does not hold.
+            "AI_ASSISTANT_USE",
+
             // Deliberately NOT granted: PRODUCT_CREATE / PRODUCT_UPDATE /
             // PRODUCT_DEACTIVATE, INVENTORY_ADJUST, SALES_REPORT_VIEW, REPORT_VIEW,
             // SALE_VOID_APPROVE / SALE_REFUND_APPROVE — a void or refund must be
@@ -312,6 +320,42 @@ public final class RolePermissionCatalog {
             "AI_INSIGHT_VIEW", "AI_FORECAST_VIEW", "AI_ASSISTANT_USE",
             "AI_MODEL_VIEW", "AI_QUERY_LOG_VIEW");
 
+    /**
+     * Human-resources role: workforce records and payroll preparation.
+     *
+     * <p>Payroll processing is included because that is the HR desk's work, but
+     * finalization still refuses to run until the statutory rules are verified,
+     * and every figure remains subject to the same accounting integration as a
+     * Manager's. Staff creation is included so HR can onboard employees; role
+     * assignment remains bounded by {@code RoleGrantPolicy}.
+     */
+    private static final Set<String> HR_PERMISSIONS = orderedSet(
+            "DASHBOARD_VIEW",
+            "USER_READ", "STAFF_VIEW", "STAFF_CREATE", "STAFF_UPDATE",
+            "PAYROLL_SUMMARY_VIEW", "PAYROLL_DETAIL_VIEW", "PAYROLL_PROCESS", "PAYROLL_FINALIZE",
+            "PAYSLIP_VIEW",
+            "TAX_DASHBOARD_VIEW", "TAX_RULE_VIEW",
+            "COMPLIANCE_VIEW",
+            "AI_ASSISTANT_USE");
+
+    /**
+     * Manufacturing role: runs bills of materials and production orders.
+     *
+     * <p>Production completion consumes component stock and receives finished
+     * goods through the same stock ledger as any other movement, and the
+     * manufacturing endpoints are guarded by inventory read/adjust authorities,
+     * so those are exactly the permissions granted here. No sales or financial
+     * reporting is included.
+     */
+    private static final Set<String> MANUFACTURING_PERMISSIONS = orderedSet(
+            "DASHBOARD_VIEW",
+            "PRODUCT_READ",
+            "INVENTORY_READ", "INVENTORY_RECEIVE", "INVENTORY_ADJUST", "INVENTORY_TRANSFER",
+            "STOCK_MOVEMENT_READ",
+            "WAREHOUSE_READ",
+            "LOW_STOCK_REPORT_VIEW",
+            "AI_FORECAST_VIEW");
+
     private static final Map<String, Set<String>> MATRIX = buildMatrix();
 
     private static Map<String, Set<String>> buildMatrix() {
@@ -323,6 +367,8 @@ public final class RolePermissionCatalog {
         matrix.put(CASHIER, CASHIER_PERMISSIONS);
         matrix.put(INVENTORY_STAFF, INVENTORY_STAFF_PERMISSIONS);
         matrix.put(ACCOUNTANT, merge(ACCOUNTANT_PERMISSIONS, ACCOUNTANT_AI_PERMISSIONS));
+        matrix.put(HR, HR_PERMISSIONS);
+        matrix.put(MANUFACTURING, MANUFACTURING_PERMISSIONS);
         return Map.copyOf(matrix);
     }
 
@@ -392,6 +438,8 @@ public final class RolePermissionCatalog {
             case CASHIER -> "POS and sales";
             case INVENTORY_STAFF -> "Inventory staff operations";
             case ACCOUNTANT -> "Financial reports";
+            case HR -> "Human resources and payroll";
+            case MANUFACTURING -> "Production and bill of materials";
             case STOREKEEPER -> "Deprecated: renamed to Inventory Staff";
             default -> roleName;
         };
@@ -399,7 +447,7 @@ public final class RolePermissionCatalog {
 
     /** Every role that {@code DataInitializer} should keep up to date. */
     public static List<String> managedRoles() {
-        return List.of(SUPER_ADMIN, MANAGER, SUPERVISOR, CASHIER, INVENTORY_STAFF, ACCOUNTANT, STOREKEEPER);
+        return List.of(SUPER_ADMIN, MANAGER, SUPERVISOR, CASHIER, INVENTORY_STAFF, ACCOUNTANT, HR, MANUFACTURING, STOREKEEPER);
     }
 
     private static Set<String> orderedSet(String... values) {

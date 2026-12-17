@@ -152,6 +152,8 @@ The backend owns all business rules and financial arithmetic; the frontend is no
 | **Cashier** | Sells at the POS | Continuous | Own sales only; no approving own void/refund; no financial reports |
 | **Inventory Staff** | Receives, transfers, counts stock | Daily | No selling; no sales/financial reports; adjustments go to approval |
 | **Accountant** (legacy, not assignable) | Financial reporting | Occasional | Retained for existing accounts only |
+| **HR** | Workforce records and payroll preparation | Daily | No selling, no journal posting, no system settings |
+| **Manufacturing** | Production orders and bills of materials | Daily | No selling, no financial reporting |
 | **Storekeeper** (deprecated alias of Inventory Staff) | Stock operations | Occasional | Same permissions as Inventory Staff |
 | **Customer** (chatbot only) | Receipt-holding customer asking support questions | Occasional | Token-scoped session; no staff data |
 

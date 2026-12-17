@@ -81,18 +81,16 @@ public class DataInitializer implements CommandLineRunner {
         //    PRODUCT_UPDATE / PRODUCT_DEACTIVATE and CASHIER into holding
         //    SALES_REPORT_VIEW - permissions no endpoint should ever have given them.
         Role adminRole = ensureRole(RolePermissionCatalog.SUPER_ADMIN, allPermissions);
-        // ensureRole persists as a side effect, so the remaining roles are called
-        // for that reason alone; only the super admin entity is needed below.
-        ensureRole(RolePermissionCatalog.MANAGER, allPermissions);
-        ensureRole(RolePermissionCatalog.SUPERVISOR, allPermissions);
-        ensureRole(RolePermissionCatalog.INVENTORY_STAFF, allPermissions);
-        ensureRole(RolePermissionCatalog.CASHIER, allPermissions);
-        ensureRole(RolePermissionCatalog.ACCOUNTANT, allPermissions);
-
-        // Legacy row: STOREKEEPER predates the rename to INVENTORY_STAFF. It gets
-        // the same permissions so existing accounts keep working, but it is not in
-        // the assignable set, so no new account is ever created with it.
-        ensureRole(RolePermissionCatalog.STOREKEEPER, allPermissions);
+        // Every other managed role is seeded from the catalogue's own list, so
+        // adding a role there cannot silently skip creating its database row.
+        // Includes the legacy STOREKEEPER row: it predates the rename to
+        // INVENTORY_STAFF, holds the same permissions so existing accounts keep
+        // working, and is not assignable, so no new account gets it.
+        for (String roleName : RolePermissionCatalog.managedRoles()) {
+            if (!RolePermissionCatalog.SUPER_ADMIN.equals(roleName)) {
+                ensureRole(roleName, allPermissions);
+            }
+        }
 
         Organization defaultOrganization = organizationRepository.findById("default").orElseGet(() -> {
             Organization organization = new Organization();

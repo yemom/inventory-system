@@ -13,6 +13,7 @@ export const en: Dictionary = {
     received: 'Received', refunded: 'Refunded',
     roleManager: 'Manager', roleSupervisor: 'Supervisor', roleStorekeeper: 'Storekeeper',
     roleInventoryStaff: 'Inventory Staff', roleCashier: 'Cashier', roleAccountant: 'Accountant',
+    roleHr: 'Human Resources', roleManufacturing: 'Manufacturing',
     breadcrumb: 'Breadcrumb', switchToLight: 'Switch to light mode',
     switchToDark: 'Switch to dark mode', dismissNotification: 'Dismiss notification',
     noData: 'No data available', language: 'Language', noRecords: 'No records found',

@@ -33,6 +33,9 @@ Includes: `FlywaySchemaAndHibernateValidationTest` (`V1..V23` + `ddl-auto=valida
 | `ChapaStockReservationIntegrationTest` | 11/11 pass |
 | `PayrollPeriodIdempotencyIntegrationTest` | 2/2 pass |
 | `PurchaseOrderApprovalAndReceivingIntegrationTest` + `PurchasingAndWarehouseIntegrationTest` + `ChapaStockReservationIntegrationTest` + `ChapaPaymentIntegrationTest` | **50/50 pass** (6 + 11 + 11 + 22), BUILD SUCCESS |
+| `RolePermissionCatalogTest` (clean) | **52/52 pass**, including 4 new HR/MANUFACTURING role tests (assignability, permission scope, cashier read-only assistant) |
+| `AiServiceIntegrationTest` + `UserManagementIntegrationTest` + `RolePermissionEnforcementIntegrationTest` | **55/55 pass** (34 + 2 + 19), BUILD SUCCESS |
+| Frontend `chatbotWidget` + `sidebarPermissions` + `roleDashboard` + `i18n` | **38/38 pass** (4 suites) |
 
 ## 2. Frontend
 
@@ -58,6 +61,7 @@ The one initially failing suite, `posChapaReservation.test.tsx`, exposed a real 
 | CRM smoke (HTTP) | login + `GET /api/v1/crm/leads` | 200, `success=true` |
 | CRM validation | `PATCH /crm/leads/{id}/status` blank status | 400 |
 | CRM security | `GET /crm/leads` without token | 401 |
+| Purchase workflow smoke (HTTP, live) | create PO → receive → receive again → cancel → receive (full/partial) | PO `ORDERED` → `RECEIVED`; second receive **400**; cancelled full **400**; cancelled partial **400** |
 
 The frontend runs on host port **3006** because `3005` is bound by another project on this machine (`yemombizgrow-frontend-1`, left untouched). The Compose file now takes `FRONTEND_PORT`/`FRONTEND_PUBLIC_URL` with the original 3005 defaults, so nothing changes when the port is free.
 

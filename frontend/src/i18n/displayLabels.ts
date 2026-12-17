@@ -26,6 +26,8 @@ const ENUM_KEYS: Record<string, string> = {
   INVENTORY_STAFF: 'common.roleInventoryStaff',
   CASHIER: 'common.roleCashier',
   ACCOUNTANT: 'common.roleAccountant',
+  HR: 'common.roleHr',
+  MANUFACTURING: 'common.roleManufacturing',
 };
 
 const STATIC_LABEL_KEYS: Record<string, string> = {
