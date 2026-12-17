@@ -118,7 +118,7 @@ export default function FinanceOverviewPage() {
             {selectedPeriod && (
               <button
                 onClick={() => setSelectedPeriod('')}
-                className="text-xs text-gray-400 hover:text-gray-600 ml-1"
+                className="text-xs text-gray-500 hover:text-gray-600 ml-1"
               >
                 Reset
               </button>
@@ -401,7 +401,7 @@ export default function FinanceOverviewPage() {
                       <Package className="w-4 h-4 text-emerald-600" />
                       Inventory &amp; Business Summary
                     </h3>
-                    <span className="text-xs text-gray-400">Ledger Metrics</span>
+                    <span className="text-xs text-gray-500">Ledger Metrics</span>
                   </div>
                 </CardHeader>
                 <CardContent className="pt-4 space-y-3 text-sm">

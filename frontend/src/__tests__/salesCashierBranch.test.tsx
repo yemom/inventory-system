@@ -18,8 +18,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SalesPage from '@/app/(dashboard)/sales/page';
 import { saleOrderSchema, ApiContractError, salesApi } from '@/lib/api/salesApi';
-import { useSales, useDeleteSale } from '@/hooks/useSales';
-import apiClient from '@/lib/api/apiClient';
+import { useSales } from '@/hooks/useSales';import apiClient from '@/lib/api/apiClient';
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
@@ -31,7 +30,6 @@ jest.mock('@/components/ui/ToastProvider', () => ({
 }));
 
 const mockedUseSales = useSales as jest.MockedFunction<typeof useSales>;
-const mockedUseDeleteSale = useDeleteSale as jest.MockedFunction<typeof useDeleteSale>;
 
 /** A complete order, as the API sends it when a cashier is recorded. */
 function fullOrder(overrides: Record<string, unknown> = {}) {
@@ -64,10 +62,6 @@ function renderSalesPage(orders: unknown[]) {
     isLoading: false,
     error: null,
     refetch: jest.fn(),
-  } as any);
-  mockedUseDeleteSale.mockReturnValue({
-    mutateAsync: jest.fn(),
-    isPending: false,
   } as any);
   return render(<SalesPage />);
 }

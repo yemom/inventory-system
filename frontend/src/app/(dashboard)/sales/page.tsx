@@ -26,7 +26,7 @@ const statusVariant: Record<string, 'success' | 'info' | 'default' | 'danger'> =
  * from a rendering bug, so a reader cannot tell "nobody was recorded" from "the
  * column is broken".
  */
-const Dash = () => <span className="text-gray-400 dark:text-gray-500">—</span>;
+const Dash = () => <span className="text-gray-500 dark:text-gray-500">—</span>;
 
 const payVariant: Record<string, 'success' | 'warning' | 'danger'> = {
   paid: 'success', partial: 'warning', unpaid: 'danger',

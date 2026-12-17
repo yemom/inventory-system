@@ -164,9 +164,9 @@ export default function AccountantTaxCompliancePage() {
         >
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">Tax Management</h3>
-            <ExternalLink size={16} className="text-gray-400 group-hover:text-blue-600" />
+            <ExternalLink size={16} className="text-gray-500 group-hover:text-blue-600" />
           </div>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-500">
             Log tax payments, file returns, calculate monthly VAT declarations, and view tax settlement history.
           </p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
@@ -180,9 +180,9 @@ export default function AccountantTaxCompliancePage() {
         >
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">Monthly Tax Reports</h3>
-            <ExternalLink size={16} className="text-gray-400 group-hover:text-blue-600" />
+            <ExternalLink size={16} className="text-gray-500 group-hover:text-blue-600" />
           </div>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-500">
             Generate monthly and annual VAT, TOT, and withholding tax summaries with drilldowns to individual invoices.
           </p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
@@ -196,9 +196,9 @@ export default function AccountantTaxCompliancePage() {
         >
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">Tax Rules & Rates</h3>
-            <ExternalLink size={16} className="text-gray-400 group-hover:text-blue-600" />
+            <ExternalLink size={16} className="text-gray-500 group-hover:text-blue-600" />
           </div>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-500">
             Configure ERCA standard VAT (15%), TOT rates (2%/10%), withholding exemptions, and category taxability.
           </p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
@@ -212,9 +212,9 @@ export default function AccountantTaxCompliancePage() {
         >
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">AI Compliance Center</h3>
-            <ExternalLink size={16} className="text-gray-400 group-hover:text-blue-600" />
+            <ExternalLink size={16} className="text-gray-500 group-hover:text-blue-600" />
           </div>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-500">
             Audit logs, automated compliance health checks, statutory filing checklists, and conversational AI audit analysis.
           </p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">

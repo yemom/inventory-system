@@ -79,7 +79,7 @@ export default function InventoryStaffDashboard() {
               </h1>
               <Badge variant="success">Inventory Operations</Badge>
             </div>
-            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-500">
               Real-time stock on hand, replenishment advice, out-of-stock items, and AI stockout risk projections.
             </p>
           </div>
@@ -156,7 +156,7 @@ export default function InventoryStaffDashboard() {
                 <TrendingDown size={16} className="text-red-500" />
                 AI Stockout Risk Projections (Next 30 Days)
               </h2>
-              <span className="text-xs text-gray-400">Demand Velocity vs Stock</span>
+              <span className="text-xs text-gray-500">Demand Velocity vs Stock</span>
             </div>
           </CardHeader>
           <CardContent>
@@ -166,7 +166,7 @@ export default function InventoryStaffDashboard() {
               <div className="py-8 text-center text-sm text-gray-500">
                 <CheckCircle2 size={24} className="mx-auto text-emerald-500 mb-1" />
                 <p className="font-medium">No imminent stockout risks detected</p>
-                <p className="text-xs text-gray-400">Current stock levels cover forecasted 30-day demand.</p>
+                <p className="text-xs text-gray-500">Current stock levels cover forecasted 30-day demand.</p>
               </div>
             ) : (
               <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
@@ -186,7 +186,7 @@ export default function InventoryStaffDashboard() {
                         {risk.daysOfStockRemaining === 0 ? 'Empty' : `~${risk.daysOfStockRemaining ?? '?'} days left`}
                       </Badge>
                       {risk.summary && (
-                        <p className="text-[10px] text-gray-400 mt-0.5 max-w-[140px] truncate">
+                        <p className="text-[10px] text-gray-500 mt-0.5 max-w-[140px] truncate">
                           {risk.summary}
                         </p>
                       )}
@@ -218,7 +218,7 @@ export default function InventoryStaffDashboard() {
               <div className="py-8 text-center text-sm text-gray-500">
                 <CheckCircle2 size={24} className="mx-auto text-emerald-500 mb-1" />
                 <p className="font-medium">Inventory is properly balanced</p>
-                <p className="text-xs text-gray-400">All items are above their calculated reorder points.</p>
+                <p className="text-xs text-gray-500">All items are above their calculated reorder points.</p>
               </div>
             ) : (
               <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
@@ -229,7 +229,7 @@ export default function InventoryStaffDashboard() {
                   >
                     <div>
                       <p className="font-medium text-gray-900 dark:text-gray-100">{rec.name}</p>
-                      <p className="text-[11px] font-mono text-gray-400">
+                      <p className="text-[11px] font-mono text-gray-500">
                         SKU: {rec.sku} • Stock: {rec.stockOnHand} (Reorder point: {rec.reorderPoint})
                       </p>
                     </div>
@@ -237,7 +237,7 @@ export default function InventoryStaffDashboard() {
                       <span className="font-bold text-blue-600 dark:text-blue-400">
                         +{rec.suggestedQuantity} units
                       </span>
-                      <p className="text-[10px] text-gray-400">
+                      <p className="text-[10px] text-gray-500">
                         Lead: {rec.leadTimeDays}d • Safety: {rec.safetyStock}
                       </p>
                     </div>
@@ -259,7 +259,7 @@ export default function InventoryStaffDashboard() {
               </div>
               <div>
                 <p className="font-medium text-sm text-gray-900 dark:text-gray-100">Stock Catalog</p>
-                <p className="text-xs text-gray-400">Browse all SKU balances</p>
+                <p className="text-xs text-gray-500">Browse all SKU balances</p>
               </div>
             </CardContent>
           </Card>
@@ -273,7 +273,7 @@ export default function InventoryStaffDashboard() {
               </div>
               <div>
                 <p className="font-medium text-sm text-gray-900 dark:text-gray-100">Adjustments</p>
-                <p className="text-xs text-gray-400">Damaged & recount logging</p>
+                <p className="text-xs text-gray-500">Damaged & recount logging</p>
               </div>
             </CardContent>
           </Card>
@@ -287,7 +287,7 @@ export default function InventoryStaffDashboard() {
               </div>
               <div>
                 <p className="font-medium text-sm text-gray-900 dark:text-gray-100">Transfers</p>
-                <p className="text-xs text-gray-400">Inter-warehouse stock</p>
+                <p className="text-xs text-gray-500">Inter-warehouse stock</p>
               </div>
             </CardContent>
           </Card>
@@ -301,7 +301,7 @@ export default function InventoryStaffDashboard() {
               </div>
               <div>
                 <p className="font-medium text-sm text-gray-900 dark:text-gray-100">Movements Report</p>
-                <p className="text-xs text-gray-400">Audit in/out ledger</p>
+                <p className="text-xs text-gray-500">Audit in/out ledger</p>
               </div>
             </CardContent>
           </Card>

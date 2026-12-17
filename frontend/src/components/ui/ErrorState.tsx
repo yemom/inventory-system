@@ -70,7 +70,7 @@ export default function ErrorState({
         ? <ShieldOff size={48} className="text-amber-400 mb-4" />
         : <AlertCircle size={48} className="text-red-400 mb-4" />}
       <h3 className="text-base font-semibold text-gray-700 dark:text-gray-300 mb-1">{resolvedTitle}</h3>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 max-w-md">{resolvedMessage}</p>
+      <p className="text-sm text-gray-500 dark:text-gray-500 mb-6 max-w-md">{resolvedMessage}</p>
       {/* Retrying is only useful when the request might succeed next time. */}
       {retry && !denied && <Button variant="outline" onClick={retry}>{t('common.tryAgain')}</Button>}
     </div>

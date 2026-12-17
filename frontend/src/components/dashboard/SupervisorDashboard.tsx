@@ -164,12 +164,12 @@ export default function SupervisorDashboard() {
               </h1>
               <Badge variant="info">Branch Supervisor View</Badge>
               {summary?.branch && (
-                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-500">
                   Branch: {summary.branch}
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-500">
               Cashier floor monitoring, pending void/refund sign-offs, and store alerts for today ({todayStr}).
             </p>
           </div>
@@ -242,7 +242,7 @@ export default function SupervisorDashboard() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-              <Clock size={16} className={pendingApprovals.length > 0 ? 'text-amber-500' : 'text-gray-400'} />
+              <Clock size={16} className={pendingApprovals.length > 0 ? 'text-amber-500' : 'text-gray-500'} />
               Pending Void & Refund Authorization Queue ({pendingApprovals.length})
             </h2>
             <Link
@@ -260,13 +260,13 @@ export default function SupervisorDashboard() {
             <div className="py-6 text-center text-sm text-gray-500 flex flex-col items-center gap-1">
               <CheckCircle2 size={24} className="text-emerald-500 mb-1" />
               <p className="font-medium text-gray-700 dark:text-gray-300">Approval queue is clear</p>
-              <p className="text-xs text-gray-400">All cashier void and refund requests have been resolved.</p>
+              <p className="text-xs text-gray-500">All cashier void and refund requests have been resolved.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                  <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-500">
                     <th scope="col" className="py-2 pr-3">Order</th>
                     <th scope="col" className="py-2 pr-3">Type</th>
                     <th scope="col" className="py-2 pr-3">Amount</th>

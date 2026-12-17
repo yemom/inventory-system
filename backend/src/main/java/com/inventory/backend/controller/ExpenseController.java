@@ -1,8 +1,11 @@
 package com.inventory.backend.controller;
 
 import com.inventory.backend.dto.ApiResponse;
+import com.inventory.backend.dto.CreateExpenseRequest;
+import com.inventory.backend.dto.ExpenseDecisionRequest;
 import com.inventory.backend.model.Expense;
 import com.inventory.backend.service.FinanceService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -12,11 +15,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.Map;
 
 /**
  * Operating expenses.
@@ -63,13 +64,13 @@ public class ExpenseController {
 
     @PostMapping
     @PreAuthorize("hasAuthority('EXPENSE_CREATE')")
-    public ResponseEntity<ApiResponse<Expense>> create(@RequestBody Map<String, Object> body) {
+    public ResponseEntity<ApiResponse<Expense>> create(@Valid @RequestBody CreateExpenseRequest body) {
         Expense expense = financeService.recordExpense(
-                amount(body),
-                text(body, "category"),
-                text(body, "description"),
-                transactionDate(body),
-                text(body, "notes"));
+                body.getAmount(),
+                body.getCategory(),
+                body.getDescription(),
+                transactionDate(body.getTransactionDate()),
+                body.getNotes());
         return ResponseEntity.ok(ApiResponse.ok("Expense recorded (awaiting approval)", expense));
     }
 
@@ -78,18 +79,18 @@ public class ExpenseController {
     @PreAuthorize("hasAuthority('EXPENSE_APPROVE')")
     public ResponseEntity<ApiResponse<Expense>> approve(
             @PathVariable Long id,
-            @RequestBody(required = false) Map<String, String> body) {
+            @Valid @RequestBody(required = false) ExpenseDecisionRequest body) {
         return ResponseEntity.ok(ApiResponse.ok("Expense approved",
-                financeService.approveExpense(id, body == null ? null : body.get("note"))));
+                financeService.approveExpense(id, body == null ? null : body.getNote())));
     }
 
     @PostMapping("/{id}/reject")
     @PreAuthorize("hasAuthority('EXPENSE_APPROVE')")
     public ResponseEntity<ApiResponse<Expense>> reject(
             @PathVariable Long id,
-            @RequestBody(required = false) Map<String, String> body) {
+            @Valid @RequestBody(required = false) ExpenseDecisionRequest body) {
         return ResponseEntity.ok(ApiResponse.ok("Expense rejected",
-                financeService.rejectExpense(id, body == null ? null : body.get("note"))));
+                financeService.rejectExpense(id, body == null ? null : body.getNote())));
     }
 
     /**
@@ -106,29 +107,6 @@ public class ExpenseController {
         return ResponseEntity.ok(ApiResponse.ok("Expense deleted", null));
     }
 
-    private static BigDecimal amount(Map<String, Object> body) {
-        Object value = body.get("amount");
-        if (value == null) {
-            throw new IllegalArgumentException("An expense amount is required.");
-        }
-        if (value instanceof BigDecimal decimal) {
-            return decimal;
-        }
-        if (value instanceof Number number) {
-            return new BigDecimal(number.toString());
-        }
-        try {
-            return new BigDecimal(String.valueOf(value));
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Expense amount '" + value + "' is not a number.");
-        }
-    }
-
-    private static String text(Map<String, Object> body, String key) {
-        Object value = body.get(key);
-        return value == null ? null : String.valueOf(value);
-    }
-
     /**
      * The date the cost belongs to, which may differ from the day it was typed in.
      *
@@ -136,12 +114,11 @@ public class ExpenseController {
      * month. Reading the creation timestamp instead would put it in the wrong
      * period and make the comparison with the prior month meaningless.
      */
-    private static LocalDateTime transactionDate(Map<String, Object> body) {
-        Object value = body.get("transactionDate");
-        if (value == null) {
+    private static LocalDateTime transactionDate(String value) {
+        if (value == null || value.isBlank()) {
             return null;
         }
-        String text = String.valueOf(value);
+        String text = value.trim();
         try {
             if (text.length() == 10) {
                 return LocalDate.parse(text).atStartOfDay();

@@ -145,7 +145,7 @@ export default function AccountingPeriodsPage() {
                       <td className="py-3 pr-4 text-xs text-gray-500">
                         {p.closedAt ? `Closed ${formatDate(p.closedAt)}` : 'Open'}
                       </td>
-                      <td className="py-3 pr-4 text-xs text-gray-600 dark:text-gray-400">{p.notes || '-'}</td>
+                      <td className="py-3 pr-4 text-xs text-gray-600 dark:text-gray-500">{p.notes || '-'}</td>
                       <td className="py-3 text-right">
                         {canClose && (
                           p.status === 'CLOSED' ? (

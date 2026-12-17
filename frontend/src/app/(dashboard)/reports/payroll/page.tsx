@@ -26,9 +26,9 @@ const STATUS_COLORS: Record<string, string> = {
 function KpiCard({ label, value, sub, color }: { label: string; value: string; sub?: string; color?: string }) {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-      <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{label}</p>
+      <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-500">{label}</p>
       <p className={`mt-1 text-xl font-bold ${color ?? 'text-gray-800 dark:text-gray-100'}`}>{value}</p>
-      {sub && <p className="mt-1 text-xs text-gray-400">{sub}</p>}
+      {sub && <p className="mt-1 text-xs text-gray-500">{sub}</p>}
     </div>
   );
 }
@@ -247,7 +247,7 @@ export default function PayrollReportPage() {
             </div>
           </section>
 
-          <p className="text-xs text-gray-400 dark:text-gray-500">
+          <p className="text-xs text-gray-500 dark:text-gray-500">
             All figures from finalized payroll periods. Income tax per Ethiopian Income Tax Proclamation No. 979/2016. Pension per Private Organization Employees Pension Proclamation No. 715/2011. Only finalized periods contribute to annual totals; draft periods are shown but excluded.
           </p>
         </>

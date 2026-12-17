@@ -86,7 +86,7 @@ export default function AdjustmentsPage() {
 
   const columns: Column<any>[] = [
     { key: 'name', label: 'Product', render: (_, row) => (
-      <div><p className="font-medium">{String(row.name)}</p><p className="text-xs text-gray-400">{String(row.sku)}</p></div>
+      <div><p className="font-medium">{String(row.name)}</p><p className="text-xs text-gray-500">{String(row.sku)}</p></div>
     )},
     { key: 'category', label: 'Category' },
     { key: 'quantity', label: 'Current Stock', render: (v, row) => {

@@ -16,7 +16,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/staff")
@@ -68,18 +67,24 @@ public class StaffController {
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAuthority('USER_UPDATE') or hasAuthority('STAFF_UPDATE')")
     public ResponseEntity<ApiResponse<Void>> changeStatus(@PathVariable Long id,
-                                                          @RequestBody Map<String, String> body,
+                                                          @Valid @RequestBody ChangeUserStatusRequest body,
                                                           @AuthenticationPrincipal CustomUserDetails principal) {
-        service.changeStatus(id, UserStatus.valueOf(body.getOrDefault("status", "").toUpperCase()), principal.getUser());
+        UserStatus status;
+        try {
+            status = UserStatus.valueOf(body.getStatus().trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Unknown user status: " + body.getStatus());
+        }
+        service.changeStatus(id, status, principal.getUser());
         return ResponseEntity.ok(ApiResponse.ok("Staff account status updated successfully.", null));
     }
 
     @PatchMapping("/{id}/reset-password")
     @PreAuthorize("hasAuthority('USER_UPDATE') or hasAuthority('STAFF_UPDATE')")
     public ResponseEntity<ApiResponse<Void>> resetPassword(@PathVariable Long id,
-                                                           @RequestBody Map<String, String> body,
+                                                           @Valid @RequestBody AdminResetPasswordRequest body,
                                                            @AuthenticationPrincipal CustomUserDetails principal) {
-        service.resetPassword(id, body.get("temporaryPassword"), principal.getUser());
+        service.resetPassword(id, body.getTemporaryPassword(), principal.getUser());
         return ResponseEntity.ok(ApiResponse.ok("Staff password reset successfully.", null));
     }
 
@@ -91,20 +96,22 @@ public class StaffController {
 
     @PutMapping("/{id}/permissions")
     @PreAuthorize("hasAuthority('USER_UPDATE') or hasAuthority('STAFF_UPDATE')")
-    public ResponseEntity<ApiResponse<UserDTO>> updatePermissions(@PathVariable Long id,
-                                                                  @RequestBody Map<String, List<String>> body,
-                                                                  @AuthenticationPrincipal CustomUserDetails principal) {
+    public ResponseEntity<ApiResponse<UserDTO>> updatePermissions(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateUserPermissionsRequest body,
+            @AuthenticationPrincipal CustomUserDetails principal) {
         return ResponseEntity.ok(ApiResponse.ok("Access permissions updated successfully.",
-                service.updatePermissions(id, body.get("permissions"), principal.getUser())));
+                service.updatePermissions(id, body.getPermissions(), principal.getUser())));
     }
 
     @PostMapping("/{id}/permissions")
     @PreAuthorize("hasAuthority('USER_UPDATE') or hasAuthority('STAFF_UPDATE')")
-    public ResponseEntity<ApiResponse<UserDTO>> addPermission(@PathVariable Long id,
-                                                              @RequestBody Map<String, String> body,
-                                                              @AuthenticationPrincipal CustomUserDetails principal) {
+    public ResponseEntity<ApiResponse<UserDTO>> addPermission(
+            @PathVariable Long id,
+            @Valid @RequestBody AddUserPermissionRequest body,
+            @AuthenticationPrincipal CustomUserDetails principal) {
         return ResponseEntity.ok(ApiResponse.ok("Permission added successfully.",
-                service.addPermission(id, body.get("permission"), principal.getUser())));
+                service.addPermission(id, body.getPermission(), principal.getUser())));
     }
 
     @DeleteMapping("/{id}/permissions/{permission}")

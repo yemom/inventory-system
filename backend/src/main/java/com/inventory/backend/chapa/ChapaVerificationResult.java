@@ -20,14 +20,35 @@ public record ChapaVerificationResult(
         BigDecimal saleAmountPaid,
         BigDecimal saleOutstanding,
         String salePaymentStatus,
-        String message
+        String message,
+        boolean reconciliationRequired,
+        String reconciliationNote
 ) {
+
+    public ChapaVerificationResult(
+            String txRef,
+            ChapaTransaction.Status status,
+            boolean verified,
+            boolean alreadyProcessed,
+            BigDecimal amount,
+            String currency,
+            Long paymentId,
+            Long saleOrderId,
+            BigDecimal saleAmountPaid,
+            BigDecimal saleOutstanding,
+            String salePaymentStatus,
+            String message) {
+        this(txRef, status, verified, alreadyProcessed, amount, currency, paymentId,
+                saleOrderId, saleAmountPaid, saleOutstanding, salePaymentStatus, message,
+                false, null);
+    }
 
     public static ChapaVerificationResult of(ChapaTransaction tx, boolean verified, boolean alreadyProcessed,
                                              String message, BigDecimal saleAmountPaid, BigDecimal saleOutstanding,
                                              String salePaymentStatus) {
         return new ChapaVerificationResult(tx.getTxRef(), tx.getStatus(), verified, alreadyProcessed,
                 tx.getAmount(), tx.getCurrency(), tx.getPaymentId(), tx.getSaleOrderId(),
-                saleAmountPaid, saleOutstanding, salePaymentStatus, message);
+                saleAmountPaid, saleOutstanding, salePaymentStatus, message,
+                tx.isReconciliationRequired(), tx.getReconciliationNote());
     }
 }

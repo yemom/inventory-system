@@ -1,4 +1,4 @@
-import apiClient, { fetchAllPages } from './apiClient';
+import { fetchAllPages } from './apiClient';
 
 export interface AuditLog {
   id: string | number;
@@ -31,8 +31,5 @@ export const auditLogsApi = {
     if (params?.entityType) query.entityType = params.entityType;
     return fetchAllPages<AuditLog>('/audit-logs', query);
   },
-  get: async (id: string | number): Promise<AuditLog> => {
-    const res = await apiClient.get(`/audit-logs/${id}`);
-    return res.data?.data || res.data;
-  }
+  // Audit logs are list-only: there is no GET /api/v1/audit-logs/{id}.
 };

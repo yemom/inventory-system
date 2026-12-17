@@ -16,6 +16,8 @@ public class ApiResponse<T> {
     private String code;
     /** Correlation id — matches the X-Request-ID response header and server logs. */
     private String requestId;
+    /** Provider transaction reference when an initialization outcome needs reconciliation. */
+    private String transactionReference;
 
     public static <T> ApiResponse<T> ok(String message, T data) {
         return ApiResponse.<T>builder().success(true).message(message).data(data).build();

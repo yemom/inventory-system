@@ -153,7 +153,7 @@ export default function TrialBalancePage() {
               ))
             ) : !report || report.items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="p-8 text-center text-gray-400">
+                <td colSpan={5} className="p-8 text-center text-gray-500">
                   <Scale size={32} className="mx-auto mb-2 opacity-40" />
                   No account balances found.
                 </td>

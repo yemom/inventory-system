@@ -11,6 +11,7 @@ import com.inventory.backend.dto.ChatCustomerSessionRequest;
 import com.inventory.backend.model.ChatConversation;
 import com.inventory.backend.model.ChatMessage;
 import com.inventory.backend.model.ChatCustomerSession;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -99,7 +100,7 @@ public class ChatbotController {
      */
     @PostMapping("/ask")
     @PreAuthorize("hasAuthority('AI_ASSISTANT_USE')")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> ask(@RequestBody ChatAskRequest request) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> ask(@Valid @RequestBody ChatAskRequest request) {
         ChatbotService.DateRange range = rangeOf(request.from(), request.to());
         ChatbotService.Reply reply = chatbotService.ask(
                 request.question(), request.conversationId(), range,
@@ -121,7 +122,7 @@ public class ChatbotController {
     @PostMapping("/conversations")
     @PreAuthorize("hasAuthority('AI_ASSISTANT_USE')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> startConversation(
-            @RequestBody(required = false) ChatConversationRequest request) {
+            @Valid @RequestBody(required = false) ChatConversationRequest request) {
         ChatbotTool.ToolContext ctx = chatbotService.staffContext();
         ChatConversation conversation = chatbotService.startConversation(
                 ctx, request == null ? null : request.title());
@@ -173,7 +174,7 @@ public class ChatbotController {
      */
     @PostMapping("/customer/session")
     public ResponseEntity<ApiResponse<Map<String, Object>>> openCustomerSession(
-            @RequestBody ChatCustomerSessionRequest request) {
+            @Valid @RequestBody ChatCustomerSessionRequest request) {
         ChatCustomerSession session =
                 chatbotService.openSession(request.email(), request.orderNumber());
 
@@ -198,7 +199,7 @@ public class ChatbotController {
     /** Ask the assistant as a customer. */
     @PostMapping("/customer/ask")
     public ResponseEntity<ApiResponse<Map<String, Object>>> askCustomer(
-            @RequestBody ChatCustomerAskRequest request) {
+            @Valid @RequestBody ChatCustomerAskRequest request) {
         ChatbotTool.ToolContext ctx = chatbotService.resolveCustomerSession(request.token());
         if (ctx == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

@@ -96,7 +96,7 @@ export default function TaxRulesPage() {
         <Card>
           <CardHeader>
             <h2 className="font-semibold">New Effective-Dated Rule</h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
               Always cite a statutory source and set verification status to Accountant Review Required
               unless the rule has been legally verified.
             </p>
@@ -160,20 +160,20 @@ export default function TaxRulesPage() {
             <ShieldCheck size={18} className="text-blue-600" />
             <h2 className="font-semibold">Active Tax Rules</h2>
             {rules.data && (
-              <span className="ml-auto text-xs text-gray-400">{rules.data.length} rule{rules.data.length !== 1 ? 's' : ''}</span>
+              <span className="ml-auto text-xs text-gray-500">{rules.data.length} rule{rules.data.length !== 1 ? 's' : ''}</span>
             )}
           </div>
         </CardHeader>
         <CardContent>
           {rules.isLoading ? (
-            <p className="text-sm text-gray-400">Loading rules…</p>
+            <p className="text-sm text-gray-500">Loading rules…</p>
           ) : rules.error ? (
             <div className="flex items-center gap-2 text-sm text-red-500">
               <AlertCircle size={16} />
               Unable to load rules. Start the backend to fetch live data.
             </div>
           ) : !rules.data?.length ? (
-            <p className="text-sm text-gray-400">No active tax rules. The backend seeds Ethiopian defaults on first startup.</p>
+            <p className="text-sm text-gray-500">No active tax rules. The backend seeds Ethiopian defaults on first startup.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -195,7 +195,7 @@ export default function TaxRulesPage() {
                         <p className="font-medium">{r.name}</p>
                         <p className="text-xs text-gray-500">{r.code}</p>
                         {r.notes && (
-                          <p className="text-xs text-gray-400 mt-0.5">{r.notes}</p>
+                          <p className="text-xs text-gray-500 mt-0.5">{r.notes}</p>
                         )}
                       </td>
                       <td className="p-3">

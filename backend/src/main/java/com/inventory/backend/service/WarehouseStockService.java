@@ -6,6 +6,7 @@ import com.inventory.backend.model.User;
 import com.inventory.backend.model.Warehouse;
 import com.inventory.backend.model.WarehouseStock;
 import com.inventory.backend.repository.ProductRepository;
+import com.inventory.backend.repository.StockReservationRepository;
 import com.inventory.backend.repository.WarehouseRepository;
 import com.inventory.backend.repository.WarehouseStockRepository;
 import com.inventory.backend.tenant.BranchContext;
@@ -57,6 +58,7 @@ public class WarehouseStockService {
     private final WarehouseStockRepository warehouseStockRepository;
     private final ProductRepository productRepository;
     private final WarehouseRepository warehouseRepository;
+    private final StockReservationRepository stockReservationRepository;
     private final AuditLogService auditLogService;
 
     /**
@@ -139,6 +141,17 @@ public class WarehouseStockService {
         int requested = delta;
         int after = before + delta;
         String shortfallNote = null;
+
+        if (delta < 0 && policy == StockShortfallPolicy.REFUSE) {
+            int activeReserved = stockReservationRepository.sumActiveQuantity(productId, warehouseId);
+            int available = Math.max(0, before - activeReserved);
+            if (available + delta < 0) {
+                throw new IllegalArgumentException(String.format(
+                        "Insufficient available stock in warehouse '%s' for product %s. Available: %d (On hand: %d, Reserved: %d), Requested: %d.",
+                        stock.getWarehouse() != null ? stock.getWarehouse().getName() : warehouseId,
+                        product.getSku(), available, before, activeReserved, Math.abs(delta)));
+            }
+        }
 
         if (after < 0) {
             if (policy == StockShortfallPolicy.REFUSE) {
@@ -242,12 +255,31 @@ public class WarehouseStockService {
                 .orElse(null);
     }
 
+    /** Physical on-hand units in one warehouse (unadjusted for active reservations). */
     @Transactional(readOnly = true)
-    public int quantityIn(Long productId, Long warehouseId) {
+    public int physicalQuantityIn(Long productId, Long warehouseId) {
         requireWarehouseInCurrentBranch(warehouseId);
         return warehouseStockRepository.findByProductIdAndWarehouseId(productId, warehouseId)
                 .map(WarehouseStock::getQuantity)
                 .orElse(0);
+    }
+
+    /** Units currently locked by ACTIVE temporary reservations in one warehouse. */
+    @Transactional(readOnly = true)
+    public int reservedQuantityIn(Long productId, Long warehouseId) {
+        requireWarehouseInCurrentBranch(warehouseId);
+        return Math.max(0, stockReservationRepository.sumActiveQuantity(productId, warehouseId));
+    }
+
+    /** Available-to-sell units in one warehouse: {@code physicalOnHand - activeReserved}. */
+    @Transactional(readOnly = true)
+    public int quantityIn(Long productId, Long warehouseId) {
+        requireWarehouseInCurrentBranch(warehouseId);
+        int physical = warehouseStockRepository.findByProductIdAndWarehouseId(productId, warehouseId)
+                .map(WarehouseStock::getQuantity)
+                .orElse(0);
+        int reserved = Math.max(0, stockReservationRepository.sumActiveQuantity(productId, warehouseId));
+        return Math.max(0, physical - reserved);
     }
 
     @Transactional(readOnly = true)
@@ -263,9 +295,22 @@ public class WarehouseStockService {
         return warehouseStockRepository.findByWarehouseId(warehouseId);
     }
 
-    /** Per-product quantities held in one warehouse (validated against current tenant and branch). */
+    /** Per-product available quantities held in one warehouse (physical - active reserved). */
     @Transactional(readOnly = true)
     public java.util.Map<Long, Integer> stockMapForWarehouse(Long warehouseId) {
+        java.util.Map<Long, Integer> physical = physicalStockMapForWarehouse(warehouseId);
+        java.util.Map<Long, Integer> reserved = reservedStockMapForWarehouse(warehouseId);
+        java.util.Map<Long, Integer> available = new java.util.HashMap<>();
+        for (var entry : physical.entrySet()) {
+            int res = reserved.getOrDefault(entry.getKey(), 0);
+            available.put(entry.getKey(), Math.max(0, entry.getValue() - res));
+        }
+        return available;
+    }
+
+    /** Per-product physical on-hand quantities held in one warehouse. */
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, Integer> physicalStockMapForWarehouse(Long warehouseId) {
         Warehouse warehouse = warehouseRepository.findById(warehouseId)
                 .orElseThrow(() -> new IllegalArgumentException("Warehouse not found: id=" + warehouseId));
         String tenantId = com.inventory.backend.tenant.TenantContext.getCurrentTenantId();
@@ -284,6 +329,37 @@ public class WarehouseStockService {
             }
         }
         return map;
+    }
+
+    /** Per-product active reserved quantities held in one warehouse. */
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, Integer> reservedStockMapForWarehouse(Long warehouseId) {
+        requireWarehouseInCurrentBranch(warehouseId);
+        java.util.Map<Long, Integer> map = new java.util.HashMap<>();
+        for (Object[] row : stockReservationRepository.sumActiveByWarehouse(warehouseId)) {
+            if (row != null && row[0] != null && row[1] != null) {
+                map.put(((Number) row[0]).longValue(), Math.max(0, ((Number) row[1]).intValue()));
+            }
+        }
+        return map;
+    }
+
+    /** Per-product active reserved quantities across all warehouses for the current tenant. */
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, Integer> reservedStockMapAllWarehouses() {
+        java.util.Map<Long, Integer> map = new java.util.HashMap<>();
+        for (Object[] row : stockReservationRepository.sumActiveGroupedByProduct()) {
+            if (row != null && row[0] != null && row[1] != null) {
+                map.put(((Number) row[0]).longValue(), Math.max(0, ((Number) row[1]).intValue()));
+            }
+        }
+        return map;
+    }
+
+    /** Active reserved quantity for a product across all warehouses for the current tenant. */
+    @Transactional(readOnly = true)
+    public int totalReservedForProduct(Long productId) {
+        return Math.max(0, stockReservationRepository.sumActiveQuantityForProduct(productId));
     }
 
     @Transactional(readOnly = true)

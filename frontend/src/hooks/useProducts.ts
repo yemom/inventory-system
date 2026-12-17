@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { productsApi } from '@/lib/api/productsApi';
+import { productsApi, type CreateProductRequest } from '@/lib/api/productsApi';
 
 export function useProducts(warehouseId?: number, enabled = true) {
   return useQuery({
@@ -31,7 +31,7 @@ export function useCreateProduct() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: any) => productsApi.create(data),
+    mutationFn: (data: CreateProductRequest) => productsApi.create(data),
 
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -54,7 +54,7 @@ export function useUpdateProduct() {
       data,
     }: {
       id: string | number;
-      data: any;
+      data: Partial<CreateProductRequest>;
     }) => productsApi.update(id, data),
 
     onSuccess: () => {

@@ -104,7 +104,7 @@ export default function ChatThread({
       >
         {messages.length === 0 && !loading && (
           <div className="rounded-lg bg-gray-50 p-4 dark:bg-gray-700/30">
-            <p className="text-sm text-gray-600 dark:text-gray-400">
+            <p className="text-sm text-gray-600 dark:text-gray-500">
               Ask a question. The answer is built from live records and
               states the period it covers.
             </p>
@@ -124,7 +124,7 @@ export default function ChatThread({
         )}
 
         {loading && (
-          <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+          <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-500">
             <Loader2 size={14} className="animate-spin" /> Looking up the
             records…
           </div>
@@ -161,7 +161,7 @@ export default function ChatThread({
               type="button"
               onClick={() => submit(question)}
               disabled={loading}
-              className="rounded-full border border-gray-200 px-3 py-1 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700/50"
+              className="rounded-full border border-gray-200 px-3 py-1 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-500 dark:hover:bg-gray-700/50"
             >
               {question}
             </button>
@@ -186,7 +186,7 @@ export default function ChatThread({
           onChange={(event) => setInput(event.target.value)}
           placeholder={placeholder}
           disabled={loading}
-          className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+          className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
         />
         <button
           type="submit"
@@ -213,12 +213,12 @@ function AssistantMessage({ message }: { message: ChatMessage }) {
       </span>
       <div className="min-w-0 max-w-[95%] rounded-lg border border-gray-200 p-3 dark:border-gray-700 sm:max-w-[85%]">
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-gray-400">Assistant</span>
+          <span className="text-xs font-medium text-gray-500">Assistant</span>
           {message.guardIntervened && (
             <Badge variant="warning">Figure corrected</Badge>
           )}
           {message.createdAt && (
-            <span className="text-[10px] text-gray-400">
+            <span className="text-[10px] text-gray-500">
               {new Date(message.createdAt).toLocaleTimeString([], {
                 hour: '2-digit',
                 minute: '2-digit',
@@ -232,7 +232,7 @@ function AssistantMessage({ message }: { message: ChatMessage }) {
         </p>
 
         {message.note && (
-          <p className="mt-2 border-l-2 border-gray-300 pl-2 text-xs text-gray-500 dark:border-gray-600 dark:text-gray-400">
+          <p className="mt-2 border-l-2 border-gray-300 pl-2 text-xs text-gray-500 dark:border-gray-600 dark:text-gray-500">
             {message.note}
           </p>
         )}
@@ -327,7 +327,7 @@ function ProductCards({ rows }: { rows: Array<Record<string, unknown>> }) {
                 <p className="truncate text-sm font-medium text-gray-800 dark:text-gray-200">
                   {String(row.name ?? '—')}
                 </p>
-                <p className="truncate text-[10px] text-gray-400">
+                <p className="truncate text-[10px] text-gray-500">
                   {String(row.sku ?? '')}
                   {row.category ? ` · ${String(row.category)}` : ''}
                 </p>
@@ -343,7 +343,7 @@ function ProductCards({ rows }: { rows: Array<Record<string, unknown>> }) {
                   : '—'}
               </span>
               {typeof row.unit === 'string' && (
-                <span className="text-[10px] text-gray-400">per {row.unit}</span>
+                <span className="text-[10px] text-gray-500">per {row.unit}</span>
               )}
             </div>
           </li>
@@ -369,7 +369,7 @@ function TransactionCard({ result }: { result: Record<string, unknown> }) {
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
         {fields.map(([label, value]) => (
           <div key={label}>
-            <dt className="text-[10px] uppercase tracking-wide text-gray-400">
+            <dt className="text-[10px] uppercase tracking-wide text-gray-500">
               {label}
             </dt>
             <dd className="truncate text-xs font-medium text-gray-700 dark:text-gray-300">
@@ -379,7 +379,7 @@ function TransactionCard({ result }: { result: Record<string, unknown> }) {
         ))}
         {typeof result.total === 'number' && (
           <div>
-            <dt className="text-[10px] uppercase tracking-wide text-gray-400">
+            <dt className="text-[10px] uppercase tracking-wide text-gray-500">
               Total
             </dt>
             <dd className="text-xs font-semibold text-gray-800 dark:text-gray-200">
@@ -389,7 +389,7 @@ function TransactionCard({ result }: { result: Record<string, unknown> }) {
         )}
         {typeof result.outstanding === 'number' && result.outstanding > 0 && (
           <div>
-            <dt className="text-[10px] uppercase tracking-wide text-gray-400">
+            <dt className="text-[10px] uppercase tracking-wide text-gray-500">
               Outstanding
             </dt>
             <dd className="text-xs font-semibold text-amber-700 dark:text-amber-400">
@@ -416,7 +416,7 @@ function ResultTable({ rows }: { rows: Array<Record<string, unknown>> }) {
             {columns.slice(0, 4).map((column) => (
               <th
                 key={column}
-                className="px-2.5 py-1.5 text-[10px] font-medium uppercase tracking-wide text-gray-400"
+                className="px-2.5 py-1.5 text-[10px] font-medium uppercase tracking-wide text-gray-500"
               >
                 {column.replace(/([A-Z])/g, ' $1')}
               </th>
@@ -434,7 +434,7 @@ function ResultTable({ rows }: { rows: Array<Record<string, unknown>> }) {
                   <td
                     key={column}
                     className={`max-w-[12rem] truncate px-2.5 py-1.5 ${
-                      money ? 'font-medium text-gray-700 dark:text-gray-300' : 'text-gray-600 dark:text-gray-400'
+                      money ? 'font-medium text-gray-700 dark:text-gray-300' : 'text-gray-600 dark:text-gray-500'
                     }`}
                   >
                     {money
@@ -472,7 +472,7 @@ function KeyFigures({ result }: { result: Record<string, unknown> }) {
     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-gray-50 p-2.5 dark:bg-gray-700/40 sm:grid-cols-3">
       {entries.slice(0, 9).map(([key, value]) => (
         <div key={key} className="min-w-0">
-          <dt className="truncate text-[10px] uppercase tracking-wide text-gray-400">
+          <dt className="truncate text-[10px] uppercase tracking-wide text-gray-500">
             {key.replace(/([A-Z])/g, ' $1')}
           </dt>
           <dd className="truncate text-xs font-semibold text-gray-800 dark:text-gray-200">
@@ -499,7 +499,7 @@ function SourceLine({ result }: { result: Record<string, unknown> }) {
   if (!period && !from && !url) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
       {period && <span>Period: {period}</span>}
       {from && to && (
         <span>

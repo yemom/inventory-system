@@ -148,13 +148,13 @@ export default function InventoryReportPage() {
             <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
               Where the value sits
             </h3>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-500">
               Stock is valued per warehouse at the average cost actually paid there.
             </p>
           </div>
           <div className="px-4 py-3">
             {Object.keys(byWarehouse).length === 0 ? (
-              <p className="py-4 text-center text-xs text-gray-400">
+              <p className="py-4 text-center text-xs text-gray-500">
                 Nothing is currently held in stock.
               </p>
             ) : (
@@ -164,11 +164,11 @@ export default function InventoryReportPage() {
                   .slice(0, 10)
                   .map(([key, stats]) => (
                     <div key={key} className="min-w-0">
-                      <dt className="text-xs text-gray-400 truncate">{key}</dt>
+                      <dt className="text-xs text-gray-500 truncate">{key}</dt>
                       <dd className="tabular-nums text-gray-800 dark:text-gray-200">
                         {formatCurrency(stats.cost)}
                       </dd>
-                      <dd className="text-[11px] text-gray-400">
+                      <dd className="text-[11px] text-gray-500">
                         {stats.units.toLocaleString()} units
                       </dd>
                     </div>
@@ -190,7 +190,7 @@ export default function InventoryReportPage() {
             className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
               view === item.key
                 ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                : 'border-transparent text-gray-500 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
             {item.label}
@@ -198,7 +198,7 @@ export default function InventoryReportPage() {
         ))}
       </div>
 
-      <p className="text-xs text-gray-400">{active.note}</p>
+      <p className="text-xs text-gray-500">{active.note}</p>
 
       {view === 'movements' && (
         <ReportScreen

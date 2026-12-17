@@ -240,7 +240,7 @@ export default function ApprovalsCenterPage() {
                     <span className="font-medium ml-2">{h.actorUsername}</span>
                     {h.note ? <span className="text-gray-500 ml-2">- {h.note}</span> : null}
                   </span>
-                  <span className="text-xs text-gray-400">{formatDate(h.createdAt)}</span>
+                  <span className="text-xs text-gray-500">{formatDate(h.createdAt)}</span>
                 </li>
               ))}
             </ul>

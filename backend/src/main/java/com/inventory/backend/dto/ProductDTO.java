@@ -20,7 +20,10 @@ public class ProductDTO {
     private Integer minStockLevel;
     private Integer maxStockLevel;
     private Integer reorderLevel;
-    private Integer quantity; // current stock on hand
+    private Integer quantity; // available stock in warehouse query, or physical on-hand in global query
+    private Integer physicalQuantity;
+    private Integer reservedQuantity;
+    private Integer availableQuantity;
     private Long warehouseId; // populated when queried for a specific warehouse
     private boolean sellable;
     private boolean batchTracked;

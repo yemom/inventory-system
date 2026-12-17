@@ -183,6 +183,13 @@ const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
+  const headers = config.headers;
+  if (!headers.get?.('X-Request-ID') && !headers['X-Request-ID']) {
+    const requestId = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `sf-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    headers['X-Request-ID'] = requestId;
+  }
   if (config.url?.startsWith('/auth/')) {
     config.timeout = Math.max(config.timeout ?? 0, AUTH_COLD_START_TIMEOUT_MS);
   }

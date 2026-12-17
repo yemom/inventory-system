@@ -21,28 +21,44 @@ package com.inventory.backend.chapa;
 public class ChapaInitializationException extends ChapaException {
 
     private final boolean ambiguous;
+    private final String transactionReference;
 
     public ChapaInitializationException(String message, Throwable cause) {
         super(message, cause);
         this.ambiguous = true; // default conservative
+        this.transactionReference = null;
     }
 
     public ChapaInitializationException(String message, Throwable cause, boolean ambiguous) {
         super(message, cause);
         this.ambiguous = ambiguous;
+        this.transactionReference = null;
+    }
+
+    public ChapaInitializationException(String message, Throwable cause, boolean ambiguous,
+                                        String transactionReference) {
+        super(message, cause);
+        this.ambiguous = ambiguous;
+        this.transactionReference = transactionReference;
     }
 
     public ChapaInitializationException(String message) {
         super(message);
         this.ambiguous = true;
+        this.transactionReference = null;
     }
 
     public ChapaInitializationException(String message, boolean ambiguous) {
         super(message);
         this.ambiguous = ambiguous;
+        this.transactionReference = null;
     }
 
     public boolean isAmbiguous() {
         return ambiguous;
+    }
+
+    public String getTransactionReference() {
+        return transactionReference;
     }
 }

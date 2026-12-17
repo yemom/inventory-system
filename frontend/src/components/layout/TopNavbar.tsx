@@ -148,11 +148,11 @@ export default function TopNavbar() {
     <header className="sticky top-0 z-30 h-14 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between px-6 shrink-0">
       {/* Breadcrumbs */}
       <nav aria-label={t('common.breadcrumb')} className="flex items-center gap-1.5 text-sm">
-        <span className="text-gray-400 dark:text-gray-500">StockFlow</span>
+        <span className="text-gray-500 dark:text-gray-500">StockFlow</span>
         {crumbs.map((crumb, i) => (
           <React.Fragment key={i}>
             <span className="text-gray-300 dark:text-gray-600">/</span>
-            <span className={i === crumbs.length - 1 ? 'text-gray-900 dark:text-gray-100 font-semibold' : 'text-gray-400 dark:text-gray-500'}>
+            <span className={i === crumbs.length - 1 ? 'text-gray-900 dark:text-gray-100 font-semibold' : 'text-gray-500 dark:text-gray-500'}>
               {crumb}
             </span>
           </React.Fragment>
@@ -163,7 +163,7 @@ export default function TopNavbar() {
       <div className="flex items-center gap-2">
         <LanguageSelector />
         {user?.role === 'SUPER_ADMIN' && branches.length > 1 && (
-          <label className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+          <label className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-500">
             <span className="hidden sm:inline">{t('navigation.branch')}</span>
             <select
               aria-label={t('navigation.branch')}
@@ -196,7 +196,7 @@ export default function TopNavbar() {
           disabled
           aria-label={t('notifications.unavailable')}
           title={t('notifications.unavailable')}
-          className="relative p-2 rounded-lg text-gray-400 dark:text-gray-500 cursor-not-allowed"
+          className="relative p-2 rounded-lg text-gray-500 dark:text-gray-500 cursor-not-allowed"
         >
           <Bell size={17} />
           <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-gray-300 rounded-full ring-2 ring-white dark:ring-gray-800 dark:bg-gray-600" />

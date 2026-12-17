@@ -99,6 +99,36 @@ public class ChapaPaymentController {
                         .stream().map(ChapaTransactionStatusView::of).toList()));
     }
 
+    /**
+     * POST /api/v1/payments/chapa/cancel/{txRef}
+     * Reconciles with Chapa before releasing reservations: never cancels a paid
+     * transaction, and never assumes a customer back-button means Chapa failed.
+     */
+    @PostMapping("/cancel/{txRef}")
+    @PreAuthorize("hasAuthority('PAYMENT_CREATE') or hasAuthority('SALE_CREATE')")
+    public ResponseEntity<ApiResponse<ChapaVerificationResult>> cancel(@PathVariable String txRef) {
+        User actor = currentUser();
+        ChapaVerificationResult result = chapaPaymentService.cancelPendingCheckout(
+                txRef, actor, actor == null ? "system" : actor.getUsername(),
+                ChapaPaymentService.currentTenant());
+        return ResponseEntity.ok(ApiResponse.ok(result.message(), result));
+    }
+
+    /**
+     * POST /api/v1/payments/chapa/reconcile/{txRef}
+     * Reconciles a pending or ambiguous Chapa initialization with Chapa's
+     * verification API.
+     */
+    @PostMapping("/reconcile/{txRef}")
+    @PreAuthorize("hasAuthority('PAYMENT_CREATE') or hasAuthority('PAYMENT_READ')")
+    public ResponseEntity<ApiResponse<ChapaVerificationResult>> reconcile(@PathVariable String txRef) {
+        User actor = currentUser();
+        ChapaVerificationResult result = chapaPaymentService.verifyAndSettle(
+                txRef, actor, actor == null ? "system" : actor.getUsername(),
+                ChapaPaymentService.currentTenant(), "reconcile");
+        return ResponseEntity.ok(ApiResponse.ok(result.message(), result));
+    }
+
     private User currentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || authentication.getName() == null

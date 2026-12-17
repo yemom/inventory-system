@@ -34,7 +34,7 @@ export default function AuditLogsPage() {
         const prev = row.previousValue ? `From: ${String(row.previousValue)} -> ` : '';
         const next = String(v ?? row.details ?? '');
         return prev || next ? (
-          <span className="text-xs text-gray-600 dark:text-gray-400">{prev}{next}</span>
+          <span className="text-xs text-gray-600 dark:text-gray-500">{prev}{next}</span>
         ) : '-';
       },
     },

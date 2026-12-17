@@ -259,7 +259,7 @@ export default function PurchaseReturnsPage() {
               </Button>
             </div>
           ) : (
-            <p className="mt-3 text-xs text-gray-400">
+            <p className="mt-3 text-xs text-gray-500">
               Retrying will not change this result.
             </p>
           )}
@@ -312,7 +312,7 @@ export default function PurchaseReturnsPage() {
 
       {returns.length === 0 && !isLoading && (
         <Card>
-          <CardContent className="py-6 text-center text-xs text-gray-400">
+          <CardContent className="py-6 text-center text-xs text-gray-500">
             No purchase returns recorded. This is an empty answer, not a missing
             one.
           </CardContent>
@@ -356,7 +356,7 @@ export default function PurchaseReturnsPage() {
                       <p className="text-sm text-gray-800 dark:text-gray-200 truncate">
                         {line.productName}
                       </p>
-                      <p className="text-[11px] text-gray-400">
+                      <p className="text-[11px] text-gray-500">
                         {remaining} of {line.received} received units still
                         returnable
                       </p>
@@ -451,7 +451,7 @@ export default function PurchaseReturnsPage() {
             {(detail.items ?? []).length > 0 && (
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs uppercase text-gray-400">
+                  <tr className="text-left text-xs uppercase text-gray-500">
                     <th className="py-1.5">Item</th>
                     <th className="py-1.5 text-right">Qty</th>
                     <th className="py-1.5 text-right">Value</th>
@@ -499,14 +499,14 @@ export default function PurchaseReturnsPage() {
                   </Button>
                 </div>
               ) : (
-                <p className="text-xs text-gray-400 border-t border-gray-200 dark:border-gray-700 pt-3">
+                <p className="text-xs text-gray-500 border-t border-gray-200 dark:border-gray-700 pt-3">
                   This return is awaiting approval from somebody who holds that
                   permission. Nothing about it is decided yet.
                 </p>
               ))}
 
             {detail.status !== 'PENDING' && (
-              <p className="text-xs text-gray-400 border-t border-gray-200 dark:border-gray-700 pt-3">
+              <p className="text-xs text-gray-500 border-t border-gray-200 dark:border-gray-700 pt-3">
                 This return has already been{' '}
                 {String(detail.status).toLowerCase()}.
                 {detail.decisionNote && ` Reason: ${detail.decisionNote}`}
@@ -522,7 +522,7 @@ export default function PurchaseReturnsPage() {
 function Term({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs text-gray-400">{label}</dt>
+      <dt className="text-xs text-gray-500">{label}</dt>
       <dd className="text-gray-800 dark:text-gray-200">{value}</dd>
     </div>
   );

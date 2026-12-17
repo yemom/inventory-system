@@ -34,6 +34,10 @@ POS authority resides strictly on the server via `GET /api/v1/sales/pos-context`
 5. **Saved Order Traceability (`PosPage`, `sales/page.tsx`, `sales/[id]/page.tsx`):**
    - `ReceiptOrder` retains `id`, rendering a `"View Order"` action that routes directly to `/sales/${orderId}`.
    - Sales list and order detail pages render persisted `branchName ?? branch?.name` and `warehouseName` separately with zero hardcoded `'Main Branch'` fallback.
+6. **Chapa Temporary Stock Reservation (`StockReservationService`, `SaleOrderService`, `ChapaPaymentService`, `StockReservationExpirationScheduler`):**
+   - `CHAPA` POS sales now reserve stock temporarily in `stock_reservations` (`ACTIVE`, configurable `CHAPA_STOCK_RESERVATION_MINUTES=15`) without deducting `warehouse_stock.quantity` or posting sales/COGS journals until Chapa payment is verified server-side.
+   - Available-to-sell stock (`physicalOnHand - activeReservedQuantity`) is enforced across POS catalog queries, barcode lookups, `SaleOrderService`, and `WarehouseStockService.applyMovement`.
+   - Verified payments consume reservations atomically (`ACTIVE -> CONSUMED`) and post `StockMovement.TYPE_SALE` + accounting journals once; failed, cancelled, or expired checkouts release reservations (`RELEASED` / `EXPIRED`) with zero physical deduction. See `docs/payments-chapa.md` Section 15.
 
 ---
 

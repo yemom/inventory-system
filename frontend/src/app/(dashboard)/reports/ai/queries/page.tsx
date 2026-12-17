@@ -145,7 +145,7 @@ export default function AssistantQueryLogPage() {
 
           {(data?.totalPages ?? 0) > 1 && (
             <div className="flex items-center justify-between">
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500">
                 Page {page + 1} of {data?.totalPages} ·{' '}
                 {(data?.total ?? 0).toLocaleString()} queries
               </p>

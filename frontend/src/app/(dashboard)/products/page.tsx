@@ -180,7 +180,7 @@ export default function ProductsPage() {
         </div>
         <div>
           <p className="font-medium text-gray-900 dark:text-gray-100">{String(row.name)}</p>
-          <p className="text-xs text-gray-400 font-mono">{String(row.sku)}</p>
+          <p className="text-xs text-gray-500 font-mono">{String(row.sku)}</p>
         </div>
       </div>
     )},

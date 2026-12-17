@@ -265,7 +265,7 @@ export default function ReceivablesPage() {
       />
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <label htmlFor="receivables-asof" className="text-gray-500 dark:text-gray-400">
+        <label htmlFor="receivables-asof" className="text-gray-500 dark:text-gray-500">
           Balances as at
         </label>
         <input
@@ -335,7 +335,7 @@ export default function ReceivablesPage() {
 
       {rows.length === 0 && !isLoading && (
         <Card>
-          <CardContent className="py-6 text-center text-xs text-gray-400">
+          <CardContent className="py-6 text-center text-xs text-gray-500">
             Nobody owes anything as at {asOf}. That is an empty answer, not a
             missing one — every outstanding invoice was walked, not just those on
             the first page of a list.
@@ -351,7 +351,7 @@ export default function ReceivablesPage() {
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-1 rounded-lg bg-gray-50 p-3 text-xs dark:bg-gray-800">
             <div className="flex justify-between">
-              <span className="text-gray-400">Total outstanding:</span>
+              <span className="text-gray-500">Total outstanding:</span>
               <strong className="text-amber-600 dark:text-amber-400">
                 {formatCurrency(selectedRow?.outstanding ?? 0)}
               </strong>
@@ -424,7 +424,7 @@ export default function ReceivablesPage() {
           />
 
           {openOrder && (
-            <p className="text-xs text-gray-400">{openOrder.label}</p>
+            <p className="text-xs text-gray-500">{openOrder.label}</p>
           )}
 
           <div className="flex justify-end gap-3 pt-2">

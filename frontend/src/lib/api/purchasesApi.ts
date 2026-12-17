@@ -40,8 +40,8 @@ export const purchasesApi = {
     const res = await apiClient.post(`/purchases/${id}/cancel`, { reason });
     return res.data?.data || res.data;
   },
-  update: async (id: string | number, data: any): Promise<any> => {
-    const res = await apiClient.put(`/purchases/${id}`, data);
-    return res.data?.data || res.data;
-  },
+
+  // Purchase orders are immutable after creation: no PUT /api/v1/purchases/{id}.
+  // Use approve / receive / receive-partial / cancel instead.
+
 };

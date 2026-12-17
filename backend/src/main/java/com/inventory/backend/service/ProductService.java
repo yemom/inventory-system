@@ -74,10 +74,17 @@ public class ProductService {
 
         Page<Product> page = productRepository.findAll(spec, pageable);
         if (warehouseId == null) {
-            return page.map(this::toDTO);
+            Map<Long, Integer> reservedAll = warehouseStockService.reservedStockMapAllWarehouses();
+            return page.map(p -> toDTO(p, reservedAll.getOrDefault(p.getId(), 0)));
         }
-        Map<Long, Integer> warehouseQty = warehouseStockService.stockMapForWarehouse(warehouseId);
-        return page.map(p -> toDTO(p, warehouseId, warehouseQty.getOrDefault(p.getId(), 0)));
+        Map<Long, Integer> physicalMap = warehouseStockService.physicalStockMapForWarehouse(warehouseId);
+        Map<Long, Integer> reservedMap = warehouseStockService.reservedStockMapForWarehouse(warehouseId);
+        return page.map(p -> {
+            int physical = physicalMap.getOrDefault(p.getId(), 0);
+            int reserved = reservedMap.getOrDefault(p.getId(), 0);
+            int available = Math.max(0, physical - reserved);
+            return toDTO(p, warehouseId, available, physical, reserved, available);
+        });
     }
 
     @Transactional(readOnly = true)
@@ -92,8 +99,10 @@ public class ProductService {
         if (warehouseId == null) {
             return toDTO(product);
         }
-        int qty = warehouseStockService.quantityIn(product.getId(), warehouseId);
-        return toDTO(product, warehouseId, qty);
+        int physical = warehouseStockService.physicalQuantityIn(product.getId(), warehouseId);
+        int reserved = warehouseStockService.reservedQuantityIn(product.getId(), warehouseId);
+        int available = Math.max(0, physical - reserved);
+        return toDTO(product, warehouseId, available, physical, reserved, available);
     }
 
     @Transactional(readOnly = true)
@@ -109,8 +118,10 @@ public class ProductService {
         if (warehouseId == null) {
             return toDTO(product);
         }
-        int qty = warehouseStockService.quantityIn(product.getId(), warehouseId);
-        return toDTO(product, warehouseId, qty);
+        int physical = warehouseStockService.physicalQuantityIn(product.getId(), warehouseId);
+        int reserved = warehouseStockService.reservedQuantityIn(product.getId(), warehouseId);
+        int available = Math.max(0, physical - reserved);
+        return toDTO(product, warehouseId, available, physical, reserved, available);
     }
 
     /**
@@ -352,11 +363,18 @@ public class ProductService {
     }
 
     public ProductDTO toDTO(Product product) {
-        int qty = product.getQuantity() != null ? product.getQuantity() : 0;
-        return toDTO(product, null, qty);
+        int reserved = product.getId() != null ? warehouseStockService.totalReservedForProduct(product.getId()) : 0;
+        return toDTO(product, reserved);
     }
 
-    private ProductDTO toDTO(Product product, Long warehouseId, int quantity) {
+    private ProductDTO toDTO(Product product, int reserved) {
+        int physical = product.getQuantity() != null ? product.getQuantity() : 0;
+        int available = Math.max(0, physical - reserved);
+        return toDTO(product, null, physical, physical, reserved, available);
+    }
+
+    private ProductDTO toDTO(Product product, Long warehouseId, int displayQuantity,
+                             int physicalQuantity, int reservedQuantity, int availableQuantity) {
         ProductDTO dto = new ProductDTO();
         dto.setId(product.getId());
         dto.setSku(product.getSku());
@@ -374,9 +392,12 @@ public class ProductService {
         dto.setMinStockLevel(product.getMinStockLevel());
         dto.setMaxStockLevel(product.getMaxStockLevel());
         dto.setReorderLevel(product.getReorderLevel());
-        dto.setQuantity(quantity);
+        dto.setQuantity(displayQuantity);
+        dto.setPhysicalQuantity(physicalQuantity);
+        dto.setReservedQuantity(reservedQuantity);
+        dto.setAvailableQuantity(availableQuantity);
         dto.setWarehouseId(warehouseId);
-        dto.setSellable(isSellable(product, quantity));
+        dto.setSellable(isSellable(product, availableQuantity));
         dto.setBatchTracked(product.isBatchTracked());
         dto.setExpiryTracked(product.isExpiryTracked());
         dto.setActive(product.isActive());

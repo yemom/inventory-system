@@ -164,7 +164,7 @@ export default function ComplianceDashboardPage() {
             {selectedPeriod && (
               <button
                 onClick={() => setSelectedPeriod('')}
-                className="text-xs text-gray-400 hover:text-gray-600 ml-1"
+                className="text-xs text-gray-500 hover:text-gray-600 ml-1"
               >
                 Clear
               </button>
@@ -273,7 +273,7 @@ export default function ComplianceDashboardPage() {
                     Engine: <code className="bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">{aiAnalyzeMutation.data.providerUsed}</code>
                   </span>
                 </div>
-                <span className="text-xs text-gray-400">
+                <span className="text-xs text-gray-500">
                   {new Date(aiAnalyzeMutation.data.timestamp).toLocaleTimeString()}
                 </span>
               </div>
@@ -309,7 +309,7 @@ export default function ComplianceDashboardPage() {
 
           {/* Interactive Compliance Chat Box */}
           <div className="space-y-3 pt-2">
-            <div className="text-xs font-medium text-gray-600 dark:text-gray-400 flex items-center gap-1.5">
+            <div className="text-xs font-medium text-gray-600 dark:text-gray-500 flex items-center gap-1.5">
               <HelpCircle className="w-3.5 h-3.5 text-blue-500" />
               <span>Ask the Compliance Assistant about Ethiopian Tax / Labor Law &amp; Internal Records:</span>
             </div>
@@ -350,7 +350,7 @@ export default function ComplianceDashboardPage() {
                     >
                       <div className="whitespace-pre-wrap">{msg.text}</div>
                       {msg.provider && (
-                        <div className="mt-1.5 pt-1.5 border-t border-gray-200 dark:border-gray-700 text-[10px] text-gray-400 flex items-center justify-between">
+                        <div className="mt-1.5 pt-1.5 border-t border-gray-200 dark:border-gray-700 text-[10px] text-gray-500 flex items-center justify-between">
                           <span>Grounding: verified database records</span>
                           <span>Source: {msg.provider}</span>
                         </div>
@@ -402,7 +402,7 @@ export default function ComplianceDashboardPage() {
           {/* Filters */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-lg text-xs font-medium">
-              <span className="px-1 text-gray-400">Category:</span>
+              <span className="px-1 text-gray-500">Category:</span>
               {['ALL', 'TAX', 'PAYROLL', 'DEADLINE', 'RECONCILIATION'].map((cat) => (
                 <button
                   key={cat}
@@ -410,7 +410,7 @@ export default function ComplianceDashboardPage() {
                   className={`px-2 py-0.5 rounded transition-colors ${
                     categoryFilter === cat
                       ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-400 shadow-xs font-semibold'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900'
+                      : 'text-gray-600 dark:text-gray-500 hover:text-gray-900'
                   }`}
                 >
                   {cat}
@@ -419,7 +419,7 @@ export default function ComplianceDashboardPage() {
             </div>
 
             <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-lg text-xs font-medium">
-              <span className="px-1 text-gray-400">Severity:</span>
+              <span className="px-1 text-gray-500">Severity:</span>
               {['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((sev) => (
                 <button
                   key={sev}
@@ -427,7 +427,7 @@ export default function ComplianceDashboardPage() {
                   className={`px-2 py-0.5 rounded transition-colors ${
                     severityFilter === sev
                       ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-400 shadow-xs font-semibold'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900'
+                      : 'text-gray-600 dark:text-gray-500 hover:text-gray-900'
                   }`}
                 >
                   {sev}
@@ -491,7 +491,7 @@ export default function ComplianceDashboardPage() {
 
                       <button
                         onClick={() => setExpandedFindingId(isExpanded ? null : finding.id)}
-                        className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
+                        className="p-1.5 text-gray-500 hover:text-gray-600 dark:hover:text-gray-200 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
                         title={isExpanded ? 'Collapse Details' : 'Expand Details'}
                       >
                         {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}

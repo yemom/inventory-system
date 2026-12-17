@@ -18,6 +18,9 @@ import {
   Building2,
   AlertCircle,
   Loader2,
+  Clock,
+  ExternalLink,
+  XCircle,
 } from "lucide-react";
 
 import PageHeader from "@/components/ui/PageHeader";
@@ -38,6 +41,7 @@ import { useChapaEnabled } from "@/hooks/useChapa";
 import { isSafeChapaCheckoutUrl } from "@/lib/payments/chapaCheckoutUrl";
 
 import { productsApi, type Product } from "@/lib/api/productsApi";
+import { customersApi, type Customer } from "@/lib/api/customersApi";
 
 import { useToast } from "@/components/ui/ToastProvider";
 import { useLocale } from "@/i18n";
@@ -77,7 +81,72 @@ interface ReceiptOrder {
   change: number;
 }
 
+interface PendingChapaCheckout {
+  saleOrderId: string | number;
+  orderNumber?: string;
+  txRef?: string;
+  checkoutUrl?: string;
+  amount: number;
+  currency: string;
+  status: string;
+  reservationExpiresAt?: string | null;
+  idempotencyKey?: string;
+  message?: string;
+}
+
+const POS_PENDING_CHAPA_KEY = "stockflow_pos_pending_chapa";
+
+function readPendingChapa(): PendingChapaCheckout | null {
+  try {
+    if (typeof window === "undefined" || !window.sessionStorage) return null;
+    const raw = window.sessionStorage.getItem(POS_PENDING_CHAPA_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PendingChapaCheckout;
+    return parsed && parsed.saleOrderId ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePendingChapa(value: PendingChapaCheckout | null) {
+  try {
+    if (typeof window === "undefined" || !window.sessionStorage) return;
+    if (!value) {
+      window.sessionStorage.removeItem(POS_PENDING_CHAPA_KEY);
+    } else {
+      window.sessionStorage.setItem(POS_PENDING_CHAPA_KEY, JSON.stringify(value));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 type PaymentMethod = "cash" | "bank" | "chapa";
+
+function chapaPhoneIsValid(value: string): boolean {
+  let digits = value.trim().replace(/[\s()-]/g, "");
+  if (digits.startsWith("+251")) digits = `0${digits.slice(4)}`;
+  else if (digits.startsWith("251")) digits = `0${digits.slice(3)}`;
+  return /^0[79]\d{8}$/.test(digits);
+}
+
+function chapaPhoneForApi(value: string): string {
+  let digits = value.trim().replace(/[\s()-]/g, "");
+  if (digits.startsWith("+251")) digits = `0${digits.slice(4)}`;
+  else if (digits.startsWith("251")) digits = `0${digits.slice(3)}`;
+  return digits;
+}
+
+function nameParts(value: string): { firstName?: string; lastName?: string } {
+  const parts = value.trim().split(/\s+/).filter(Boolean);
+  return { firstName: parts[0], lastName: parts.length > 1 ? parts.slice(1).join(" ") : undefined };
+}
+
+function newPaymentAttemptKey(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 const PAYMENT_METHOD_API: Record<PaymentMethod, string> = {
   cash: "CASH",
@@ -94,6 +163,7 @@ export default function POSPage() {
   const canCreatePayment = hasPermission("PAYMENT_CREATE");
   const canOverrideDiscount = hasPermission("PRICE_CHANGE_APPROVE");
   const canManageSettings = hasPermission("SYSTEM_SETTINGS_MANAGE");
+  const canReadCustomers = hasPermission("CUSTOMER_READ");
   const { data: chapaEnabled = false } = useChapaEnabled();
   const queryClient = useQueryClient();
 
@@ -127,11 +197,17 @@ export default function POSPage() {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [customerOptions, setCustomerOptions] = useState<Customer[]>([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [customerName, setCustomerName] = useState("");
   const [chapaEmail, setChapaEmail] = useState("");
+  const [chapaPhone, setChapaPhone] = useState("");
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [tenderedAmount, setTenderedAmount] = useState<string>("");
   const [receiptOrder, setReceiptOrder] = useState<ReceiptOrder | null>(null);
+  const [pendingChapa, setPendingChapa] = useState<PendingChapaCheckout | null>(null);
+  const [chapaActionLoading, setChapaActionLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const chapaInFlight = useRef(false);
 
@@ -189,6 +265,51 @@ export default function POSPage() {
   useEffect(() => {
     void loadContext();
   }, [loadContext]);
+
+  useEffect(() => {
+    if (!canReadCustomers) return;
+    let active = true;
+    void customersApi.list(0, 100).then((customers) => {
+      if (active) setCustomerOptions(customers);
+    }).catch(() => {
+      if (active) setCustomerOptions([]);
+    });
+    return () => { active = false; };
+  }, [canReadCustomers, user?.id]);
+
+  useEffect(() => {
+    const stored = readPendingChapa();
+    if (!stored) return;
+    setPendingChapa(stored);
+    if (stored.txRef && typeof paymentsApi.chapaTransaction === "function") {
+      void paymentsApi
+        .chapaTransaction(stored.txRef)
+        .then((tx) => {
+          if (!tx) return;
+          if (tx.status === "COMPLETED") {
+            savePendingChapa(null);
+            setPendingChapa(null);
+            toast("success", "Chapa payment verified", `Transaction ${tx.txRef} is completed.`);
+            void Promise.all([
+              queryClient.invalidateQueries({ queryKey: ["sales"] }),
+              queryClient.invalidateQueries({ queryKey: ["products"] }),
+              queryClient.invalidateQueries({ queryKey: ["inventory"] }),
+            ]);
+          } else {
+            const updated: PendingChapaCheckout = {
+              ...stored,
+              status: tx.status,
+              reservationExpiresAt: tx.reservationExpiresAt ?? stored.reservationExpiresAt,
+            };
+            savePendingChapa(updated);
+            setPendingChapa(updated);
+          }
+        })
+        .catch(() => {
+          // keep local pending view for manual refresh/retry
+        });
+    }
+  }, [queryClient, toast]);
 
   useEffect(() => {
     const handleBranchChange = () => {
@@ -347,7 +468,8 @@ export default function POSPage() {
 
     const saleItems = buildSaleItems();
 
-    // Chapa: the sale is created UNPAID. Only server-side verification can settle it.
+    // Chapa: the sale is created UNPAID with temporary stock reservation.
+    // Only server-side Chapa verification can settle it and deduct physical stock.
     if (paymentMethod === "chapa") {
       if (!canCreatePayment) {
         toast(
@@ -358,8 +480,12 @@ export default function POSPage() {
         return;
       }
       const customerEmail = chapaEmail.trim();
-      if (!customerEmail) {
-        toast("warning", "Email required", "Enter a customer email for Chapa checkout.");
+      if (!chapaPhoneIsValid(chapaPhone)) {
+        toast("warning", "Phone number required", "Enter a valid Ethiopian mobile number (09XXXXXXXX or 07XXXXXXXX) before continuing.");
+        return;
+      }
+      if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+        toast("warning", "Invalid email", "Enter a valid customer email address or leave it blank.");
         return;
       }
       if (total <= 0 || !Number.isFinite(total)) {
@@ -367,37 +493,159 @@ export default function POSPage() {
         return;
       }
       if (chapaInFlight.current || submitting) return;
+      if (pendingChapa && pendingChapa.status === "PENDING") {
+        if (pendingChapa.checkoutUrl || pendingChapa.txRef) {
+          toast("info", "Pending Chapa checkout", pendingChapa.checkoutUrl
+            ? "Resume or reconcile the active Chapa checkout before starting another payment."
+            : "This checkout needs reconciliation. Verify or cancel it below before starting another payment.");
+          return;
+        }
+        // A lost HTTP response can hide the server-generated tx_ref. Replaying
+        // the same sale + idempotency key safely returns the existing checkout
+        // or its reconciliation reference; it never initializes a second one.
+      }
       chapaInFlight.current = true;
       setSubmitting(true);
+      let activeSaleOrderId: string | number | undefined = pendingChapa?.saleOrderId;
+      let activeOrderNumber = pendingChapa?.orderNumber;
+      let activeAmount = pendingChapa?.amount ?? total;
       try {
-        const created = await salesApi.create({
-          discount: discountAmount,
-          paymentMethod: "CHAPA",
-          paymentStatus: "UNPAID",
-          idempotencyKey: idempotencyKey.current,
-          items: saleItems,
-        });
-        const saleOrderId = created?.id;
-        if (!saleOrderId) throw new Error("Sale could not be created");
-        const amount = Number(created?.finalAmount ?? created?.total ?? total);
+        let saleOrderId = activeSaleOrderId;
+        let orderNumber = activeOrderNumber;
+        let amount = activeAmount;
+
+        if (!saleOrderId || pendingChapa?.status === "CANCELLED" || pendingChapa?.status === "EXPIRED") {
+          const created = await salesApi.create({
+            discount: discountAmount,
+            paymentMethod: "CHAPA",
+            paymentStatus: "UNPAID",
+            customerId: selectedCustomerId ? Number(selectedCustomerId) : undefined,
+            customerName: customerName.trim() || undefined,
+            idempotencyKey: idempotencyKey.current,
+            items: saleItems,
+          });
+          saleOrderId = created?.id;
+          orderNumber = created?.orderNumber ?? created?.reference ?? undefined;
+          if (!saleOrderId) throw new Error("Sale could not be created");
+          amount = Number(created?.finalAmount ?? created?.total ?? total);
+          activeSaleOrderId = saleOrderId;
+          activeOrderNumber = orderNumber;
+          activeAmount = amount;
+          const checkoutIdempotencyKey = `pos-${idempotencyKey.current}-${saleOrderId}`;
+          const pendingRecord: PendingChapaCheckout = {
+            saleOrderId,
+            orderNumber,
+            amount,
+            currency: context?.currency ?? "ETB",
+            status: "PENDING",
+            idempotencyKey: checkoutIdempotencyKey,
+          };
+          savePendingChapa(pendingRecord);
+          setPendingChapa(pendingRecord);
+        }
+
+        const initAttemptKey = pendingChapa?.status === "FAILED"
+          ? `pos-${idempotencyKey.current}-${saleOrderId}-${newPaymentAttemptKey()}`
+          : pendingChapa?.idempotencyKey ?? `pos-${idempotencyKey.current}-${saleOrderId}`;
         const init = await paymentsApi.chapaInitialize({
           saleOrderId,
           amount,
           currency: context?.currency ?? "ETB",
           customerEmail,
-          idempotencyKey: `pos-${idempotencyKey.current}-${saleOrderId}`,
+          firstName: nameParts(customerName).firstName,
+          lastName: nameParts(customerName).lastName,
+          phoneNumber: chapaPhoneForApi(chapaPhone),
+          idempotencyKey: initAttemptKey,
         });
         const checkoutUrl = init?.checkoutUrl;
         if (typeof checkoutUrl !== "string" || !isSafeChapaCheckoutUrl(checkoutUrl)) {
           throw new Error("Chapa did not return a valid checkout URL");
         }
-        toast("success", "Redirecting to Chapa", "Complete payment on Chapa's secure checkout.");
-        await queryClient.invalidateQueries({ queryKey: ["sales"] });
+        const pendingRecord: PendingChapaCheckout = {
+          saleOrderId,
+          orderNumber,
+          txRef: init.txRef,
+          checkoutUrl,
+          amount: Number(init.amount ?? amount),
+          currency: init.currency ?? context?.currency ?? "ETB",
+          status: init.status ?? "PENDING",
+          reservationExpiresAt: init.reservationExpiresAt ?? null,
+          idempotencyKey: initAttemptKey,
+        };
+        savePendingChapa(pendingRecord);
+        setPendingChapa(pendingRecord);
+        toast("success", "Stock reserved — redirecting to Chapa", "Complete payment on Chapa's secure checkout.");
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["sales"] }),
+          queryClient.invalidateQueries({ queryKey: ["products"] }),
+          queryClient.invalidateQueries({ queryKey: ["inventory"] }),
+        ]);
         window.location.assign(checkoutUrl);
         return;
       } catch (error: unknown) {
-        const e = error as { response?: { data?: { message?: string } }; message?: string };
-        toast("error", "Chapa payment failed", String(e.response?.data?.message ?? e.message ?? "Unable to start checkout."));
+        const e = error as {
+          response?: { status?: number; data?: { message?: string; code?: string; requestId?: string; transactionReference?: string }; headers?: Record<string, string> };
+          request?: unknown;
+          config?: { headers?: Record<string, string> };
+          code?: string;
+          message?: string;
+        };
+        const body = e.response?.data;
+        const requestId = body?.requestId ?? e.response?.headers?.["x-request-id"]
+          ?? e.config?.headers?.["X-Request-ID"] ?? e.config?.headers?.["x-request-id"];
+        const transactionReference = body?.transactionReference;
+        if (transactionReference && activeSaleOrderId) {
+          const unresolved: PendingChapaCheckout = {
+            saleOrderId: activeSaleOrderId,
+            orderNumber: activeOrderNumber,
+            txRef: transactionReference,
+            amount: activeAmount,
+            currency: context?.currency ?? "ETB",
+            status: "PENDING",
+            message: body?.message,
+            idempotencyKey: pendingChapa?.idempotencyKey ?? `pos-${idempotencyKey.current}-${activeSaleOrderId}`,
+          };
+          savePendingChapa(unresolved);
+          setPendingChapa(unresolved);
+        }
+        const safeProviderRejection = body?.code === "CHAPA_INITIALIZATION_REJECTED"
+          || body?.code === "CHAPA_PROVIDER_CONFIGURATION"
+          || body?.code === "CHAPA_NOT_CONFIGURED"
+          || body?.code === "CHAPA_PAYMENT_ERROR";
+        const ambiguous = body?.code === "CHAPA_RECONCILIATION_REQUIRED"
+          || (!e.response && Boolean(e.request))
+          || (Boolean(e.response && e.response.status && e.response.status >= 500) && !safeProviderRejection);
+        if (ambiguous) {
+          if (!transactionReference && activeSaleOrderId) {
+            const unresolved: PendingChapaCheckout = {
+              saleOrderId: activeSaleOrderId,
+              orderNumber: activeOrderNumber,
+              amount: activeAmount,
+              currency: context?.currency ?? "ETB",
+              status: "PENDING",
+              message: body?.message,
+              idempotencyKey: pendingChapa?.idempotencyKey ?? `pos-${idempotencyKey.current}-${activeSaleOrderId}`,
+            };
+            savePendingChapa(unresolved);
+            setPendingChapa(unresolved);
+          }
+          toast("warning", "Checkout needs reconciliation", `We could not confirm whether Chapa created checkout. Do not start another payment yet.${transactionReference ? ` Transaction ${transactionReference}.` : ""}${requestId ? ` Request ID ${requestId}.` : ""}`);
+        } else {
+          if (activeSaleOrderId) {
+            const rejected: PendingChapaCheckout = {
+              saleOrderId: activeSaleOrderId,
+              orderNumber: activeOrderNumber,
+              amount: activeAmount,
+              currency: context?.currency ?? "ETB",
+              status: "FAILED",
+              message: body?.message,
+            };
+            savePendingChapa(rejected);
+            setPendingChapa(rejected);
+          }
+          const msg = String(body?.message ?? e.message ?? "Unable to start checkout.");
+          toast("error", "Chapa checkout unavailable", `${msg}${requestId && !body?.message?.includes(requestId) ? ` (Request ID: ${requestId})` : ""}`);
+        }
       } finally {
         chapaInFlight.current = false;
         setSubmitting(false);
@@ -413,6 +661,8 @@ export default function POSPage() {
         paymentMethod: PAYMENT_METHOD_API[paymentMethod],
         paymentStatus: "PAID",
         amountReceived: paymentMethod === "cash" ? tendered : total,
+        customerId: selectedCustomerId ? Number(selectedCustomerId) : undefined,
+        customerName: customerName.trim() || undefined,
         idempotencyKey: idempotencyKey.current,
         items: saleItems,
       });
@@ -476,6 +726,63 @@ export default function POSPage() {
       toast("error", "Sale failed", String(message));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const resolvePendingChapaCheckout = async () => {
+    if (!pendingChapa || pendingChapa.txRef || pendingChapa.checkoutUrl || !pendingChapa.idempotencyKey) return;
+    setChapaActionLoading(true);
+    try {
+      const result = await paymentsApi.chapaInitialize({
+        saleOrderId: pendingChapa.saleOrderId,
+        amount: pendingChapa.amount,
+        currency: pendingChapa.currency,
+        idempotencyKey: pendingChapa.idempotencyKey,
+      });
+      if (!isSafeChapaCheckoutUrl(result?.checkoutUrl)) {
+        throw new Error("The existing checkout has not returned a usable URL yet.");
+      }
+      const resumed: PendingChapaCheckout = {
+        ...pendingChapa,
+        txRef: result.txRef,
+        checkoutUrl: result.checkoutUrl,
+        status: result.status ?? "PENDING",
+        reservationExpiresAt: result.reservationExpiresAt ?? pendingChapa.reservationExpiresAt,
+      };
+      savePendingChapa(resumed);
+      setPendingChapa(resumed);
+      toast("success", "Checkout recovered", "Continuing to the existing Chapa checkout.");
+      window.location.assign(result.checkoutUrl);
+    } catch (error: unknown) {
+      const e = error as {
+        response?: { status?: number; data?: { message?: string; code?: string; requestId?: string; transactionReference?: string }; headers?: Record<string, string> };
+        config?: { headers?: Record<string, string> };
+        request?: unknown;
+        message?: string;
+      };
+      const body = e.response?.data;
+      const transactionReference = body?.transactionReference;
+      const requestId = body?.requestId ?? e.response?.headers?.["x-request-id"]
+        ?? e.config?.headers?.["X-Request-ID"] ?? e.config?.headers?.["x-request-id"];
+      if (transactionReference) {
+        const unresolved = { ...pendingChapa, txRef: transactionReference, message: body?.message };
+        savePendingChapa(unresolved);
+        setPendingChapa(unresolved);
+      }
+      const safeProviderRejection = body?.code === "CHAPA_INITIALIZATION_REJECTED"
+        || body?.code === "CHAPA_PROVIDER_CONFIGURATION"
+        || body?.code === "CHAPA_NOT_CONFIGURED"
+        || body?.code === "CHAPA_PAYMENT_ERROR";
+      const ambiguous = body?.code === "CHAPA_RECONCILIATION_REQUIRED"
+        || (!e.response && Boolean(e.request))
+        || (Boolean(e.response?.status && e.response.status >= 500) && !safeProviderRejection);
+      if (ambiguous) {
+        toast("warning", "Checkout needs reconciliation", `Do not start another payment.${transactionReference ? ` Transaction ${transactionReference}.` : ""}${requestId ? ` Request ID ${requestId}.` : ""}`);
+      } else {
+        toast("error", "Checkout not ready", `${body?.message ?? e.message ?? "The existing checkout could not be recovered."}${requestId ? ` (Request ID: ${requestId})` : ""}`);
+      }
+    } finally {
+      setChapaActionLoading(false);
     }
   };
 
@@ -587,7 +894,7 @@ export default function POSPage() {
                 {context.cashier?.name ?? context.cashier?.username ?? "—"}
               </span>
             </div>
-            <div className="col-span-full flex items-center gap-2 text-xs text-gray-400">
+            <div className="col-span-full flex items-center gap-2 text-xs text-gray-500">
               Organization: {context.organization?.name ?? "—"} · Currency: {context.currency ?? "ETB"}
               · Customer: {context.walkInCustomerName ?? "Walk-in Customer"} (assigned by server)
             </div>
@@ -601,7 +908,7 @@ export default function POSPage() {
           <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:flex-row">
             <div className="relative flex-1">
               <Search
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"
                 size={18}
               />
               <input
@@ -674,7 +981,7 @@ export default function POSPage() {
                 <div key={index} className="h-36 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />
               ))
             ) : contextError || !context || !productsEnabled ? (
-              <div className="col-span-full py-16 text-center text-sm text-gray-500 dark:text-gray-400">
+              <div className="col-span-full py-16 text-center text-sm text-gray-500 dark:text-gray-500">
                 Product catalog is paused until a valid selling branch and warehouse context is available.
               </div>
             ) : loadingProducts || (fetchingProducts && products.length === 0) ? (
@@ -697,11 +1004,11 @@ export default function POSPage() {
                 </Button>
               </div>
             ) : products.length === 0 ? (
-              <div className="col-span-full py-16 text-center text-sm text-gray-500 dark:text-gray-400">
+              <div className="col-span-full py-16 text-center text-sm text-gray-500 dark:text-gray-500">
                 No active products are available in {context.warehouse?.name ?? "this warehouse"}.
               </div>
             ) : filteredProducts.length === 0 ? (
-              <div className="col-span-full flex flex-col items-center gap-2 py-16 text-center text-gray-400">
+              <div className="col-span-full flex flex-col items-center gap-2 py-16 text-center text-gray-500">
                 <span>No products match your search or filter.</span>
                 {(search.trim() !== "" || selectedCategory !== "All") && (
                   <Button
@@ -746,7 +1053,7 @@ export default function POSPage() {
                   >
                     <div>
                       <div className="mb-1 flex items-start justify-between gap-1">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-gray-400">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-gray-500">
                           {product.sku}
                         </span>
                         <Badge
@@ -761,12 +1068,17 @@ export default function POSPage() {
                           {product.quantity} {product.unit}
                         </Badge>
                       </div>
-                      <h4 className="line-clamp-2 text-sm font-semibold leading-tight text-gray-900 dark:text-gray-100">
-                        {product.name}
-                      </h4>
-                      <p className="mt-0.5 text-xs text-gray-400">
-                        {product.categoryName || "Uncategorized"}
-                      </p>
+                      <div>
+                        <h4 className="line-clamp-2 text-sm font-semibold leading-tight text-gray-900 dark:text-gray-100">
+                          {product.name}
+                        </h4>
+                        <p className="mt-0.5 text-xs text-gray-500">
+                          {product.categoryName || "Uncategorized"}
+                          {(product.reservedQuantity ?? 0) > 0
+                            ? ` · ${product.reservedQuantity} reserved`
+                            : ""}
+                        </p>
+                      </div>
                     </div>
                     <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-2 dark:border-gray-700/50">
                       <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
@@ -789,16 +1101,189 @@ export default function POSPage() {
         <div className="flex h-[700px] flex-col rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800 lg:col-span-5 xl:col-span-4">
           <div className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-gray-700">
             <div className="flex items-center gap-1.5">
-              <User size={14} className="text-gray-400" />
-              <span className="text-xs text-gray-500">
-                Walk-in sale — customer assigned by server
-              </span>
+              <User size={14} className="text-gray-500" />
+              {canReadCustomers ? (
+                <select
+                  aria-label="Sale customer"
+                  className="max-w-52 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                  value={selectedCustomerId}
+                  onChange={(event) => {
+                    const id = event.target.value;
+                    const customer = customerOptions.find((option) => String(option.id) === id);
+                    setSelectedCustomerId(id);
+                    setCustomerName(customer?.name ?? "");
+                    setChapaPhone(customer?.phone ?? "");
+                    setChapaEmail(customer?.email ?? "");
+                  }}
+                >
+                  <option value="">Walk-in customer</option>
+                  {customerOptions.map((customer) => (
+                    <option key={customer.id} value={customer.id}>{customer.name}</option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-xs text-gray-500">Walk-in customer</span>
+              )}
             </div>
           </div>
 
+          {pendingChapa && (
+            <div
+              data-testid="pending-chapa-banner"
+              className="mx-4 mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs dark:border-amber-800/60 dark:bg-amber-950/30"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-200">
+                  <Clock size={14} />
+                  Chapa Checkout {pendingChapa.status}
+                </span>
+                <Badge variant={pendingChapa.status === "PENDING" ? "warning" : "danger"}>
+                  {pendingChapa.status}
+                </Badge>
+              </div>
+              <p className="mt-1 text-amber-800 dark:text-amber-300">
+                Order {pendingChapa.orderNumber ?? `#${pendingChapa.saleOrderId}`} · {formatCurrency(pendingChapa.amount)}
+                {pendingChapa.status === "PENDING"
+                  ? " — Stock is temporarily reserved (not yet deducted)."
+                  : " — Reserved stock released."}
+              </p>
+              {pendingChapa.txRef && (
+                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+                  Transaction reference: <span className="font-mono">{pendingChapa.txRef}</span>
+                </p>
+              )}
+              {pendingChapa.reservationExpiresAt && pendingChapa.status === "PENDING" && (
+                <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-400">
+                  Expires at: {new Date(pendingChapa.reservationExpiresAt).toLocaleTimeString()}
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {pendingChapa.status === "PENDING" && !pendingChapa.txRef && !pendingChapa.checkoutUrl && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    loading={chapaActionLoading}
+                    disabled={chapaActionLoading}
+                    onClick={() => void resolvePendingChapaCheckout()}
+                  >
+                    Resolve checkout safely
+                  </Button>
+                )}
+                {pendingChapa.status === "PENDING" && pendingChapa.checkoutUrl && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      if (pendingChapa.checkoutUrl && isSafeChapaCheckoutUrl(pendingChapa.checkoutUrl)) {
+                        window.location.assign(pendingChapa.checkoutUrl);
+                      }
+                    }}
+                  >
+                    <ExternalLink size={12} /> Resume Checkout
+                  </Button>
+                )}
+                {pendingChapa.txRef && pendingChapa.status === "PENDING" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={chapaActionLoading}
+                    onClick={async () => {
+                      if (!pendingChapa.txRef) return;
+                      setChapaActionLoading(true);
+                      try {
+                        const res = await paymentsApi.chapaVerify(pendingChapa.txRef);
+                        if (res.verified && res.status === "COMPLETED") {
+                          savePendingChapa(null);
+                          setPendingChapa(null);
+                          clearCart();
+                          toast("success", "Payment verified", res.message ?? "Sale completed.");
+                          await Promise.all([
+                            queryClient.invalidateQueries({ queryKey: ["sales"] }),
+                            queryClient.invalidateQueries({ queryKey: ["products"] }),
+                            queryClient.invalidateQueries({ queryKey: ["inventory"] }),
+                          ]);
+                        } else {
+                          const nextStatus = res.status;
+                          if (nextStatus === "FAILED" || nextStatus === "CANCELLED" || nextStatus === "EXPIRED") {
+                            savePendingChapa(null);
+                            setPendingChapa(null);
+                            await queryClient.invalidateQueries({ queryKey: ["products"] });
+                          }
+                          toast("info", `Status: ${res.status}`, res.message ?? "Still awaiting payment.");
+                        }
+                      } catch (err: unknown) {
+                        const msg = (err as { message?: string })?.message ?? "Verification failed.";
+                        toast("error", "Verification failed", msg);
+                      } finally {
+                        setChapaActionLoading(false);
+                      }
+                    }}
+                  >
+                    Verify Status
+                  </Button>
+                )}
+                {pendingChapa.txRef && pendingChapa.status === "PENDING" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={chapaActionLoading}
+                    onClick={async () => {
+                      if (!pendingChapa.txRef) return;
+                      setChapaActionLoading(true);
+                      try {
+                        const res = await paymentsApi.chapaCancel(pendingChapa.txRef);
+                        if (res.status === "COMPLETED" && res.verified) {
+                          savePendingChapa(null);
+                          setPendingChapa(null);
+                          clearCart();
+                          toast("success", "Payment already completed", res.message ?? "Sale completed.");
+                        } else if (res.status === "CANCELLED" || res.status === "FAILED" || res.status === "EXPIRED") {
+                          savePendingChapa(null);
+                          setPendingChapa(null);
+                          toast("info", "Checkout cancelled", res.message ?? "Stock reservation released.");
+                        } else {
+                          toast("warning", "Still pending at Chapa", res.message ?? "Reservation held until provider confirms or expires.");
+                        }
+                        await Promise.all([
+                          queryClient.invalidateQueries({ queryKey: ["sales"] }),
+                          queryClient.invalidateQueries({ queryKey: ["products"] }),
+                          queryClient.invalidateQueries({ queryKey: ["inventory"] }),
+                        ]);
+                      } catch (err: unknown) {
+                        const msg = (err as { message?: string })?.message ?? "Unable to cancel.";
+                        toast("error", "Cancel failed", msg);
+                      } finally {
+                        setChapaActionLoading(false);
+                      }
+                    }}
+                  >
+                    <XCircle size={12} /> Cancel
+                  </Button>
+                )}
+                {pendingChapa.status !== "PENDING" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      savePendingChapa(null);
+                      setPendingChapa(null);
+                    }}
+                  >
+                    Dismiss
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="flex-1 space-y-2.5 divide-y divide-gray-100 overflow-y-auto p-4 dark:divide-gray-700/50">
             {cart.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center py-16 text-center text-gray-400">
+              <div className="flex h-full flex-col items-center justify-center py-16 text-center text-gray-500">
                 <ShoppingCart size={40} className="mb-2 stroke-1 text-gray-300" />
                 <p className="text-sm font-medium">Cart is empty</p>
                 <p className="text-xs text-gray-500">Select items from the catalog</p>
@@ -839,7 +1324,7 @@ export default function POSPage() {
                   <button
                     type="button"
                     onClick={() => removeFromCart(item.product.id)}
-                    className="p-1 text-gray-400 hover:text-red-500"
+                    className="p-1 text-gray-500 hover:text-red-500"
                     title={locale === 'am-ET' ? t('common.delete') : 'Remove item'}
                   >
                     <Trash2 size={13} />
@@ -850,13 +1335,13 @@ export default function POSPage() {
           </div>
 
           <div className="space-y-2.5 border-t border-gray-200 bg-gray-50/50 p-4 dark:border-gray-700 dark:bg-gray-800/50">
-            <div className="flex justify-between text-xs text-gray-600 dark:text-gray-400">
+            <div className="flex justify-between text-xs text-gray-600 dark:text-gray-500">
               <span>Subtotal</span>
               <span className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(subtotal)}</span>
             </div>
 
             <div className="flex items-center justify-between text-xs">
-              <span className="text-gray-600 dark:text-gray-400">Discount (%)</span>
+              <span className="text-gray-600 dark:text-gray-500">Discount (%)</span>
               <div className="flex items-center gap-1">
                 {[0, 5, 10, 15].map((discount) => {
                   const exceedsLimit = discount > maxDiscountPercent;
@@ -869,7 +1354,7 @@ export default function POSPage() {
                       onClick={() => setDiscountPercent(discount)}
                       className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                         exceedsLimit
-                          ? "cursor-not-allowed bg-gray-100 text-gray-400 dark:bg-gray-800"
+                          ? "cursor-not-allowed bg-gray-100 text-gray-500 dark:bg-gray-800"
                           : discountPercent === discount
                             ? "bg-blue-600 text-white"
                             : "bg-gray-200 text-gray-600 dark:bg-gray-700"
@@ -882,7 +1367,7 @@ export default function POSPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-400">
+            <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-500">
               <span>
                 {context?.taxEnabled
                   ? `VAT (${Math.round(taxRate * 100)}%)`
@@ -932,7 +1417,7 @@ export default function POSPage() {
                 />
                 {tendered >= total && total > 0 && (
                   <div className="whitespace-nowrap text-right">
-                    <span className="block text-[10px] text-gray-400">Change:</span>
+                    <span className="block text-[10px] text-gray-500">Change:</span>
                     <span className="text-xs font-bold text-emerald-600">{formatCurrency(change)}</span>
                   </div>
                 )}
@@ -940,13 +1425,38 @@ export default function POSPage() {
             )}
 
             {paymentMethod === "chapa" && (
-              <Input
-                type="email"
-                placeholder="Customer email for Chapa"
-                value={chapaEmail}
-                onChange={(event) => setChapaEmail(event.target.value)}
-                className="h-8 text-xs"
-              />
+              <div className="space-y-2 pt-1" data-testid="chapa-customer-details">
+                <p className="text-[11px] text-gray-600 dark:text-gray-300">
+                  Chapa hosted checkout · {formatCurrency(total)} · {context?.currency ?? "ETB"}
+                </p>
+                <Input
+                  type="text"
+                  placeholder="Customer name"
+                  aria-label="Chapa customer name"
+                  value={customerName}
+                  onChange={(event) => setCustomerName(event.target.value)}
+                  className="h-8 text-xs"
+                />
+                <Input
+                  type="tel"
+                  placeholder="Customer phone (09XXXXXXXX or 07XXXXXXXX)"
+                  aria-label="Chapa customer phone"
+                  value={chapaPhone}
+                  onChange={(event) => setChapaPhone(event.target.value)}
+                  className="h-8 text-xs"
+                />
+                <Input
+                  type="email"
+                  placeholder="Customer email (optional)"
+                  aria-label="Chapa customer email"
+                  value={chapaEmail}
+                  onChange={(event) => setChapaEmail(event.target.value)}
+                  className="h-8 text-xs"
+                />
+                <p className="text-[10px] text-gray-500">
+                  Continue to Chapa to select your available bank or payment method. Bank and mobile-money availability depends on your Chapa merchant account.
+                </p>
+              </div>
             )}
 
             <Button
@@ -963,6 +1473,8 @@ export default function POSPage() {
                   ? "Permission Required (SALE_CREATE)"
                   : contextError
                     ? "POS Context Unavailable"
+                    : paymentMethod === "chapa" && pendingChapa?.status === "PENDING" && !pendingChapa.txRef && !pendingChapa.checkoutUrl
+                      ? "Resolve Chapa Checkout"
                     : `Complete Sale (${formatCurrency(total)})`}
             </Button>
           </div>
@@ -981,7 +1493,7 @@ export default function POSPage() {
               <h2 className="font-sans text-base font-bold">StockFlow Trading PLC</h2>
               <p className="text-gray-500">{receiptOrder.organizationName ?? "Organization"}</p>
               <p className="text-gray-500">Ref: {receiptOrder.reference}</p>
-              <p className="text-gray-400">{new Date(receiptOrder.date).toLocaleString()}</p>
+              <p className="text-gray-500">{new Date(receiptOrder.date).toLocaleString()}</p>
             </div>
             <div className="space-y-1">
               <div className="flex justify-between">
@@ -1040,7 +1552,7 @@ export default function POSPage() {
                 </div>
               )}
             </div>
-            <div className="border-t pt-4 text-center font-sans text-[11px] text-gray-400">
+            <div className="border-t pt-4 text-center font-sans text-[11px] text-gray-500">
               Thank you for your business!
             </div>
             <div className="flex gap-2 pt-2 font-sans">
@@ -1048,10 +1560,12 @@ export default function POSPage() {
                 <Button
                   variant="outline"
                   className="flex-1"
+                  type="button"
                   onClick={() => {
-                    const orderId = receiptOrder.id;
-                    setReceiptOrder(null);
-                    router.push(`/sales/${orderId}`);
+                    // Let the route transition unmount the receipt modal. Closing
+                    // it first can race the App Router transition under slow
+                    // devices and leave the cashier on an empty POS screen.
+                    router.push(`/sales/${receiptOrder.id}`);
                   }}
                 >
                   View Order

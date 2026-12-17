@@ -2,6 +2,8 @@ package com.inventory.backend.controller;
 
 import com.inventory.backend.dto.BranchCreateRequest;
 import com.inventory.backend.dto.OrganizationProvisionRequest;
+import com.inventory.backend.dto.SetDefaultSellingWarehouseRequest;
+import com.inventory.backend.dto.StrictMakerCheckerRequest;
 import com.inventory.backend.service.OrganizationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -56,9 +58,8 @@ public class OrganizationController {
     @PreAuthorize("hasAuthority('SYSTEM_SETTINGS_MANAGE')")
     public Map<String, Object> setDefaultSellingWarehouse(
             @PathVariable String branchId,
-            @RequestBody Map<String, Long> body) {
-        Long warehouseId = body != null ? body.get("warehouseId") : null;
-        return organizationService.setDefaultSellingWarehouse(branchId, warehouseId);
+            @Valid @RequestBody SetDefaultSellingWarehouseRequest body) {
+        return organizationService.setDefaultSellingWarehouse(branchId, body.getWarehouseId());
     }
 
     @GetMapping("/branches/{branchId}/eligible-warehouses")
@@ -69,8 +70,7 @@ public class OrganizationController {
 
     @PutMapping("/current/maker-checker")
     @PreAuthorize("hasAuthority('SYSTEM_SETTINGS_MANAGE')")
-    public Map<String, Object> setStrictMakerChecker(@RequestBody Map<String, Boolean> body) {
-        boolean strict = body != null && Boolean.TRUE.equals(body.get("strictMakerChecker"));
-        return organizationService.updateStrictMakerChecker(strict);
+    public Map<String, Object> setStrictMakerChecker(@Valid @RequestBody StrictMakerCheckerRequest body) {
+        return organizationService.updateStrictMakerChecker(Boolean.TRUE.equals(body.getStrictMakerChecker()));
     }
 }

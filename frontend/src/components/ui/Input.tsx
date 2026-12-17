@@ -38,7 +38,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input(
         </label>
       )}
       <div className="relative">
-        {leftIcon && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">{leftIcon}</span>}
+        {leftIcon && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">{leftIcon}</span>}
         <input
           ref={ref}
           id={inputId}
@@ -53,10 +53,10 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input(
           )}
           {...props}
         />
-        {rightIcon && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">{rightIcon}</span>}
+        {rightIcon && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500">{rightIcon}</span>}
       </div>
       {hint && !error && (
-        <p id={`${inputId}-help`} className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</p>
+        <p id={`${inputId}-help`} className="mt-1 text-xs text-gray-500 dark:text-gray-500">{hint}</p>
       )}
       {error && <p id={`${inputId}-help`} className="mt-1 text-xs text-red-500">{error}</p>}
     </div>

@@ -91,34 +91,65 @@ public class FinanceService {
         }
 
         User actor = currentUser();
-        Payment payment = Payment.builder()
-                .reference(nextPaymentReference())
-                .orderReference(sale.getOrderNumber())
-                .direction(Payment.DIRECTION_IN)
-                .type(Payment.DIRECTION_IN)
-                .partyType(Payment.PARTY_CUSTOMER)
-                .customer(sale.getCustomer())
-                .saleOrder(sale)
-                .branch(sale.getBranch() != null ? sale.getBranch() : currentBranch())
-                .amount(amount)
-                .paymentMethod(method == null ? "CASH" : method.toUpperCase())
-                .status(Payment.STATUS_COMPLETED)
-                .transactionDate(LocalDateTime.now())
-                .externalReference(externalReference)
-                .notes(notes)
-                .createdBy(actor == null ? "system" : actor.getUsername())
-                .createdByUser(actor)
-                .build();
+        Payment payment = null;
+        if (externalReference != null && !externalReference.isBlank()) {
+            payment = paymentRepository
+                    .findFirstBySaleOrderIdAndExternalReference(saleOrderId, externalReference)
+                    .filter(p -> Payment.STATUS_PENDING.equals(p.getStatus()))
+                    .orElse(null);
+            if (payment == null && PAYMENT_METHOD_CHAPA.equalsIgnoreCase(method)) {
+                payment = paymentRepository
+                        .findFirstBySaleOrderIdAndPaymentMethodAndStatusAndExternalReferenceIsNullOrderByIdAsc(
+                                saleOrderId, PAYMENT_METHOD_CHAPA, Payment.STATUS_PENDING)
+                        .filter(p -> p.getAmount() != null && p.getAmount().compareTo(amount) == 0)
+                        .orElse(null);
+            }
+        }
+        if (payment != null) {
+            payment.setStatus(Payment.STATUS_COMPLETED);
+            payment.setPaymentMethod(method == null ? payment.getPaymentMethod() : method.toUpperCase());
+            payment.setTransactionDate(LocalDateTime.now());
+            payment.setExternalReference(externalReference);
+            payment.setNotes(notes);
+            if (payment.getCreatedByUser() == null && actor != null) {
+                payment.setCreatedBy(actor.getUsername());
+                payment.setCreatedByUser(actor);
+            }
+        } else {
+            payment = Payment.builder()
+                    .reference(nextPaymentReference())
+                    .orderReference(sale.getOrderNumber())
+                    .direction(Payment.DIRECTION_IN)
+                    .type(Payment.DIRECTION_IN)
+                    .partyType(Payment.PARTY_CUSTOMER)
+                    .customer(sale.getCustomer())
+                    .saleOrder(sale)
+                    .branch(sale.getBranch() != null ? sale.getBranch() : currentBranch())
+                    .amount(amount)
+                    .paymentMethod(method == null ? "CASH" : method.toUpperCase())
+                    .status(Payment.STATUS_COMPLETED)
+                    .transactionDate(LocalDateTime.now())
+                    .externalReference(externalReference)
+                    .notes(notes)
+                    .createdBy(actor == null ? "system" : actor.getUsername())
+                    .createdByUser(actor)
+                    .build();
+        }
         Payment saved = paymentRepository.save(payment);
 
         // Amount paid is recomputed from the authoritative completed payment
         // ledger, not a running counter, so it cannot drift.
         BigDecimal paidNow = paymentRepository.sumCompletedForSale(saleOrderId);
         sale.setAmountPaid(paidNow);
-        sale.setPaymentStatus(paidNow.compareTo(invoiceTotal) >= 0 ? "PAID" : "PARTIAL");
+        boolean fullyPaid = paidNow.compareTo(invoiceTotal) >= 0;
+        sale.setPaymentStatus(fullyPaid ? "PAID" : "PARTIAL");
+        if (fullyPaid && "PENDING".equalsIgnoreCase(sale.getStatus())) {
+            sale.setStatus("PAID");
+        }
         saleOrderRepository.save(sale);
 
-        if (sale.getCustomer() != null && !Boolean.TRUE.equals(sale.getWalkIn())) {
+        if (sale.getCustomer() != null && !Boolean.TRUE.equals(sale.getWalkIn())
+                && !"CHAPA".equalsIgnoreCase(sale.getPaymentMethod())) {
             Customer cust = sale.getCustomer();
             cust.setOutstandingBalance(nz(cust.getOutstandingBalance()).subtract(amount).max(BigDecimal.ZERO));
             customerRepository.save(cust);
@@ -126,6 +157,9 @@ public class FinanceService {
 
         AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
         if (acc != null) {
+            if ("CHAPA".equalsIgnoreCase(sale.getPaymentMethod()) && "PAID".equalsIgnoreCase(sale.getStatus())) {
+                acc.postSaleJournal(sale, actor);
+            }
             acc.postPaymentJournal(saved, actor);
         }
 
@@ -139,6 +173,65 @@ public class FinanceService {
 
     /** Payment method recorded for verified Chapa gateway settlements. */
     public static final String PAYMENT_METHOD_CHAPA = "CHAPA";
+
+    /**
+     * Records a verified Chapa payment whose stock reservation expired and could
+     * not be re-reserved (stock unavailable). Records the incoming money without
+     * marking the unfulfilled sale as PAID/completed so finance can refund or
+     * resolve manually without creating negative inventory.
+     */
+    @Transactional
+    public Payment recordPaymentForReconciliation(Long saleOrderId, BigDecimal amount, String externalReference,
+                                                  String notes, User actor) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("A payment must be for a positive amount.");
+        }
+        SaleOrder sale = saleOrderRepository.findByIdForUpdate(saleOrderId)
+                .orElseThrow(() -> new IllegalArgumentException("Sale not found: id=" + saleOrderId));
+
+        Payment payment = null;
+        if (externalReference != null && !externalReference.isBlank()) {
+            payment = paymentRepository
+                    .findFirstBySaleOrderIdAndExternalReference(saleOrderId, externalReference)
+                    .orElse(null);
+        }
+        if (payment != null) {
+            payment.setStatus(Payment.STATUS_COMPLETED);
+            payment.setPaymentMethod(PAYMENT_METHOD_CHAPA);
+            payment.setTransactionDate(LocalDateTime.now());
+            payment.setExternalReference(externalReference);
+            payment.setNotes(notes);
+        } else {
+            payment = Payment.builder()
+                    .reference(nextPaymentReference())
+                    .orderReference(sale.getOrderNumber())
+                    .direction(Payment.DIRECTION_IN)
+                    .type(Payment.DIRECTION_IN)
+                    .partyType(Payment.PARTY_CUSTOMER)
+                    .customer(sale.getCustomer())
+                    .saleOrder(sale)
+                    .branch(sale.getBranch() != null ? sale.getBranch() : currentBranch())
+                    .amount(amount)
+                    .paymentMethod(PAYMENT_METHOD_CHAPA)
+                    .status(Payment.STATUS_COMPLETED)
+                    .transactionDate(LocalDateTime.now())
+                    .externalReference(externalReference)
+                    .notes(notes)
+                    .createdBy(actor == null ? "system" : actor.getUsername())
+                    .createdByUser(actor)
+                    .build();
+        }
+        Payment saved = paymentRepository.save(payment);
+        BigDecimal paidNow = paymentRepository.sumCompletedForSale(saleOrderId);
+        sale.setAmountPaid(paidNow);
+        saleOrderRepository.save(sale);
+
+        AccountingService acc = accountingServiceProvider != null ? accountingServiceProvider.getIfAvailable() : null;
+        if (acc != null) {
+            acc.postPaymentJournal(saved, actor);
+        }
+        return saved;
+    }
 
     /**
      * Records money paid to a supplier against a purchase order.

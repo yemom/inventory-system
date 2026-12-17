@@ -15,13 +15,8 @@ export function useWarehouses() {
   });
 }
 
-export function useWarehouse(id: string | number) {
-  return useQuery({
-    queryKey: ['warehouses', id],
-    queryFn: () => warehousesApi.get(id),
-    enabled: !!id,
-  });
-}
+// Warehouse detail is obtained from the list (client-side find by id).
+// There is no GET /api/v1/warehouses/{id} on the backend.
 
 export function useCreateWarehouse() {
   const queryClient = useQueryClient();

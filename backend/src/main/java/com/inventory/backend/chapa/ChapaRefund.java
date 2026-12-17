@@ -13,6 +13,10 @@ import java.time.LocalDateTime;
 /**
  * One Chapa gateway refund attempt for a verified, completed Chapa payment.
  * Outgoing money only; the original payment row is never modified.
+ *
+ * <p>Tenant ownership uses a plain {@link #tenantId} column checked explicitly
+ * by {@code ChapaRefundService} (same rationale as {@link ChapaTransaction}:
+ * provider callbacks have no JWT tenant).
  */
 @Entity
 @Table(name = "chapa_refunds")
@@ -42,6 +46,7 @@ public class ChapaRefund {
     @Column(name = "customer_id")
     private Long customerId;
 
+    /** Tenant/organization that owns this refund. Checked by every service path. */
     @Column(name = "tenant_id", nullable = false, updatable = false, length = 100)
     private String tenantId = "default";
 

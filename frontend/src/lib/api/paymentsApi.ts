@@ -145,6 +145,18 @@ export const paymentsApi = {
     const res = await apiClient.get(`/payments/chapa/transactions/${encodeURIComponent(txRef)}`);
     return res.data?.data ?? res.data;
   },
+
+  /** Reconcile and cancel a pending Chapa checkout if confirmed unsuccessful/uninitialized. */
+  chapaCancel: async (txRef: string): Promise<ChapaVerificationResult> => {
+    const res = await apiClient.post(`/payments/chapa/cancel/${encodeURIComponent(txRef)}`);
+    return res.data?.data ?? res.data;
+  },
+
+  /** Reconcile an ambiguous or pending Chapa transaction against Chapa verify API. */
+  chapaReconcile: async (txRef: string): Promise<ChapaVerificationResult> => {
+    const res = await apiClient.post(`/payments/chapa/reconcile/${encodeURIComponent(txRef)}`);
+    return res.data?.data ?? res.data;
+  },
 };
 
 export interface ChapaStatus {
@@ -172,6 +184,7 @@ export interface ChapaInitializationResult {
   amount: string;
   currency: string;
   duplicate?: boolean;
+  reservationExpiresAt?: string | null;
 }
 
 export interface ChapaVerificationResult {
@@ -187,6 +200,8 @@ export interface ChapaVerificationResult {
   saleOutstanding?: number | null;
   salePaymentStatus?: string | null;
   message?: string;
+  reconciliationRequired?: boolean;
+  reconciliationNote?: string | null;
 }
 
 export interface ChapaTransactionStatusView {
@@ -199,6 +214,9 @@ export interface ChapaTransactionStatusView {
   checkoutCreated?: boolean;
   paymentId?: number | null;
   webhookStatus?: string | null;
+  reservationExpiresAt?: string | null;
+  reconciliationRequired?: boolean;
+  reconciliationNote?: string | null;
 }
 
 export interface ChapaRefundResult {

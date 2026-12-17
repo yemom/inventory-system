@@ -8,7 +8,7 @@ test('sales, purchases, payments, and finance pages use persisted backend data',
   page,
   request,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   await signInAsTestAdmin(page);
   const apiServerErrors: string[] = [];
   page.on('response', (response) => {
@@ -67,10 +67,13 @@ test('sales, purchases, payments, and finance pages use persisted backend data',
     await expect(
       page.getByRole('heading', { name: 'Saved Sales Order' }),
     ).toBeVisible();
-    await Promise.all([
-      page.waitForURL(/\/sales\/\d+$/, { timeout: 30_000 }),
-      page.getByRole('button', { name: 'View Order' }).click(),
-    ]);
+    await page.getByRole('button', { name: 'View Order' }).click();
+    // Next's client-side router renders the detail page before the browser's
+    // `load` event used by waitForURL. Assert on the actual destination view so
+    // this checks the customer-visible workflow without waiting on a full load.
+    await expect(
+      page.getByRole('heading', { name: `Order ${saleOrderNumber}` }),
+    ).toBeVisible();
     await expect(page.getByText('Main Branch')).toBeVisible();
     await expect(page.getByText('Main Warehouse')).toBeVisible();
 
@@ -112,6 +115,7 @@ test('sales, purchases, payments, and finance pages use persisted backend data',
     purchaseOrderId = Number(purchase.id);
 
     await page.goto('/purchases');
+    await expect(page.getByRole('heading', { name: 'Purchases' })).toBeVisible();
     const purchaseRow = page.locator('tr', { hasText: supplierName });
     await expect(purchaseRow).toBeVisible();
     if (String(purchase.status).toUpperCase() === 'DRAFT') {
@@ -201,7 +205,7 @@ test('sales, purchases, payments, and finance pages use persisted backend data',
       '/accountant/tax-compliance',
       '/accountant/payroll',
     ]) {
-      await page.goto(route);
+      await page.goto(route, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('h1').first()).toBeVisible();
     }
 

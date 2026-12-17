@@ -13,22 +13,26 @@ export interface Expense {
   [key: string]: any;
 }
 
+/** Matches the backend CreateExpenseRequest DTO. */
+export interface CreateExpenseRequest {
+  amount: number;
+  category: string;
+  description?: string;
+  /** ISO date (yyyy-MM-dd) or ISO date-time. */
+  transactionDate?: string;
+  notes?: string;
+}
+
 export const expensesApi = {
   list: async (): Promise<any[]> => {
     return fetchAllPages('/expenses');
   },
-  get: async (id: string | number): Promise<any> => {
-    const res = await apiClient.get(`/expenses/${id}`);
-    return res.data?.data || res.data;
-  },
-  create: async (data: any): Promise<any> => {
+  create: async (data: CreateExpenseRequest): Promise<any> => {
     const res = await apiClient.post('/expenses', data);
     return res.data?.data || res.data;
   },
-  update: async (id: string | number, data: any): Promise<any> => {
-    const res = await apiClient.put(`/expenses/${id}`, data);
-    return res.data?.data || res.data;
-  },
+  // Expenses are immutable after creation: no GET /api/v1/expenses/{id} or
+  // PUT /api/v1/expenses/{id}. Use approve/reject/delete instead.
   delete: async (id: string | number): Promise<any> => {
     const res = await apiClient.delete(`/expenses/${id}`);
     return res.data;

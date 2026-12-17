@@ -127,5 +127,26 @@ test('no reference -> guidance', async () => {
   render(<ChapaReturnPage />);
   await waitFor(() => expect(screen.getByText(/no transaction reference/i)).toBeInTheDocument());
   expect(mockedVerify).not.toHaveBeenCalled();
+  expect(screen.getByRole('link', { name: /back to pos/i })).toHaveAttribute('href', '/sales/pos');
+});
+
+test('reconciliation required after expiry -> warning displayed instead of normal fulfillment', async () => {
+  setParams('tx_ref=SF-late');
+  mockedVerify.mockResolvedValue({
+    status: 'COMPLETED',
+    verified: true,
+    txRef: 'SF-late',
+    amount: 345,
+    currency: 'ETB',
+    salePaymentStatus: 'UNPAID',
+    reconciliationRequired: true,
+    reconciliationNote: 'Payment verified after reservation expiration; stock unavailable.',
+  });
+  render(<ChapaReturnPage />);
+  await waitFor(() => expect(
+    screen.getByRole('heading', { name: /reconciliation required/i }),
+  ).toBeInTheDocument());
+  expect(screen.getByText(/stock unavailable/i)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /back to pos/i })).toHaveAttribute('href', '/sales/pos');
 });
 

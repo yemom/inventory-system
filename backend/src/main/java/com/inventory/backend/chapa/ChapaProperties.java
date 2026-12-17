@@ -33,6 +33,9 @@ public class ChapaProperties {
     /** Chapa test-mode secret key prefix (documented by Chapa). */
     public static final String TEST_SECRET_KEY_PREFIX = "CHASECK_TEST-";
 
+    /** Test-mode private key prefix used by the currently connected dashboard. */
+    public static final String TEST_PRIVATE_KEY_PREFIX = "CHAPA_TEST_PRIV_";
+
     /** Chapa live-mode secret key prefix (documented by Chapa). */
     public static final String LIVE_SECRET_KEY_PREFIX = "CHASECK-";
 
@@ -45,7 +48,7 @@ public class ChapaProperties {
     /** sandbox (default) or live. */
     private String mode = MODE_SANDBOX;
 
-    /** Chapa secret key. Server-side only; never exposed. Env: CHAPA_SECRET_KEY. */
+    /** Chapa private/secret key. Server-side only; never exposed. Env: CHAPA_SECRET_KEY or CHAPA_PRIVATE_KEY. */
     private String secretKey = "";
 
     /** API base URL. Env: CHAPA_BASE_URL. Default https://api.chapa.co/v1. */
@@ -81,6 +84,18 @@ public class ChapaProperties {
      * automatically because a retry could create a second checkout.
      */
     private int verifyMaxAttempts = 2;
+
+    /**
+     * Authoritative temporary stock reservation duration (minutes) for pending
+     * Chapa POS checkouts. Env: CHAPA_STOCK_RESERVATION_MINUTES.
+     */
+    private int stockReservationMinutes = 15;
+
+    /**
+     * Scheduler delay (ms) between automatic expired-reservation sweeps.
+     * Env: CHAPA_RESERVATION_RECLAIM_DELAY_MS.
+     */
+    private long reservationReclaimDelayMs = 60_000L;
 
     public boolean isEnabled() {
         return enabled;
@@ -170,6 +185,22 @@ public class ChapaProperties {
         this.verifyMaxAttempts = verifyMaxAttempts;
     }
 
+    public int getStockReservationMinutes() {
+        return stockReservationMinutes;
+    }
+
+    public void setStockReservationMinutes(int stockReservationMinutes) {
+        this.stockReservationMinutes = stockReservationMinutes;
+    }
+
+    public long getReservationReclaimDelayMs() {
+        return reservationReclaimDelayMs;
+    }
+
+    public void setReservationReclaimDelayMs(long reservationReclaimDelayMs) {
+        this.reservationReclaimDelayMs = reservationReclaimDelayMs;
+    }
+
     /** True when configured for Chapa sandbox/test mode. */
     public boolean isSandbox() {
         return MODE_SANDBOX.equalsIgnoreCase(trimmed(mode));
@@ -193,6 +224,12 @@ public class ChapaProperties {
 
     public boolean hasSecretKey() {
         return !trimmed(secretKey).isEmpty();
+    }
+
+    /** True for test credentials issued under either supported dashboard/API naming scheme. */
+    public boolean hasTestSecretKey() {
+        String key = trimmed(secretKey);
+        return key.startsWith(TEST_SECRET_KEY_PREFIX) || key.startsWith(TEST_PRIVATE_KEY_PREFIX);
     }
 
     /**

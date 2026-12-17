@@ -3,6 +3,7 @@ package com.inventory.backend.controller;
 import com.inventory.backend.dto.ApiResponse;
 import com.inventory.backend.dto.StockMovementDTO;
 import com.inventory.backend.dto.CreateStockMovementRequest;
+import com.inventory.backend.dto.StockMovementReviewRequest;
 import com.inventory.backend.service.StockMovementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/inventory/movements")
@@ -46,21 +46,21 @@ public class StockMovementController {
      */
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasAuthority('STOCK_ADJUSTMENT_APPROVE')")
-    public ResponseEntity<ApiResponse<StockMovementDTO>> approve(@PathVariable Long id,
-                                                                  @RequestBody(required = false) Map<String, String> body) {
-        String note = body == null ? null : body.get("note");
+    public ResponseEntity<ApiResponse<StockMovementDTO>> approve(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) StockMovementReviewRequest body) {
         return ResponseEntity.ok(ApiResponse.ok("Stock movement approved",
-                stockMovementService.approve(id, note)));
+                stockMovementService.approve(id, body == null ? null : body.getNote())));
     }
 
     /** Refuses a pending stock adjustment or stock count. */
     @PostMapping("/{id}/reject")
     @PreAuthorize("hasAuthority('STOCK_ADJUSTMENT_APPROVE')")
-    public ResponseEntity<ApiResponse<StockMovementDTO>> reject(@PathVariable Long id,
-                                                                @RequestBody(required = false) Map<String, String> body) {
-        String note = body == null ? null : body.get("note");
+    public ResponseEntity<ApiResponse<StockMovementDTO>> reject(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) StockMovementReviewRequest body) {
         return ResponseEntity.ok(ApiResponse.ok("Stock movement rejected",
-                stockMovementService.reject(id, note)));
+                stockMovementService.reject(id, body == null ? null : body.getNote())));
     }
 
     /**

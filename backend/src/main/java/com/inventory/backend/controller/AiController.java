@@ -2,6 +2,8 @@ package com.inventory.backend.controller;
 
 import com.inventory.backend.ai.*;
 import com.inventory.backend.dto.ApiResponse;
+import com.inventory.backend.dto.AssistantAskRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -225,12 +227,9 @@ public class AiController {
     @PostMapping("/assistant")
     @PreAuthorize("hasAuthority('AI_ASSISTANT_USE')")
     public ResponseEntity<ApiResponse<BusinessAssistantService.AssistantAnswer>> ask(
-            @RequestBody Map<String, String> body) {
-        String question = body.get("question");
-        Long from = parseEpoch(body.get("from"));
-        Long to = parseEpoch(body.get("to"));
+            @Valid @RequestBody AssistantAskRequest body) {
         return ResponseEntity.ok(ApiResponse.ok("Assistant answer",
-                assistantService.ask(question, from, to)));
+                assistantService.ask(body.getQuestion(), body.getFrom(), body.getTo())));
     }
 
     /** What the assistant can answer, for the UI's suggestion chips. */
@@ -282,16 +281,5 @@ public class AiController {
                                 org.springframework.data.domain.Sort.by(
                                         org.springframework.data.domain.Sort.Direction.DESC,
                                         "createdAt")))));
-    }
-
-    private static Long parseEpoch(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 }

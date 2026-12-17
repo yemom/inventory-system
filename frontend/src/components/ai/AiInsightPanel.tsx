@@ -72,7 +72,7 @@ export default function AiInsightPanel({
               aria-hidden
             />
           ))}
-          <p className="text-xs text-gray-400">Analysing recorded transactions…</p>
+          <p className="text-xs text-gray-500">Analysing recorded transactions…</p>
         </CardContent>
       </Card>
     );
@@ -87,7 +87,7 @@ export default function AiInsightPanel({
           </h3>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
+          <p className="text-sm text-gray-600 dark:text-gray-500">
             The analysis could not be produced. The figures on this page come from
             the same records, so they are unaffected — only the commentary and the
             forecasts are missing.
@@ -125,7 +125,7 @@ export default function AiInsightPanel({
               <h3 className="font-semibold text-gray-800 dark:text-gray-200">
                 Suggested reordering
               </h3>
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-gray-500">
                 Advice only — nothing has been ordered
               </span>
             </div>
@@ -148,7 +148,7 @@ export default function AiInsightPanel({
               What the numbers say
             </h3>
             {insightList.length > 0 && (
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-gray-500">
                 {insightList.length} observation
                 {insightList.length === 1 ? '' : 's'}
               </span>
@@ -179,7 +179,7 @@ export default function AiInsightPanel({
               <h3 className="font-semibold text-gray-800 dark:text-gray-200">
                 Worth a look
               </h3>
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-gray-500">
                 Investigation prompts, not findings
               </span>
             </div>
@@ -191,7 +191,7 @@ export default function AiInsightPanel({
               ))}
             </ul>
             {anomalyList.length > 8 && (
-              <p className="px-6 py-3 text-xs text-gray-400 border-t border-gray-100 dark:border-gray-700/50">
+              <p className="px-6 py-3 text-xs text-gray-500 border-t border-gray-100 dark:border-gray-700/50">
                 {anomalyList.length - 8} more in the AI anomalies report.
               </p>
             )}
@@ -229,7 +229,7 @@ function InsightRow({ insight }: { insight: Insight }) {
               {insight.category}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-500">
             {insight.message}
           </p>
 
@@ -260,7 +260,7 @@ function InsightRow({ insight }: { insight: Insight }) {
                 .slice(0, 12)
                 .map(([key, value]) => (
                   <div key={key} className="min-w-0">
-                    <dt className="text-[11px] uppercase tracking-wide text-gray-400 truncate">
+                    <dt className="text-[11px] uppercase tracking-wide text-gray-500 truncate">
                       {key.replace(/([A-Z])/g, ' $1')}
                     </dt>
                     <dd className="text-xs font-medium text-gray-700 dark:text-gray-300 truncate">
@@ -286,7 +286,7 @@ function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="warning">{anomaly.source}</Badge>
-            <span className="text-xs text-gray-400">{anomaly.period}</span>
+            <span className="text-xs text-gray-500">{anomaly.period}</span>
           </div>
           <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">
             {anomaly.summary}
@@ -307,7 +307,7 @@ function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
                 .slice(0, 10)
                 .map(([key, value]) => (
                   <div key={key} className="min-w-0">
-                    <dt className="text-[11px] uppercase tracking-wide text-gray-400 truncate">
+                    <dt className="text-[11px] uppercase tracking-wide text-gray-500 truncate">
                       {key.replace(/([A-Z])/g, ' $1')}
                     </dt>
                     <dd className="text-xs font-medium text-gray-700 dark:text-gray-300 truncate">
@@ -344,7 +344,7 @@ function RecommendationRow({
               {recommendation.urgency.replace(/_/g, ' ')}
             </Badge>
           </div>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
             {recommendation.stockOnHand} in stock
             {recommendation.stockOnOrder > 0 &&
               `, ${recommendation.stockOnOrder} already on order`}
@@ -382,10 +382,10 @@ function RecommendationRow({
               value={recommendation.coefficientOfVariation.toFixed(2)}
             />
           </dl>
-          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-3 text-xs text-gray-500 dark:text-gray-500">
             {String(recommendation.evidence.formula ?? '')}
           </p>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
             {recommendation.authorityNote}
           </p>
         </div>
@@ -397,7 +397,7 @@ function RecommendationRow({
 function EvidenceTerm({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] uppercase tracking-wide text-gray-400">{label}</dt>
+      <dt className="text-[11px] uppercase tracking-wide text-gray-500">{label}</dt>
       <dd className="text-xs font-medium text-gray-700 dark:text-gray-300">{value}</dd>
     </div>
   );
@@ -406,8 +406,8 @@ function EvidenceTerm({ label, value }: { label: string; value: string }) {
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
     <div className="text-center py-4">
-      <p className="text-sm font-medium text-gray-600 dark:text-gray-400">{title}</p>
-      <p className="mt-1 text-xs text-gray-400 max-w-md mx-auto">{body}</p>
+      <p className="text-sm font-medium text-gray-600 dark:text-gray-500">{title}</p>
+      <p className="mt-1 text-xs text-gray-500 max-w-md mx-auto">{body}</p>
     </div>
   );
 }

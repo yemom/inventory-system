@@ -52,7 +52,7 @@ export default function AiReportPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <DateRangeFilter value={range} onChange={setRange} label="History window" />
         {ai.isFetching && (
-          <span className="flex items-center gap-1.5 text-xs text-gray-400">
+          <span className="flex items-center gap-1.5 text-xs text-gray-500">
             <Loader2 size={13} className="animate-spin" /> Analysing
           </span>
         )}
@@ -80,7 +80,7 @@ export default function AiReportPage() {
       )}
 
       {ai.data?.enabled === false && (
-        <div className="rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800 px-4 py-3 text-sm text-gray-600 dark:text-gray-400">
+        <div className="rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800 px-4 py-3 text-sm text-gray-600 dark:text-gray-500">
           <p className="font-medium">The intelligence service is switched off</p>
           <p className="mt-1 text-xs">
             {ai.data.disabled ??
@@ -120,7 +120,7 @@ export default function AiReportPage() {
               <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
                 <Sparkles size={16} className="text-purple-500" /> Trained models
               </h3>
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-gray-500">
                 What the forecast was built from, and how wrong it has been
               </span>
             </div>
@@ -129,7 +129,7 @@ export default function AiReportPage() {
             {models.isLoading ? (
               <div className="h-24 animate-pulse bg-gray-100 dark:bg-gray-700/50 m-4 rounded-lg" />
             ) : (models.data ?? []).length === 0 ? (
-              <p className="px-6 py-6 text-center text-xs text-gray-400">
+              <p className="px-6 py-6 text-center text-xs text-gray-500">
                 No model has been trained yet. One is trained the first time a
                 forecast is requested with enough history behind it.
               </p>
@@ -184,7 +184,7 @@ export default function AiReportPage() {
                 </table>
               </div>
             )}
-            <p className="px-6 py-3 text-xs text-gray-400 border-t border-gray-100 dark:divide-gray-700/50">
+            <p className="px-6 py-3 text-xs text-gray-500 border-t border-gray-100 dark:divide-gray-700/50">
               Accuracy is measured by backtesting on held-out history in
               chronological order — the model is fitted on the earlier part of the
               series and scored on the later part it never saw. Training period,
@@ -204,7 +204,7 @@ export default function AiReportPage() {
           </h3>
         </CardHeader>
         <CardContent>
-          <ul className="space-y-1.5 text-xs text-gray-500 dark:text-gray-400">
+          <ul className="space-y-1.5 text-xs text-gray-500 dark:text-gray-500">
             {[
               'It will not approve a payment, issue a refund or post an accounting entry.',
               'It will not change stock, receive goods or adjust a quantity.',

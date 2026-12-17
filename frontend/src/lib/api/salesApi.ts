@@ -248,12 +248,7 @@ export const salesApi = {
     return { summary: data?.summary ?? {}, sales: data?.sales ?? [] };
   },
 
-  update: async (id: string | number, data: unknown): Promise<SaleOrder> => {
-    const res = await apiClient.put(`/sales/${id}`, data);
-    return parseOrThrow(saleOrderSchema, res.data?.data ?? res.data, 'updated sale order');
-  },
-
-  delete: async (id: string | number): Promise<void> => {
-    await apiClient.delete(`/sales/${id}`);
-  },
+  // Sales are immutable: there is no PUT/DELETE on /api/v1/sales/{id}.
+  // Use the void/refund approval workflow (POST /api/v1/sales/{id}/void-*)
+  // to cancel or reverse a sale instead.
 };

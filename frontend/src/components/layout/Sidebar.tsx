@@ -305,7 +305,7 @@ export default function Sidebar() {
         <button
           onClick={() => setCollapsed(c => !c)}
           className={cn(
-            'p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors',
+            'p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-gray-700 transition-colors',
             collapsed && 'mx-auto'
           )}
         >
@@ -334,7 +334,7 @@ export default function Sidebar() {
                     title={collapsed ? translatedLabel(item.label) : undefined}
                     className={cn(
                       'w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                      childActive ? 'bg-blue-600/15 text-blue-300' : 'text-gray-400 hover:text-white hover:bg-gray-700/60',
+                      childActive ? 'bg-blue-600/15 text-blue-300' : 'text-gray-500 hover:text-white hover:bg-gray-700/60',
                       collapsed && 'justify-center'
                     )}
                   >
@@ -356,7 +356,7 @@ export default function Sidebar() {
                               href={child.href}
                               className={cn(
                                 'block px-3 py-1.5 rounded-lg text-xs transition-colors',
-                                active ? 'bg-blue-600 text-white font-semibold' : 'text-gray-400 hover:text-white hover:bg-gray-700/50'
+                                active ? 'bg-blue-600 text-white font-semibold' : 'text-gray-500 hover:text-white hover:bg-gray-700/50'
                               )}
                             >
                               {translatedLabel(child.label)}
@@ -378,7 +378,7 @@ export default function Sidebar() {
                   title={collapsed ? translatedLabel(item.label) : undefined}
                   className={cn(
                     'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                    active ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-gray-700/60',
+                    active ? 'bg-blue-600 text-white' : 'text-gray-500 hover:text-white hover:bg-gray-700/60',
                     collapsed && 'justify-center'
                   )}
                 >
@@ -405,7 +405,7 @@ export default function Sidebar() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-white truncate">{user.fullName || user.username}</p>
-                <p className="text-xs text-gray-400 truncate">{getDisplayLabel(user.role, t)}</p>
+                <p className="text-xs text-gray-500 truncate">{getDisplayLabel(user.role, t)}</p>
               </div>
             </div>
           )}

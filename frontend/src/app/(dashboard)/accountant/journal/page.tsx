@@ -211,7 +211,7 @@ export default function JournalEntriesPage() {
           Showing {entries.length} entries
         </span>
         <div className="flex items-center gap-2">
-          <Filter size={14} className="text-gray-400" />
+          <Filter size={14} className="text-gray-500" />
           <select
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}
@@ -232,10 +232,10 @@ export default function JournalEntriesPage() {
             <div key={i} className="h-28 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />
           ))
         ) : entries.length === 0 ? (
-          <div className="rounded-xl border border-gray-200 bg-white p-12 text-center text-gray-400 dark:border-gray-700 dark:bg-gray-800">
+          <div className="rounded-xl border border-gray-200 bg-white p-12 text-center text-gray-500 dark:border-gray-700 dark:bg-gray-800">
             <FileSpreadsheet size={36} className="mx-auto mb-2 opacity-40" />
             <p className="font-medium">No journal entries found</p>
-            <p className="mt-1 text-sm text-gray-400">
+            <p className="mt-1 text-sm text-gray-500">
               Click &quot;Sync Operations&quot; to auto-generate journals from completed sales, expenses, and payroll, or create a manual entry.
             </p>
           </div>
@@ -253,7 +253,7 @@ export default function JournalEntriesPage() {
                   onClick={() => setExpandedId(isExpanded ? null : e.id)}
                 >
                   <div className="flex items-center gap-3">
-                    <button className="text-gray-400">
+                    <button className="text-gray-500">
                       {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
                     </button>
                     <div>
@@ -274,7 +274,7 @@ export default function JournalEntriesPage() {
 
                   <div className="flex items-center gap-6">
                     <div className="text-right">
-                      <p className="text-xs text-gray-400 uppercase tracking-wide">Amount</p>
+                      <p className="text-xs text-gray-500 uppercase tracking-wide">Amount</p>
                       <p className="font-mono text-sm font-bold text-gray-900 dark:text-gray-100">{ETB(e.totalDebit)}</p>
                     </div>
 
@@ -305,7 +305,7 @@ export default function JournalEntriesPage() {
                 <div className="px-4 pb-2 text-xs text-gray-600 dark:text-gray-300">
                   {e.description}
                   {e.postedByName && (
-                    <span className="ml-3 text-gray-400">Posted by {e.postedByName} on {new Date(e.postedAt!).toLocaleDateString()}</span>
+                    <span className="ml-3 text-gray-500">Posted by {e.postedByName} on {new Date(e.postedAt!).toLocaleDateString()}</span>
                   )}
                   {e.reversalReason && (
                     <span className="ml-3 text-rose-500">Reversal reason: {e.reversalReason}</span>
@@ -328,9 +328,9 @@ export default function JournalEntriesPage() {
                       <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                         {e.lines.map(l => (
                           <tr key={l.id}>
-                            <td className="py-2 text-gray-400">{l.lineNumber}</td>
+                            <td className="py-2 text-gray-500">{l.lineNumber}</td>
                             <td className="py-2 font-medium">
-                              <span className="font-mono text-gray-600 dark:text-gray-400 mr-1.5">[{l.accountCode}]</span>
+                              <span className="font-mono text-gray-600 dark:text-gray-500 mr-1.5">[{l.accountCode}]</span>
                               {l.accountName}
                             </td>
                             <td className="py-2 text-gray-500">{l.description || '—'}</td>
@@ -377,7 +377,7 @@ export default function JournalEntriesPage() {
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">Debit and Credit Lines</label>
+              <label className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-500">Debit and Credit Lines</label>
               <Button type="button" size="sm" variant="outline" onClick={addLine}>+ Add Line</Button>
             </div>
 

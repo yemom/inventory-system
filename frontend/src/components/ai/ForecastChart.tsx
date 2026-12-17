@@ -89,10 +89,10 @@ export default function ForecastChart({
         </CardHeader>
         <CardContent>
           <div className="py-10 text-center">
-            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
+            <p className="text-sm font-medium text-gray-600 dark:text-gray-500">
               Not enough trading history to forecast
             </p>
-            <p className="mt-2 text-xs text-gray-400 max-w-lg mx-auto">
+            <p className="mt-2 text-xs text-gray-500 max-w-lg mx-auto">
               {forecast?.explanation ??
                 'A forecast needs several weeks of recorded sales. Until then the figures below remain accurate — only the projection is unavailable.'}
             </p>
@@ -110,7 +110,7 @@ export default function ForecastChart({
             <h3 className="font-semibold text-gray-800 dark:text-gray-200">
               Sales forecast
             </h3>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-xs text-gray-500 mt-0.5">
               {forecast.historyDates?.length ?? 0} days of recorded sales ·{' '}
               {formatDate(forecast.from)} – {formatDate(forecast.to)}
             </p>
@@ -126,7 +126,7 @@ export default function ForecastChart({
                   className={
                     horizon === option
                       ? 'px-2.5 py-1 rounded-md text-xs font-medium bg-blue-600 text-white'
-                      : 'px-2.5 py-1 rounded-md text-xs font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                      : 'px-2.5 py-1 rounded-md text-xs font-medium text-gray-600 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'
                   }
                 >
                   {option}d
@@ -237,21 +237,21 @@ export default function ForecastChart({
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
           <Badge variant="info">{forecast.algorithm}</Badge>
           {forecast.mae !== null && (
-            <span className="text-gray-500 dark:text-gray-400">
+            <span className="text-gray-500 dark:text-gray-500">
               typically wrong by {formatCurrency(forecast.mae)} a day
             </span>
           )}
           {forecast.mapePercent !== null ? (
-            <span className="text-gray-500 dark:text-gray-400">
+            <span className="text-gray-500 dark:text-gray-500">
               ({forecast.mapePercent}% on held-out data)
             </span>
           ) : (
-            <span className="text-gray-400">
+            <span className="text-gray-500">
               percentage error unavailable — some days had no sales
             </span>
           )}
           {forecast.modelVersion && (
-            <span className="text-gray-400">· {forecast.modelVersion}</span>
+            <span className="text-gray-500">· {forecast.modelVersion}</span>
           )}
         </div>
 
@@ -259,7 +259,7 @@ export default function ForecastChart({
           <summary className="cursor-pointer text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
             How this forecast was produced
           </summary>
-          <div className="mt-2 space-y-1 text-gray-500 dark:text-gray-400">
+          <div className="mt-2 space-y-1 text-gray-500 dark:text-gray-500">
             <p>{forecast.explanation}</p>
             <p>{forecast.basis}</p>
             {forecast.trendPercent !== null && (

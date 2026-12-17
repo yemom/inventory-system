@@ -24,16 +24,25 @@ export default function InventoryPage() {
     { key: 'name', label: 'Product', render: (_, row) => (
       <div>
         <p className="font-medium text-gray-900 dark:text-gray-100">{String(row.name)}</p>
-        <p className="text-xs text-gray-400 font-mono">{String(row.sku)}</p>
+        <p className="text-xs text-gray-500 font-mono">{String(row.sku)}</p>
       </div>
     )},
     { key: 'categoryName', label: 'Category' },
     { key: 'quantity', label: 'Qty On Hand', render: (v, row) => {
       const qty = Number(v); const rl = Number(row.reorderLevel);
+      const reserved = Number(row.reservedQuantity ?? 0);
+      const available = Number(row.availableQuantity ?? qty);
       return (
-        <span className={qty === 0 ? 'text-red-600 font-bold' : qty <= rl ? 'text-amber-600 font-semibold' : 'text-emerald-600 font-semibold'}>
-          {qty} {String(row.unit)}
-        </span>
+        <div>
+          <span className={qty === 0 ? 'text-red-600 font-bold' : qty <= rl ? 'text-amber-600 font-semibold' : 'text-emerald-600 font-semibold'}>
+            {qty} {String(row.unit)}
+          </span>
+          {reserved > 0 && (
+            <p className="text-[11px] text-amber-600 dark:text-amber-400">
+              {reserved} reserved · {available} available
+            </p>
+          )}
+        </div>
       );
     }},
     { key: 'reorderLevel', label: 'Reorder At', render: (v, row) => `${v} ${row.unit}` },

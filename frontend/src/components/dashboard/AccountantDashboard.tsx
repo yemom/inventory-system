@@ -190,7 +190,7 @@ export default function AccountantDashboard() {
               </h1>
               <Badge variant="info">Accountant</Badge>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+            <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
               P&amp;L verification, working capital, cash flows, and inventory accounting
               {range.from && range.to && (
                 <span className="ml-1 font-medium text-gray-700 dark:text-gray-300">
@@ -231,7 +231,7 @@ export default function AccountantDashboard() {
             <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
               Financial Permission Required
             </h3>
-            <p className="mx-auto mt-2 max-w-lg text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+            <p className="mx-auto mt-2 max-w-lg text-sm text-gray-600 dark:text-gray-500 leading-relaxed">
               Viewing the Accountant Dashboard requires the{' '}
               <code className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
                 FINANCIAL_REPORT_VIEW
@@ -239,7 +239,7 @@ export default function AccountantDashboard() {
               permission. This ensures confidential profit margins, general ledger balances,
               and cash flow statements remain restricted to authorised personnel.
             </p>
-            <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-4 text-xs text-gray-500 dark:text-gray-500">
               Please contact your system administrator to assign financial reporting authorities
               to your profile.
             </p>
@@ -279,12 +279,12 @@ export default function AccountantDashboard() {
           {/* ── Section B: Revenue & Profit KPI row ─────────────────────────── */}
           <div>
             <div className="mb-2.5 flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-500 flex items-center gap-1.5">
                 <DollarSign size={14} className="text-emerald-500" />
                 Revenue &amp; Profit Performance
               </h2>
               {money && (
-                <span className="text-xs text-gray-400">
+                <span className="text-xs text-gray-500">
                   {money.salesCount.toLocaleString()} completed orders ·{' '}
                   {money.itemsSold.toLocaleString()} items sold
                 </span>
@@ -345,12 +345,12 @@ export default function AccountantDashboard() {
           {/* ── Section C: Cash Flow KPI row ─────────────────────────────────── */}
           <div>
             <div className="mb-2.5 flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-500 flex items-center gap-1.5">
                 <Banknote size={14} className="text-blue-500" />
                 Cash Flow &amp; Liquidity
               </h2>
               {money?.paymentCount !== undefined && (
-                <span className="text-xs text-gray-400">
+                <span className="text-xs text-gray-500">
                   {money.paymentCount.toLocaleString()} recorded payment transactions
                 </span>
               )}
@@ -426,7 +426,7 @@ export default function AccountantDashboard() {
                   <CreditCard size={18} className="text-blue-600 dark:text-blue-400" />
                   Working Capital Balances (AR &amp; AP)
                 </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
                   Outstanding trade receivables and supplier payment obligations as of period close
                 </p>
               </div>
@@ -468,7 +468,7 @@ export default function AccountantDashboard() {
                           <Users size={24} />
                         </div>
                       </div>
-                      <p className="mt-3 text-xs text-gray-500 dark:text-gray-400 leading-relaxed border-t border-blue-100 dark:border-blue-900/40 pt-3">
+                      <p className="mt-3 text-xs text-gray-500 dark:text-gray-500 leading-relaxed border-t border-blue-100 dark:border-blue-900/40 pt-3">
                         Total unpaid customer invoices. Uncollected revenue from completed sales
                         delivered on trade credit terms.
                       </p>
@@ -492,7 +492,7 @@ export default function AccountantDashboard() {
                           <Truck size={24} />
                         </div>
                       </div>
-                      <p className="mt-3 text-xs text-gray-500 dark:text-gray-400 leading-relaxed border-t border-amber-100 dark:border-amber-900/40 pt-3">
+                      <p className="mt-3 text-xs text-gray-500 dark:text-gray-500 leading-relaxed border-t border-amber-100 dark:border-amber-900/40 pt-3">
                         Total unpaid supplier invoices for goods already received into warehouses.
                         Short-term commercial liabilities due.
                       </p>
@@ -530,7 +530,7 @@ export default function AccountantDashboard() {
                   <BarChart3 size={18} className="text-indigo-600 dark:text-indigo-400" />
                   Profit &amp; Loss Waterfall (Bridge to Net Profit)
                 </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
                   Visual margin walk from Gross Sales through COGS and Operating Expenses to Net
                   Profit
                 </p>
@@ -568,12 +568,12 @@ export default function AccountantDashboard() {
                         <XAxis
                           dataKey="name"
                           tick={{ fill: 'currentColor', fontSize: 12 }}
-                          className="text-xs text-gray-600 dark:text-gray-400"
+                          className="text-xs text-gray-600 dark:text-gray-500"
                         />
                         <YAxis
                           tickFormatter={(v) => formatCurrency(v)}
                           tick={{ fill: 'currentColor', fontSize: 11 }}
-                          className="text-xs text-gray-600 dark:text-gray-400"
+                          className="text-xs text-gray-600 dark:text-gray-500"
                         />
                         <Tooltip
                           content={({ active, payload }) => {
@@ -593,10 +593,10 @@ export default function AccountantDashboard() {
                                 >
                                   {d.displayAmount}
                                 </p>
-                                <p className="mt-0.5 text-gray-500 dark:text-gray-400 font-medium">
+                                <p className="mt-0.5 text-gray-500 dark:text-gray-500 font-medium">
                                   {d.pct}
                                 </p>
-                                <p className="mt-1 text-gray-400 text-[11px] border-t border-gray-100 dark:border-gray-700 pt-1">
+                                <p className="mt-1 text-gray-500 text-[11px] border-t border-gray-100 dark:border-gray-700 pt-1">
                                   {d.description}
                                 </p>
                               </div>
@@ -618,20 +618,20 @@ export default function AccountantDashboard() {
                     <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
                       Gross Sales: {formatCurrency(money.grossSales)}
                     </span>
-                    <span className="text-gray-400 font-bold">−</span>
+                    <span className="text-gray-500 font-bold">−</span>
                     <span className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 text-red-700 dark:bg-red-950/40 dark:text-red-400 border border-red-200 dark:border-red-800/50">
                       COGS: {formatCurrency(money.cogs)}
                     </span>
-                    <span className="text-gray-400 font-bold">=</span>
+                    <span className="text-gray-500 font-bold">=</span>
                     <span className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50">
                       Gross Profit: {formatCurrency(money.grossProfit)} (
                       {money.grossMarginPercent.toFixed(1)}%)
                     </span>
-                    <span className="text-gray-400 font-bold">−</span>
+                    <span className="text-gray-500 font-bold">−</span>
                     <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50">
                       Operating Expenses: {formatCurrency(money.operatingExpenses)}
                     </span>
-                    <span className="text-gray-400 font-bold">=</span>
+                    <span className="text-gray-500 font-bold">=</span>
                     <span
                       className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold border ${
                         money.netProfit >= 0
@@ -656,13 +656,13 @@ export default function AccountantDashboard() {
                   <PieChartIcon size={18} className="text-amber-600 dark:text-amber-400" />
                   Operating Expense Allocation
                 </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
                   Overhead expenses, administrative costs, and approved disbursement vouchers
                 </p>
               </div>
               {money && (
                 <div className="text-right">
-                  <p className="text-xs text-gray-400">Total Operating Expenses</p>
+                  <p className="text-xs text-gray-500">Total Operating Expenses</p>
                   <p className="text-base font-extrabold text-gray-900 dark:text-gray-100">
                     {formatCurrency(money.operatingExpenses)}
                   </p>
@@ -713,7 +713,7 @@ export default function AccountantDashboard() {
                                 <p className="text-sm font-bold text-blue-600 dark:text-blue-400 mt-1">
                                   {formatCurrency(d.amount)}
                                 </p>
-                                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                <p className="text-[11px] text-gray-500 dark:text-gray-500">
                                   {share}% of operating expenses
                                 </p>
                               </div>
@@ -733,7 +733,7 @@ export default function AccountantDashboard() {
 
                   {/* Right: Progress List */}
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 pb-1 border-b border-gray-100 dark:border-gray-800">
+                    <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-500 pb-1 border-b border-gray-100 dark:border-gray-800">
                       <span>Category</span>
                       <span>Amount / Share</span>
                     </div>
@@ -755,7 +755,7 @@ export default function AccountantDashboard() {
                             </span>
                             <span className="font-semibold text-gray-900 dark:text-gray-100">
                               {formatCurrency(item.amount)}{' '}
-                              <span className="font-normal text-gray-400">
+                              <span className="font-normal text-gray-500">
                                 ({share.toFixed(1)}%)
                               </span>
                             </span>
@@ -770,7 +770,7 @@ export default function AccountantDashboard() {
                       );
                     })}
                     {money.expenseCount !== undefined && (
-                      <p className="text-[11px] text-gray-400 pt-2 text-right">
+                      <p className="text-[11px] text-gray-500 pt-2 text-right">
                         Based on {money.expenseCount} approved expense claims
                       </p>
                     )}
@@ -781,13 +781,13 @@ export default function AccountantDashboard() {
                 <div className="rounded-xl bg-gray-50 p-5 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700">
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
-                      <p className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                      <p className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-500">
                         Total Operating Expenses
                       </p>
                       <p className="text-2xl font-extrabold text-gray-900 dark:text-gray-100 mt-1">
                         {formatCurrency(money.operatingExpenses)}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
                         Operating expense ratio:{' '}
                         <strong className="text-gray-800 dark:text-gray-200">
                           {money.netSales > 0
@@ -800,16 +800,16 @@ export default function AccountantDashboard() {
 
                     {money.expenseCount !== undefined && (
                       <div className="rounded-lg bg-white p-3 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-center min-w-[140px]">
-                        <p className="text-xs text-gray-400">Recorded Claims</p>
+                        <p className="text-xs text-gray-500">Recorded Claims</p>
                         <p className="text-lg font-bold text-gray-900 dark:text-gray-100">
                           {money.expenseCount}
                         </p>
-                        <p className="text-[10px] text-gray-400">approved vouchers</p>
+                        <p className="text-[10px] text-gray-500">approved vouchers</p>
                       </div>
                     )}
                   </div>
 
-                  <p className="mt-4 text-xs text-gray-500 dark:text-gray-400 border-t border-gray-200 dark:border-gray-700/60 pt-3 leading-relaxed">
+                  <p className="mt-4 text-xs text-gray-500 dark:text-gray-500 border-t border-gray-200 dark:border-gray-700/60 pt-3 leading-relaxed">
                     Detailed expense category breakdown is compiled in the general ledger. Operating
                     expenses encompass rent, utilities, logistics, maintenance, and administrative
                     claims approved in this period.
@@ -828,7 +828,7 @@ export default function AccountantDashboard() {
                     <Package size={18} className="text-blue-600 dark:text-blue-400" />
                     Inventory Valuation &amp; Stock Loss Stewardship
                   </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
                     Balance sheet inventory asset valuation, shrinkage losses, and committed
                     purchase orders
                   </p>
@@ -887,7 +887,7 @@ export default function AccountantDashboard() {
                           Stock losses due to damage, expiry, or shrinkage write down inventory
                           assets directly and are excluded from gross sales.
                         </p>
-                        <p className="text-gray-500 dark:text-gray-400">
+                        <p className="text-gray-500 dark:text-gray-500">
                           Committed purchase orders ({formatCurrency(money.purchaseCostOrderedNotReceived)})
                           represent outstanding orders placed with suppliers that have not yet arrived
                           and are not yet recognised as Accounts Payable.
@@ -928,7 +928,7 @@ export default function AccountantDashboard() {
               )}
 
               {/* Basis Note Info Box */}
-              <div className="flex items-center gap-2.5 rounded-lg border border-gray-200 bg-gray-50/80 px-4 py-3 text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-900/50 dark:text-gray-400">
+              <div className="flex items-center gap-2.5 rounded-lg border border-gray-200 bg-gray-50/80 px-4 py-3 text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-900/50 dark:text-gray-500">
                 <Info size={16} className="text-blue-500 shrink-0" />
                 <div className="flex-1">
                   <span className="font-semibold text-gray-700 dark:text-gray-300">

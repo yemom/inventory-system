@@ -1,5 +1,6 @@
 'use client';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { updateHead } from '@/lib/head';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -67,6 +68,11 @@ import { useLocale } from '@/i18n';
 export default function DashboardPage() {
   const { hasPermission, user } = useAuth();
   const { t } = useLocale();
+
+  useEffect(() => {
+    updateHead('Dashboard | StockFlow');
+  }, []);
+
   const [range, setRange] = useState<DateRange>(() => lastNDays(30));
   const [horizon, setHorizon] = useState(14);
 
@@ -126,7 +132,7 @@ export default function DashboardPage() {
               className={`rounded-md px-3 py-1.5 transition-colors ${
                 activeTab === 'default'
                   ? 'bg-white shadow-sm text-blue-600 dark:bg-gray-700 dark:text-blue-400 font-semibold'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-500 dark:hover:text-gray-200'
               }`}
             >
               {t('dashboard.executiveBi')}
@@ -137,7 +143,7 @@ export default function DashboardPage() {
               className={`rounded-md px-3 py-1.5 transition-colors ${
                 activeTab === 'cashier'
                   ? 'bg-white shadow-sm text-blue-600 dark:bg-gray-700 dark:text-blue-400 font-semibold'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-500 dark:hover:text-gray-200'
               }`}
             >
               {t('dashboard.cashierShiftView')}
@@ -148,7 +154,7 @@ export default function DashboardPage() {
               className={`rounded-md px-3 py-1.5 transition-colors ${
                 activeTab === 'supervisor'
                   ? 'bg-white shadow-sm text-blue-600 dark:bg-gray-700 dark:text-blue-400 font-semibold'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-500 dark:hover:text-gray-200'
               }`}
             >
               {t('dashboard.supervisorView')}
@@ -159,7 +165,7 @@ export default function DashboardPage() {
               className={`rounded-md px-3 py-1.5 transition-colors ${
                 activeTab === 'inventory'
                   ? 'bg-white shadow-sm text-blue-600 dark:bg-gray-700 dark:text-blue-400 font-semibold'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-500 dark:hover:text-gray-200'
               }`}
             >
               {t('dashboard.inventoryStaffView')}
@@ -170,7 +176,7 @@ export default function DashboardPage() {
               className={`rounded-md px-3 py-1.5 transition-colors ${
                 activeTab === 'accountant'
                   ? 'bg-white shadow-sm text-blue-600 dark:bg-gray-700 dark:text-blue-400 font-semibold'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-500 dark:hover:text-gray-200'
               }`}
             >
               {t('dashboard.accountantView')}
@@ -181,7 +187,7 @@ export default function DashboardPage() {
               className={`rounded-md px-3 py-1.5 transition-colors ${
                 activeTab === 'payroll'
                   ? 'bg-white shadow-sm text-blue-600 dark:bg-gray-700 dark:text-blue-400 font-semibold'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-500 dark:hover:text-gray-200'
               }`}
             >
               {t('dashboard.payrollView')}
@@ -192,7 +198,7 @@ export default function DashboardPage() {
               className={`rounded-md px-3 py-1.5 transition-colors ${
                 activeTab === 'tax'
                   ? 'bg-white shadow-sm text-blue-600 dark:bg-gray-700 dark:text-blue-400 font-semibold'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-500 dark:hover:text-gray-200'
               }`}
             >
               {t('dashboard.taxView')}
@@ -217,7 +223,7 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <DateRangeFilter value={range} onChange={setRange} />
             {financial.isFetching && (
-              <span className="flex items-center gap-1.5 text-xs text-gray-400">
+              <span className="flex items-center gap-1.5 text-xs text-gray-500">
                 <Loader2 size={13} className="animate-spin" /> Updating
               </span>
             )}
@@ -251,11 +257,11 @@ export default function DashboardPage() {
       {!maySeeMoney ? (
         <Card>
           <CardContent className="py-6 text-center">
-            <Wallet size={20} className="mx-auto text-gray-400 mb-2" />
+            <Wallet size={20} className="mx-auto text-gray-500 mb-2" />
             <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
               Financial figures need the financial reports permission
             </p>
-            <p className="mt-1 text-xs text-gray-400 max-w-md mx-auto">
+            <p className="mt-1 text-xs text-gray-500 max-w-md mx-auto">
               Sales, costs, margins and balances are restricted to roles that are
               accountable for them. The operational picture below is still accurate.
             </p>
@@ -540,7 +546,7 @@ function FinancialDetail({
             <h3 className="font-semibold text-gray-800 dark:text-gray-200">
               Where these figures come from
             </h3>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-xs text-gray-500 mt-0.5">
               {formatDate(range.from)} – {formatDate(range.to)} ·{' '}
               {money.salesCount} sales, {money.itemsSold} units
             </p>
@@ -555,7 +561,7 @@ function FinancialDetail({
         <CardContent className="pt-0">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs font-semibold uppercase text-gray-400">
+              <tr className="text-left text-xs font-semibold uppercase text-gray-500">
                 <th className="py-2 pr-4">Figure</th>
                 <th className="py-2 pr-4 text-right">Amount</th>
                 <th className="py-2">What it counts</th>
@@ -570,14 +576,14 @@ function FinancialDetail({
                   <td className="py-2 pr-4 text-right font-medium tabular-nums text-gray-800 dark:text-gray-200 whitespace-nowrap">
                     {formatCurrency(row.value)}
                   </td>
-                  <td className="py-2 text-xs text-gray-500 dark:text-gray-400">
+                  <td className="py-2 text-xs text-gray-500 dark:text-gray-500">
                     {row.note}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-3 text-xs text-gray-400">{money.basis}</p>
+          <p className="mt-3 text-xs text-gray-500">{money.basis}</p>
         </CardContent>
       )}
     </Card>
@@ -613,7 +619,7 @@ function StockAlerts({
         ) : out.length === 0 && low.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-sm text-gray-500">Every product is above its reorder level</p>
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-gray-500">
               Nothing is out of stock and nothing is running low.
             </p>
           </div>
@@ -660,7 +666,7 @@ function StockAlerts({
               </div>
             )}
             {low.length + out.length > 10 && (
-              <p className="text-xs text-gray-400 text-center">
+              <p className="text-xs text-gray-500 text-center">
                 <Link href="/products" className="text-blue-600 hover:underline">
                   See all {low.length + out.length}
                 </Link>
@@ -747,12 +753,12 @@ function WarehouseMovement({
       </CardHeader>
       <CardContent>
         {!enabled ? (
-          <p className="py-6 text-center text-xs text-gray-400">
+          <p className="py-6 text-center text-xs text-gray-500">
             Needs the inventory reporting permission.
           </p>
         ) : warehousePanelFailed ? (
           <div className="py-6 text-center">
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-gray-500 dark:text-gray-500">
               Warehouse activity could not be loaded.
             </p>
             <button
@@ -766,7 +772,7 @@ function WarehouseMovement({
         ) : !data ? (
           <div className="h-24 rounded-lg bg-gray-100 dark:bg-gray-700/50 animate-pulse" />
         ) : data.length === 0 ? (
-          <p className="py-6 text-center text-xs text-gray-400">
+          <p className="py-6 text-center text-xs text-gray-500">
             No stock movements recorded in this period.
           </p>
         ) : (
@@ -781,7 +787,7 @@ function WarehouseMovement({
                     {row.unitsOnHand} on hand
                   </span>
                 </div>
-                <div className="mt-1 flex gap-2 text-[11px] text-gray-400">
+                <div className="mt-1 flex gap-2 text-[11px] text-gray-500">
                   <span className="inline-flex items-center gap-0.5">
                     <ArrowUpRight size={10} className="text-emerald-500" />
                     {row.unitsReceived} in
@@ -798,7 +804,7 @@ function WarehouseMovement({
             ))}
           </ul>
         )}
-        <p className="mt-3 text-xs text-gray-400">
+        <p className="mt-3 text-xs text-gray-500">
           A transfer moves stock between warehouses the business already owns. It
           is neither a sale nor a purchase, and it changes no total.
         </p>
@@ -813,7 +819,7 @@ function ReportLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="flex items-center justify-between rounded-md px-2 py-1.5 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-blue-600 dark:hover:text-blue-400"
+      className="flex items-center justify-between rounded-md px-2 py-1.5 text-gray-600 dark:text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-blue-600 dark:hover:text-blue-400"
     >
       {label}
       <ArrowUpRight size={13} />

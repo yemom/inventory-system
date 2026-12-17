@@ -158,7 +158,7 @@ export default function LoginPage() {
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">{t('authentication.welcomeBack')}</h1>
-                  <p className="text-gray-500 dark:text-gray-400 text-sm">{t('authentication.signInContinue')}</p>
+                  <p className="text-gray-500 dark:text-gray-500 text-sm">{t('authentication.signInContinue')}</p>
             </div>
 
             {/* Server error alert */}
@@ -176,7 +176,7 @@ export default function LoginPage() {
                   {t('authentication.emailOrUsername')}
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500">
                     <User size={17} />
                   </span>
                   <input
@@ -199,7 +199,7 @@ export default function LoginPage() {
                   {t('authentication.password')}
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500">
                     <Lock size={17} />
                   </span>
                   <input
@@ -214,7 +214,7 @@ export default function LoginPage() {
                     type="button"
                     aria-label={showPassword ? t('authentication.hidePassword') : t('authentication.showPassword')}
                     onClick={() => setShowPassword(v => !v)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 px-2 py-1 rounded"
                   >
                     {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
@@ -250,14 +250,14 @@ export default function LoginPage() {
                 )}
               </button>
               {isSubmitting && slowWarmup && (
-                <p className="text-center text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-center text-xs text-gray-500 dark:text-gray-500">
                   {t('authentication.backendWarmup')}
                 </p>
               )}
             </form>
 
 
-            <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
+            <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-500">
               {t('authentication.noAccount')}{' '}
               <Link href="/signup" className="text-blue-600 hover:text-blue-700 dark:text-blue-400 font-semibold">
                 {t('authentication.createAccountLink')}
@@ -265,7 +265,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <p className="mt-6 text-center text-xs text-gray-400 dark:text-gray-600">
+          <p className="mt-6 text-center text-xs text-gray-500 dark:text-gray-600">
             © {new Date().getFullYear()} StockFlow. All rights reserved.
           </p>
         </div>

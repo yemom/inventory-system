@@ -57,7 +57,6 @@ public class InventoryOptimizationService {
     private final SaleOrderRepository saleOrderRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final StockMovementRepository stockMovementRepository;
-    private final ForecastingService forecastingService;
     private final AiProperties properties;
     private final AuditLogService auditLogService;
 
@@ -94,17 +93,20 @@ public class InventoryOptimizationService {
 
         List<ReorderRecommendation> recommendations = new ArrayList<>();
         Map<Long, Integer> onOrderByProduct = stockOnOrderByProduct();
+        Map<Long, Integer> onHandByProduct = onHandByProduct();
+        Map<Long, DemandStats> demandByProduct = demandStatsByProduct();
 
         for (Product product : products) {
-            double velocity = forecastingService.averageDailyUnits(product.getId());
-            int onHand = warehouseStockRepository.totalQuantityForProduct(product.getId());
+            DemandStats stats = demandByProduct.getOrDefault(product.getId(), DemandStats.EMPTY);
+            double velocity = stats.velocity();
+            int onHand = onHandByProduct.getOrDefault(product.getId(), 0);
 
             if (velocity <= 0) {
                 recommendations.add(ReorderRecommendation.noHistory(product, onHand));
                 continue;
             }
 
-            double[] dailyDemand = recentDailyDemand(product.getId());
+            double[] dailyDemand = stats.recentDailyDemand();
             double sigma = TimeSeries.standardDeviation(dailyDemand);
             double leadTime = resolveLeadTime(learnedLeadTime);
 
@@ -165,10 +167,12 @@ public class InventoryOptimizationService {
 
         List<StockoutRisk> risks = new ArrayList<>();
         Map<Long, Integer> onOrderByProduct = stockOnOrderByProduct();
+        Map<Long, Integer> onHandByProduct = onHandByProduct();
+        Map<Long, DemandStats> demandByProduct = demandStatsByProduct();
         for (Product product : products) {
-            int onHand = warehouseStockRepository.totalQuantityForProduct(product.getId());
+            int onHand = onHandByProduct.getOrDefault(product.getId(), 0);
             int onOrder = onOrderByProduct.getOrDefault(product.getId(), 0);
-            double velocity = forecastingService.averageDailyUnits(product.getId());
+            double velocity = demandByProduct.getOrDefault(product.getId(), DemandStats.EMPTY).velocity();
             if (velocity <= 0) {
                 continue;
             }
@@ -218,8 +222,9 @@ public class InventoryOptimizationService {
                 .toList();
 
         List<SlowMovingProduct> slow = new ArrayList<>();
+        Map<Long, Integer> onHandByProduct = onHandByProduct();
         for (Product product : products) {
-            int onHand = warehouseStockRepository.totalQuantityForProduct(product.getId());
+            int onHand = onHandByProduct.getOrDefault(product.getId(), 0);
             if (onHand <= 0 || sold.contains(product.getId())) {
                 continue;
             }
@@ -278,21 +283,70 @@ public class InventoryOptimizationService {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    /** Per-day demand over the window, zero-filled, for the variability estimate. */
-    private double[] recentDailyDemand(Long productId) {
-        LocalDate to = LocalDate.now();
-        LocalDate from = to.minusDays(Math.min(properties.getDemandHistoryDays(), 180));
+    /**
+     * Per-product demand facts, computed from one grouped query.
+     *
+     * @param velocity          units a day, measured from the first recorded sale
+     *                          in the demand window (same formula as
+     *                          {@code ForecastingService.averageDailyUnits})
+     * @param recentDailyDemand zero-filled daily units over the variability window
+     */
+    private record DemandStats(double velocity, double[] recentDailyDemand) {
+        static final DemandStats EMPTY = new DemandStats(0, new double[0]);
+    }
 
-        Map<LocalDate, Double> byDate = new HashMap<>();
+    /** On-hand quantity per product: one grouped query instead of one per product. */
+    private Map<Long, Integer> onHandByProduct() {
+        Map<Long, Integer> byProduct = new HashMap<>();
+        for (Object[] row : warehouseStockRepository.totalQuantityByProduct()) {
+            byProduct.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());
+        }
+        return byProduct;
+    }
+
+    /**
+     * Velocity and recent daily demand per product, from a single pass over the
+     * sales ledger. Previously each product ran its own query for each figure,
+     * so a request against a large catalogue was thousands of round trips.
+     */
+    private Map<Long, DemandStats> demandStatsByProduct() {
+        LocalDate to = LocalDate.now();
+        LocalDate from = to.minusDays(properties.getDemandHistoryDays());
+        int variabilityDays = Math.min(properties.getDemandHistoryDays(), 180);
+        LocalDate recentFrom = to.minusDays(variabilityDays);
+
+        Map<Long, Map<LocalDate, Double>> unitsByProductAndDate = new HashMap<>();
+        Map<Long, Double> totalByProduct = new HashMap<>();
+        Map<Long, LocalDate> firstSaleByProduct = new HashMap<>();
+
         for (Object[] row : saleOrderRepository.sumUnitsPerProductPerDay(
-                from.atStartOfDay(), to.atTime(java.time.LocalTime.MAX), productId)) {
-            byDate.put(((java.sql.Date) row[0]).toLocalDate(), ((Number) row[2]).doubleValue());
+                from.atStartOfDay(), to.atTime(java.time.LocalTime.MAX), null)) {
+            LocalDate date = ((java.sql.Date) row[0]).toLocalDate();
+            Long productId = ((Number) row[1]).longValue();
+            double units = ((Number) row[2]).doubleValue();
+            unitsByProductAndDate.computeIfAbsent(productId, k -> new HashMap<>()).merge(date, units, Double::sum);
+            totalByProduct.merge(productId, units, Double::sum);
+            firstSaleByProduct.merge(productId, date, (a, b) -> a.isBefore(b) ? a : b);
         }
-        List<Double> values = new ArrayList<>();
-        for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
-            values.add(byDate.getOrDefault(d, 0.0));
+
+        Map<Long, DemandStats> stats = new HashMap<>();
+        for (Map.Entry<Long, Double> entry : totalByProduct.entrySet()) {
+            Long productId = entry.getKey();
+            double total = entry.getValue();
+            LocalDate first = firstSaleByProduct.get(productId);
+            long days = first == null ? 0
+                    : java.time.temporal.ChronoUnit.DAYS.between(first, to) + 1;
+            double velocity = (total <= 0 || days <= 0) ? 0 : total / days;
+
+            Map<LocalDate, Double> byDate = unitsByProductAndDate.getOrDefault(productId, Map.of());
+            double[] recent = new double[variabilityDays + 1];
+            int index = 0;
+            for (LocalDate d = recentFrom; !d.isAfter(to); d = d.plusDays(1)) {
+                recent[index++] = byDate.getOrDefault(d, 0.0);
+            }
+            stats.put(productId, new DemandStats(velocity, recent));
         }
-        return values.stream().mapToDouble(Double::doubleValue).toArray();
+        return stats;
     }
 
     /**

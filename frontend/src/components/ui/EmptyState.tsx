@@ -22,7 +22,7 @@ export default function EmptyState({
         {icon ?? <Package size={48} />}
       </div>
       <h3 className="text-base font-semibold text-gray-700 dark:text-gray-300 mb-1">{title ?? t('common.noRecords')}</h3>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 max-w-xs">{message ?? t('common.noItemsYet')}</p>
+      <p className="text-sm text-gray-500 dark:text-gray-500 mb-6 max-w-xs">{message ?? t('common.noItemsYet')}</p>
       {action}
     </div>
   );

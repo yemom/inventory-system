@@ -60,6 +60,36 @@ public class TaxService {
         return saved;
     }
 
+    /**
+     * Validated entry point used by the API. On update the existing rule's
+     * verification status is preserved: only {@link #verifyRule(Long)} may
+     * mark a rule VERIFIED, so a client cannot self-certify a rate by posting
+     * it back.
+     */
+    @Transactional
+    public TaxRule saveRule(TaxRuleRequest request) {
+        TaxRule rule;
+        if (request.getId() != null) {
+            rule = ruleRepository.findById(request.getId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Tax rule not found: id=" + request.getId()));
+        } else {
+            rule = new TaxRule();
+        }
+        rule.setCode(request.getCode());
+        rule.setName(request.getName());
+        rule.setType(request.getType());
+        rule.setRate(request.getRate());
+        rule.setEffectiveFrom(request.getEffectiveFrom());
+        rule.setEffectiveTo(request.getEffectiveTo());
+        rule.setSourceUrl(request.getSourceUrl());
+        rule.setNotes(request.getNotes());
+        if (request.getActive() != null) {
+            rule.setActive(request.getActive());
+        }
+        return saveRule(rule);
+    }
+
     @Transactional
     public TaxRule verifyRule(Long id) {
         TaxRule rule = ruleRepository.findById(id)

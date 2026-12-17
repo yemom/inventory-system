@@ -111,6 +111,13 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findBySaleOrderIdOrderByCreatedAtAsc(Long saleOrderId);
 
+    java.util.Optional<Payment> findFirstBySaleOrderIdAndExternalReference(Long saleOrderId, String externalReference);
+
+    java.util.Optional<Payment> findFirstBySaleOrderIdAndPaymentMethodAndStatusAndExternalReferenceIsNullOrderByIdAsc(
+            Long saleOrderId, String paymentMethod, String status);
+
+    List<Payment> findBySaleOrderIdAndStatusOrderByIdAsc(Long saleOrderId, String status);
+
     /**
      * Payments for a set of sales, in one round trip.
      *

@@ -139,7 +139,7 @@ export default function SaleApprovalsPage() {
         return reason ? (
           <span className="text-sm">{reason}</span>
         ) : (
-          <span className="text-gray-400">No reason supplied</span>
+          <span className="text-gray-500">No reason supplied</span>
         );
       },
     },
@@ -155,7 +155,7 @@ export default function SaleApprovalsPage() {
     {
       key: 'createdBy',
       label: 'Raised by',
-      render: (v: unknown) => (v ? String(v) : <span className="text-gray-400">—</span>),
+      render: (v: unknown) => (v ? String(v) : <span className="text-gray-500">—</span>),
     },
     {
       key: 'state',
@@ -201,7 +201,7 @@ export default function SaleApprovalsPage() {
             actions={(row) => {
               const kind = requestOf(row);
               if (!kind) {
-                return <span className="text-xs text-gray-400">Already settled</span>;
+                return <span className="text-xs text-gray-500">Already settled</span>;
               }
               const Icon = kind === 'void' ? Ban : Undo2;
               return (

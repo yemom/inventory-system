@@ -55,6 +55,7 @@ public class ChapaRestClient implements ChapaClient {
     public ChapaInitializeResponse initializeTransaction(ChapaInitializeRequest request) {
         requireEnabledAndConfigured();
         String txRef = request.txRef();
+        long startedAt = System.nanoTime();
         try {
             // Exactly one attempt. A failed initialization is never auto-retried:
             // a retry could create a second checkout. Callers start fresh with a
@@ -66,11 +67,17 @@ public class ChapaRestClient implements ChapaClient {
                     .body(request)
                     .retrieve()
                     .onStatus(HttpStatusCode::is4xxClientError, (req, res) -> {
+                        log.warn("chapa.initialize provider_response requestId={} tx_ref={} mode={} phase=initialize status={} durationMs={}",
+                                org.slf4j.MDC.get(com.inventory.backend.filter.RequestIdFilter.MDC_REQUEST_ID_KEY),
+                                safe(txRef), properties.effectiveMode(), res.getStatusCode().value(), elapsedMillis(startedAt));
                         throw new ChapaApiException(
                                 "Chapa rejected transaction initialization",
-                                res.getStatusCode().value(), null);
+                                res.getStatusCode().value(), "HTTP_" + res.getStatusCode().value());
                     })
                     .onStatus(HttpStatusCode::is5xxServerError, (req, res) -> {
+                        log.warn("chapa.initialize provider_response requestId={} tx_ref={} mode={} phase=initialize status={} durationMs={} ambiguous=true",
+                                org.slf4j.MDC.get(com.inventory.backend.filter.RequestIdFilter.MDC_REQUEST_ID_KEY),
+                                safe(txRef), properties.effectiveMode(), res.getStatusCode().value(), elapsedMillis(startedAt));
                         throw new ChapaInitializationException("Chapa service error during initialization (ambiguous)", null, true);
                     })
                     .body(ChapaInitializeResponse.class);
@@ -90,14 +97,22 @@ public class ChapaRestClient implements ChapaClient {
             throw e;
         } catch (ResourceAccessException e) {
             // Network failure / timeout. Not retried. Not a completed payment.
-            log.warn("chapa.initialize unavailable tx_ref={} cause={}", safe(txRef), e.getClass().getSimpleName());
+            log.warn("chapa.initialize unavailable requestId={} tx_ref={} mode={} phase=initialize category={} durationMs={} ambiguous=true",
+                    org.slf4j.MDC.get(com.inventory.backend.filter.RequestIdFilter.MDC_REQUEST_ID_KEY),
+                    safe(txRef), properties.effectiveMode(), e.getClass().getSimpleName(), elapsedMillis(startedAt));
             throw new ChapaInitializationException(
                     "Could not reach Chapa to initialize tx_ref=" + safe(txRef), e);
         } catch (RestClientException e) {
-            log.warn("chapa.initialize error tx_ref={} cause={}", safe(txRef), e.getClass().getSimpleName());
+            log.warn("chapa.initialize error requestId={} tx_ref={} mode={} phase=initialize category={} durationMs={} ambiguous=true",
+                    org.slf4j.MDC.get(com.inventory.backend.filter.RequestIdFilter.MDC_REQUEST_ID_KEY),
+                    safe(txRef), properties.effectiveMode(), e.getClass().getSimpleName(), elapsedMillis(startedAt));
             throw new ChapaInitializationException(
                     "Chapa initialization failed for tx_ref=" + safe(txRef), e);
         }
+    }
+
+    private static long elapsedMillis(long startedAt) {
+        return java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
     }
 
     @Override

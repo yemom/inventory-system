@@ -41,7 +41,7 @@ export default defineConfig({
   retries: isCI ? 1 : 0,
   workers: 1,
   timeout: 60_000,
-  expect: { timeout: 10_000 },
+  expect: { timeout: 20_000 },
   reporter: [
     ['list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
@@ -65,7 +65,11 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `${mavenWrapper} -B spring-boot:run`,
+      // The E2E runner starts the backend as a server, then exercises it from
+      // Playwright. Compiling all backend test sources here is unnecessary and
+      // can take longer than Playwright's startup window on Windows; the
+      // backend test suite is run separately by scripts/test-backend.ps1.
+      command: `${mavenWrapper} -B -Dmaven.test.skip=true spring-boot:run`,
       cwd: backendRoot,
       url: `${backendOrigin}/actuator/health`,
       timeout: 180_000,

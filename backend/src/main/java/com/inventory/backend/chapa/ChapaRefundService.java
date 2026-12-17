@@ -6,6 +6,7 @@ import com.inventory.backend.repository.PaymentRepository;
 import com.inventory.backend.repository.SaleOrderRepository;
 import com.inventory.backend.service.AuditLogService;
 import com.inventory.backend.service.FinanceService;
+import com.inventory.backend.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -92,6 +93,11 @@ public class ChapaRefundService {
         String tenant = tenantId == null || tenantId.isBlank() ? "default" : tenantId;
         String key = command.idempotencyKey().trim();
 
+        return TenantContext.callAs(tenant, () -> initiateInTenant(command, actor, tenant, amount, key));
+    }
+
+    private ChapaRefundResult initiateInTenant(ChapaRefundCommand command, User actor, String tenant,
+                                                BigDecimal amount, String key) {
         RefundReservation reservation = inTx(() -> reserveRefund(command, amount, tenant, key, actor));
         if (reservation.duplicate() != null) {
             return reservation.duplicate();
@@ -211,6 +217,10 @@ public class ChapaRefundService {
     public ChapaRefundResult verifyAndSettle(Long refundId, User actor, String tenantId) {
         requireEnabled();
         String tenant = tenantId == null || tenantId.isBlank() ? "default" : tenantId;
+        return TenantContext.callAs(tenant, () -> verifyAndSettleInTenant(refundId, actor, tenant));
+    }
+
+    private ChapaRefundResult verifyAndSettleInTenant(Long refundId, User actor, String tenant) {
         ChapaRefund snapshot = inTx(() -> prepareVerification(refundId, tenant, actor));
         if (snapshot != null && snapshot.getStatus() != ChapaRefund.Status.INITIATED
                 && snapshot.getStatus() != ChapaRefund.Status.AMBIGUOUS) {
@@ -321,12 +331,14 @@ public class ChapaRefundService {
 
     public ChapaRefundResult get(Long refundId, String tenantId) {
         String tenant = tenantId == null || tenantId.isBlank() ? "default" : tenantId;
-        ChapaRefund r = chapaRefundRepository.findById(refundId)
-                .orElseThrow(() -> new ChapaTransactionNotFoundException("Refund not found"));
-        if (!tenant.equals(r.getTenantId())) {
-            throw new ChapaAccessDeniedException("Refund does not belong to this tenant");
-        }
-        return ChapaRefundResult.of(r, false, "Refund status");
+        return TenantContext.callAs(tenant, () -> {
+            ChapaRefund r = chapaRefundRepository.findById(refundId)
+                    .orElseThrow(() -> new ChapaTransactionNotFoundException("Refund not found"));
+            if (!tenant.equals(r.getTenantId())) {
+                throw new ChapaAccessDeniedException("Refund does not belong to this tenant");
+            }
+            return ChapaRefundResult.of(r, false, "Refund status");
+        });
     }
 
     private String refundTxRef(ChapaRefund r) {

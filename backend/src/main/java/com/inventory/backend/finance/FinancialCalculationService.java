@@ -57,6 +57,9 @@ public class FinancialCalculationService {
         long itemsSold = 0;
 
         for (SaleOrder sale : sales) {
+            if ("CHAPA".equalsIgnoreCase(sale.getPaymentMethod()) && "PENDING".equalsIgnoreCase(sale.getStatus())) {
+                continue;
+            }
             discountsGiven = discountsGiven.add(nz(sale.getDiscount()));
             taxCollected = taxCollected.add(nz(sale.getTax()));
             if (sale.getItems() == null) {

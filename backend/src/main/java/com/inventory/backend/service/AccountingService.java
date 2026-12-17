@@ -716,6 +716,11 @@ public class AccountingService {
         String sourceId = String.valueOf(so.getId());
         if (journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("SALE", sourceId, "POSTED")) return false;
         if ("CANCELLED".equalsIgnoreCase(so.getStatus()) || "REFUNDED".equalsIgnoreCase(so.getStatus())) return false;
+        // Pending Chapa sales have only temporary stock reservations (no physical
+        // deduction and no confirmed payment), so revenue/COGS/AR are deferred until verified.
+        if ("CHAPA".equalsIgnoreCase(so.getPaymentMethod()) && "PENDING".equalsIgnoreCase(so.getStatus())) {
+            return false;
+        }
         BigDecimal totalAmount = so.getFinalAmount() != null ? so.getFinalAmount()
                 : (so.getTotalAmount() != null ? so.getTotalAmount() : ZERO);
         if (totalAmount.compareTo(BigDecimal.ZERO) <= 0) return false;
@@ -881,7 +886,9 @@ public class AccountingService {
         }
 
         // Opening payment created inside SaleOrderService is already recognized by JE-SALE-{id}.
+        // Chapa payments always settle separately via JE-PAY because JE-SALE records 1100 AR for CHAPA.
         if (pay.getSaleOrder() != null && pay.getReference() != null
+                && !"CHAPA".equalsIgnoreCase(pay.getPaymentMethod())
                 && pay.getReference().startsWith("PAY-" + pay.getSaleOrder().getOrderNumber())
                 && Payment.DIRECTION_IN.equalsIgnoreCase(pay.getDirection())
                 && journalEntryRepository.existsBySourceTypeAndSourceIdAndStatus("SALE", String.valueOf(pay.getSaleOrder().getId()), "POSTED")) {

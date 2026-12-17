@@ -41,6 +41,8 @@ public class SaleOrderService {
     private final WarehouseRepository warehouseRepository;
     private final OrganizationRepository organizationRepository;
     private final ApprovalService approvalService;
+    private final StockReservationService stockReservationService;
+    private final StockReservationRepository stockReservationRepository;
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
@@ -217,17 +219,27 @@ public class SaleOrderService {
         User actor = currentUser();
         approvalService.enforceMakerChecker(order.getVoidRequestedBy(), actor, "SALE_VOID");
 
-        restock(order, actor);
+        boolean pendingChapaNeverDeducted = "CHAPA".equalsIgnoreCase(order.getPaymentMethod())
+                && stockReservationRepository.existsBySaleOrderIdAndStatus(order.getId(), StockReservation.STATUS_ACTIVE)
+                && stockMovementRepository.countByMovementGroup("SALE-" + order.getId()) == 0;
+        if (pendingChapaNeverDeducted) {
+            stockReservationService.releaseReservationsForSale(
+                    order.getId(), StockReservation.STATUS_RELEASED, "SALE_VOIDED", "VOID_APPROVAL", actor);
+        } else {
+            restock(order, actor);
+        }
 
         order.setStatus("CANCELLED");
-        order.setPaymentStatus("REFUNDED");
+        order.setPaymentStatus(pendingChapaNeverDeducted ? "UNPAID" : "REFUNDED");
         order.setVoidStatus(StockMovement.Status.APPROVED);
         order.setVoidApprovedBy(actor);
         order.setVoidApprovedAt(java.time.LocalDateTime.now());
         order.setVoidReviewNote(note);
         SaleOrder saved = saleOrderRepository.save(order);
         approvalService.recordDecision("SALE_VOID", String.valueOf(saved.getId()), true, actor, note);
-        accountingService.postSaleReversalJournal(saved, "VOID", actor);
+        if (!pendingChapaNeverDeducted) {
+            accountingService.postSaleReversalJournal(saved, "VOID", actor);
+        }
         if (saved.getCustomer() != null && !Boolean.TRUE.equals(saved.getWalkIn())) {
             BigDecimal wasUnpaid = nz(saved.getFinalAmount()).subtract(nz(saved.getAmountPaid())).max(BigDecimal.ZERO);
             if (wasUnpaid.signum() > 0) {
@@ -580,14 +592,33 @@ public class SaleOrderService {
         List<SaleOrderItem> items = new ArrayList<>();
         java.util.Map<Long, Integer> requestedQtyByProduct = new java.util.HashMap<>();
 
+        // Deterministic lock ordering across distinct product IDs prevents deadlocks
+        // when concurrent cashiers sell overlapping items in different orders.
+        java.util.List<Long> sortedProductIds = req.getItems().stream()
+                .filter(java.util.Objects::nonNull)
+                .map(CreateSaleOrderItem::getProductId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .sorted()
+                .toList();
+        java.util.Map<Long, Product> lockedProducts = new java.util.HashMap<>();
+        for (Long productId : sortedProductIds) {
+            Product lockedProduct = productRepository.findByIdWithLock(productId)
+                    .orElseThrow(() -> new IllegalArgumentException("Product not found: id=" + productId));
+            lockedProducts.put(productId, lockedProduct);
+            warehouseStockService.lockStock(productId, warehouse.getId());
+        }
+
         // 3. Validate product, org, sellability, stock; recompute money
         //    server-side. Frontend totals are never trusted.
         for (CreateSaleOrderItem i : req.getItems()) {
             if (i == null || i.getProductId() == null) {
                 throw new IllegalArgumentException("productId is required on every sale line.");
             }
-            Product p = productRepository.findByIdWithLock(i.getProductId())
-                    .orElseThrow(() -> new IllegalArgumentException("Product not found: id=" + i.getProductId()));
+            Product p = lockedProducts.get(i.getProductId());
+            if (p == null) {
+                throw new IllegalArgumentException("Product not found: id=" + i.getProductId());
+            }
 
             if (!tenantId.equals(p.getTenantId())) {
                 throw new org.springframework.security.access.AccessDeniedException(
@@ -678,7 +709,8 @@ public class SaleOrderService {
         order.setFinalAmount(payable);
         order.setCostOfGoodsSold(cogs);
 
-        if ("UNPAID".equals(paymentStatus) && !walkIn && order.getCustomer() != null) {
+        if ("UNPAID".equals(paymentStatus) && !"CHAPA".equals(paymentMethod)
+                && !walkIn && order.getCustomer() != null) {
             Customer cust = order.getCustomer();
             BigDecimal limit = nz(cust.getCreditLimit());
             if (limit.signum() > 0) {
@@ -718,18 +750,43 @@ public class SaleOrderService {
         saved.setOrderNumber(String.format("SO-%06d", saved.getId()));
         saved = saleOrderRepository.save(saved);
 
-        // 4. Inventory ledger per line; the ledger is the single place stock changes.
-        String group = StockLedgerService.newGroup("SALE-" + saved.getId());
-        for (SaleOrderItem item : saved.getItems()) {
-            ledger.post(StockMovement.TYPE_SALE, item.getProduct().getId(), warehouse.getId(),
-                    -item.getQuantity(), saved.getOrderNumber(), "Customer sale",
-                    "Sale: " + saved.getOrderNumber() + " at " + warehouse.getName(),
-                    item.getUnitCost(), group, StockMovement.Status.APPROVED, currentUserEntity);
-        }
-
-        // 5. Payment that was actually taken. Only money handed over is COMPLETED.
         boolean chapa = "CHAPA".equalsIgnoreCase(saved.getPaymentMethod() == null ? "" : saved.getPaymentMethod());
-        if (!chapa) {
+        if (chapa) {
+            // 4a. Chapa checkout: reserve stock temporarily without deducting physical on-hand
+            //     inventory, and record a PENDING payment attempt. Physical deduction and
+            //     accounting recognition happen ONLY after server-side Chapa verification.
+            stockReservationService.reserveForSale(saved, warehouse, branch, currentUserEntity);
+
+            Payment pendingPayment = Payment.builder()
+                    .reference("PAY-CHAPA-" + java.util.UUID.randomUUID())
+                    .orderReference(saved.getOrderNumber())
+                    .type(Payment.DIRECTION_IN)
+                    .direction(Payment.DIRECTION_IN)
+                    .partyType(Payment.PARTY_CUSTOMER)
+                    .customer(saved.getCustomer())
+                    .saleOrder(saved)
+                    .branch(branch)
+                    .amount(saved.getFinalAmount())
+                    .paymentMethod(FinanceService.PAYMENT_METHOD_CHAPA)
+                    .status(Payment.STATUS_PENDING)
+                    .journalSynced(false)
+                    .transactionDate(LocalDateTime.now())
+                    .notes("Pending Chapa checkout for " + saved.getOrderNumber())
+                    .createdBy(currentUserEntity.getUsername())
+                    .createdByUser(currentUserEntity)
+                    .build();
+            paymentRepository.save(pendingPayment);
+        } else {
+            // 4b. Immediate / credit sales: deduct inventory immediately via the stock ledger.
+            String group = StockLedgerService.newGroup("SALE-" + saved.getId());
+            for (SaleOrderItem item : saved.getItems()) {
+                ledger.post(StockMovement.TYPE_SALE, item.getProduct().getId(), warehouse.getId(),
+                        -item.getQuantity(), saved.getOrderNumber(), "Customer sale",
+                        "Sale: " + saved.getOrderNumber() + " at " + warehouse.getName(),
+                        item.getUnitCost(), group, StockMovement.Status.APPROVED, currentUserEntity);
+            }
+
+            // 5. Payment that was actually taken. Only money handed over is COMPLETED.
             Payment payment = Payment.builder()
                     .reference("PAY-" + saved.getOrderNumber() + "-" + saved.getId())
                     .orderReference(saved.getOrderNumber())
@@ -748,10 +805,10 @@ public class SaleOrderService {
                     .createdByUser(currentUserEntity)
                     .build();
             paymentRepository.save(payment);
-        }
 
-        // 6. Accounting: balanced double-entry, idempotent; no duplicate postings.
-        accountingService.postSaleJournal(saved, currentUserEntity);
+            // 6. Accounting: balanced double-entry, idempotent; no duplicate postings.
+            accountingService.postSaleJournal(saved, currentUserEntity);
+        }
 
         if ("UNPAID".equals(paymentStatus)) {
             saved.setAmountPaid(BigDecimal.ZERO);

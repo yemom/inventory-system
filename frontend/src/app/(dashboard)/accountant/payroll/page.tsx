@@ -142,9 +142,9 @@ export default function AccountantPayrollPage() {
         >
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">Payroll Run & Calculation</h3>
-            <ExternalLink size={16} className="text-gray-400 group-hover:text-blue-600" />
+            <ExternalLink size={16} className="text-gray-500 group-hover:text-blue-600" />
           </div>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-500">
             Process monthly payroll runs, compute net pay, verify statutory deductions, and mark disbursement.
           </p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
@@ -158,9 +158,9 @@ export default function AccountantPayrollPage() {
         >
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">Employee Profiles & Compensation</h3>
-            <ExternalLink size={16} className="text-gray-400 group-hover:text-blue-600" />
+            <ExternalLink size={16} className="text-gray-500 group-hover:text-blue-600" />
           </div>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-500">
             View staff basic salaries, taxable/non-taxable allowances, pension participation, and bank payout details.
           </p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
@@ -174,9 +174,9 @@ export default function AccountantPayrollPage() {
         >
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">Payroll Reports & Analytics</h3>
-            <ExternalLink size={16} className="text-gray-400 group-hover:text-blue-600" />
+            <ExternalLink size={16} className="text-gray-500 group-hover:text-blue-600" />
           </div>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-500">
             Detailed monthly payroll breakdowns, ERCA withholding reports, pension declaration schedules, and CSV exports.
           </p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
@@ -203,7 +203,7 @@ export default function AccountantPayrollPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:border-gray-700 dark:bg-gray-900/50 dark:text-gray-400">
+              <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:border-gray-700 dark:bg-gray-900/50 dark:text-gray-500">
                 <tr>
                   <th className="px-6 py-3">Period</th>
                   <th className="px-6 py-3">Status</th>
