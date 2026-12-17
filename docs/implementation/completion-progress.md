@@ -32,7 +32,7 @@
 | Chapa concurrency suites | 15/15 pass |
 | Frontend type check | PASS (0 errors) |
 | Frontend production build | PASS (71 routes) |
-| Frontend Jest | See `docs/quality/test-report.md` |
+| Frontend Jest | **35/35 suites, 313/313 tests pass** |
 | Docker backend image | `stockflow-backend:local` built (no cache) |
 | Backend health/readiness | UP / UP |
 
@@ -44,13 +44,17 @@
 4. **Payroll year validation relaxed** to any positive year (the service accepts arbitrary years; tests isolate periods with future years).
 5. **N+1 removed in `InventoryOptimizationService`:** one grouped sales query and one grouped stock query per request instead of per product, with identical formulas.
 6. **Tax rule save no longer binds a JPA entity:** typed `TaxRuleRequest`, and `verificationStatus` can only change through the accountant verification endpoint.
+7. **POS pending-Chapa restore fixed:** the restore effect looped because it set a freshly parsed object on every run; it now runs once per mount, fixing `posChapaReservation.test.tsx` and the "Maximum update depth exceeded" warning.
 
 ## Remaining / Blocked
 
 1. Live Chapa sandbox verification — **BLOCKED** (no sandbox credentials).
 2. Render production verification — **BLOCKED** (backend unreachable at audit time; no dashboard access).
-3. Frontend Docker container on port 3005 — **BLOCKED** by another running project on this machine.
-4. Ethiopian tax/payroll professional sign-off — external dependency.
-5. Lighthouse report not yet produced for the current build.
-6. `npm audit` dependency findings and security headers remain open.
-7. Git push to origin unavailable (no credentials in this environment).
+3. Ethiopian tax/payroll professional sign-off — external dependency.
+4. Lighthouse report not yet produced for the current build.
+5. `npm audit` dependency findings and security headers remain open.
+6. Git push to origin unavailable (no credentials in this environment).
+
+## Local Runtime
+
+The complete stack runs locally: backend `http://localhost:8081` (health UP), frontend `http://localhost:3006` (HTTP 200; 3005 is used by another project, so `FRONTEND_PORT=3006`), PostgreSQL `5434`, Redis `6380`.

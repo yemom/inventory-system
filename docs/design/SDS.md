@@ -63,16 +63,22 @@ sequenceDiagram
   UI->>SC: POST /api/v1/sales
   SC->>SS: createSale(request, principal)
   SS->>SS: validate branch/warehouse, discounts, totals
-  SS->>WS: lock & validate stock
+  SS->>WS: lock & validate available stock (on-hand - reserved)
   WS-->>SS: available quantity
-  SS->>SL: post SALE movement(s)
-  SL->>WS: applyMovement (locked)
-  SS->>AC: sync sale journal
-  SS-->>SC: SaleOrderDTO
-  SC-->>UI: 201 receipt data
+  alt Immediate payment (Cash / Bank / Credit)
+    SS->>SL: post SALE movement(s)
+    SL->>WS: applyMovement (locked)
+    SS->>AC: sync sale & payment journal
+    SS-->>SC: SaleOrderDTO (paid / credit)
+  else Chapa checkout (Reserve -> Verify -> Settle / Release)
+    SS->>SL: reserve stock (ACTIVE, 15m TTL)
+    SS-->>SC: SaleOrderDTO (UNPAID + reservation)
+    Note over UI,AC: Physical deduction & payment accounting wait for server-side Chapa verify()
+  end
+  SC-->>UI: 201 receipt / pending Chapa data
 ```
 
-Failure: any stock shortfall rolls back the whole transaction; no partial sale persists.
+Failure: any stock shortfall rolls back the whole transaction; no partial sale persists. On Chapa failure, cancellation, or scheduled expiration, active reservations are released without deducting physical stock.
 
 ### 5.2 Chapa payment lifecycle (state machine)
 
@@ -102,7 +108,7 @@ Operational documents are synchronized into balanced journal entries. Idempotenc
 
 ## 6. Data Design
 
-See [Database design](../architecture/database-design.md): 22 Flyway migrations (`V1..V22`), tenant discriminator, FK/unique/CHECK constraints, optimistic versions, and pessimistic stock locks.
+See [Database design](../architecture/database-design.md): 23 Flyway migrations (`V1..V23`), tenant discriminator, FK/unique/CHECK constraints (including purchase order workflow status & receiving bounds in `V23`), optimistic versions, and pessimistic stock locks.
 
 ## 7. Interface Design
 

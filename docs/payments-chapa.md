@@ -550,3 +550,10 @@ stateDiagram-v2
 - Stock reservations: `SELECT id, sale_order_id, product_id, warehouse_id, quantity, status, expires_at, consumed_at, released_at, release_reason FROM stock_reservations ORDER BY id DESC;`
 - Warehouse physical stock vs movements: `SELECT product_id, warehouse_id, quantity FROM warehouse_stock;` and `SELECT type, quantity, reference, status, movement_group FROM stock_movements ORDER BY id DESC;`
 - Accounting journals: `SELECT entry_number, source_type, source_id, status, total_debit, total_credit FROM journal_entries ORDER BY id DESC;`
+
+### 15.7 Customer Contact (Phone / Email) & Merchant Settlement
+
+- Cashiers may enter a customer mobile phone (`09XXXXXXXX`, `07XXXXXXXX`, or `+251...`), a customer email, or both on POS (`/sales/pos`) and sale detail checkout (`ChapaPayButton`).
+- `ChapaPaymentService` normalizes Ethiopian mobile formats to 10-digit local form for Chapa's `phone_number` field. When a walk-in checkout omits an email address but supplies a valid mobile number, `ChapaPaymentService` populates `email` with `pos.<normalizedPhone>@receipt.stockflow.et` so Chapa's mandatory `email` field validates cleanly.
+- Verified payments automatically settle into the Chapa merchant account configured by the backend `CHAPA_SECRET_KEY` / `CHAPA_PRIVATE_KEY` (`Authorization: Bearer ...` on `/transaction/initialize`). No client-supplied destination merchant account is ever accepted.
+- In local/sandbox diagnostics (`2026-12-17`), `.env`'s `CHAPA_PRIVATE_KEY` returned `HTTP 401 ("Invalid API Key or the business can't accept payments at the moment...")` from `https://api.chapa.co/v1/transaction/initialize`; `ChapaRestClient` logs the sanitized `providerMessage` on 4xx responses while `GlobalExceptionHandler` classifies 401/403 as `503 CHAPA_PROVIDER_CONFIGURATION` instead of `502 Bad Gateway`.

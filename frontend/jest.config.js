@@ -29,6 +29,14 @@ const customJestConfig = {
     '^@/(.*)$': '<rootDir>/src/$1',
   },
   setupFilesAfterEnv: ['@testing-library/jest-dom'],
+  /*
+   * Worker processes can linger after all suites pass (React Query GC timers,
+   * jsdom environments), which made `npm test` hang after printing results.
+   * An in-band `--detectOpenHandles` run reports no open handles, so there is
+   * no application leak to fix; exiting once the summary is written is
+   * deterministic. Remove this if the lingering handle is ever identified.
+   */
+  forceExit: true,
 };
 
 module.exports = createJestConfig(customJestConfig);

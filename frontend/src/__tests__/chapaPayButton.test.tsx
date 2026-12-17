@@ -118,6 +118,21 @@ test('amount cannot exceed outstanding', async () => {
   expect(mockedChapaInitialize).not.toHaveBeenCalled();
 });
 
+test('passes entered customer phone number to Chapa initialization', async () => {
+  mockedChapaInitialize.mockResolvedValue({
+    txRef: 'SF-phone', checkoutUrl: 'https://checkout.chapa.co/checkout/payment/p', status: 'PENDING',
+  });
+  renderButton({ amount: 100 });
+  fireEvent.change(screen.getByLabelText(/chapa customer phone/i), { target: { value: '+251 934 046 279' } });
+  fireEvent.click(screen.getByRole('button', { name: /pay with chapa/i }));
+  await waitFor(() => expect(assignMock).toHaveBeenCalledWith('https://checkout.chapa.co/checkout/payment/p'));
+  expect(mockedChapaInitialize).toHaveBeenCalledWith(expect.objectContaining({
+    saleOrderId: 123,
+    amount: 100,
+    phoneNumber: '0934046279',
+  }));
+});
+
 test('partial payment amount is allowed', async () => {
   mockedChapaInitialize.mockResolvedValue({
     checkoutUrl: 'https://checkout.chapa.co/checkout/payment/x', status: 'PENDING',

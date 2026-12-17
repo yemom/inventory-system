@@ -132,14 +132,38 @@ public class PurchaseOrder extends TenantScopedEntity {
 
     private LocalDateTime approvedAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "received_by_id")
+    private User receivedBy;
+
+    @Column(name = "received_at")
+    private LocalDateTime receivedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "rejected_by_id")
+    private User rejectedBy;
+
+    @Column(name = "rejected_at")
+    private LocalDateTime rejectedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cancelled_by_id")
+    private User cancelledBy;
+
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+
     // ── Status vocabulary ─────────────────────────────────────────────────────
     public static final String STATUS_DRAFT = "DRAFT";
-    /** Raised and accepted by a supervisor; goods not yet delivered. */
+    /** Submitted awaiting checker approval (alias alongside DRAFT). */
+    public static final String STATUS_PENDING_APPROVAL = "PENDING_APPROVAL";
+    /** Raised and accepted by an authorized approver; goods not yet delivered. */
     public static final String STATUS_ORDERED = "ORDERED";
     /** Some of the goods have arrived; the rest is still outstanding. */
     public static final String STATUS_PARTIALLY_RECEIVED = "PARTIALLY_RECEIVED";
     /** All ordered goods have arrived and stock has been increased. */
     public static final String STATUS_RECEIVED = "RECEIVED";
+    public static final String STATUS_REJECTED = "REJECTED";
     public static final String STATUS_CANCELLED = "CANCELLED";
     /** Goods were sent back to the supplier. */
     public static final String STATUS_RETURNED = "RETURNED";

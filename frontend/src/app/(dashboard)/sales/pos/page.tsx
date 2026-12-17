@@ -154,6 +154,86 @@ const PAYMENT_METHOD_API: Record<PaymentMethod, string> = {
   chapa: "CHAPA",
 };
 
+interface PosProductCardProps {
+  product: Product;
+  cartQuantity?: number;
+  priceLabel: string;
+  onSelect: (product: Product) => void;
+}
+
+const PosProductCard = React.memo(function PosProductCard({
+  product,
+  cartQuantity,
+  priceLabel,
+  onSelect,
+}: PosProductCardProps) {
+  const hasValidPrice = product.sellingPrice != null && Number(product.sellingPrice) > 0;
+  const isOutOfStock = product.quantity <= 0;
+  const isDisabled = isOutOfStock || !hasValidPrice;
+
+  return (
+    <div
+      onClick={() => !isDisabled && onSelect(product)}
+      role="button"
+      tabIndex={isDisabled ? -1 : 0}
+      aria-disabled={isDisabled}
+      aria-label={`${product.name}${isOutOfStock ? " — out of stock" : !hasValidPrice ? " — price unavailable" : ""}`}
+      onKeyDown={(event) => {
+        if (isDisabled) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect(product);
+        }
+      }}
+      className={`relative flex cursor-pointer flex-col justify-between rounded-xl border bg-white p-3.5 transition-all dark:bg-gray-800 ${
+        isDisabled
+          ? "cursor-not-allowed border-gray-200 opacity-50 dark:border-gray-700"
+          : "border-gray-200 hover:border-blue-500 hover:shadow-md dark:border-gray-700"
+      }`}
+    >
+      <div>
+        <div className="mb-1 flex items-start justify-between gap-1">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-gray-500">
+            {product.sku}
+          </span>
+          <Badge
+            variant={
+              isOutOfStock
+                ? "danger"
+                : product.quantity <= (product.reorderLevel ?? 0)
+                  ? "warning"
+                  : "success"
+            }
+          >
+            {product.quantity} {product.unit}
+          </Badge>
+        </div>
+        <div>
+          <h2 className="line-clamp-2 text-sm font-semibold leading-tight text-gray-900 dark:text-gray-100">
+            {product.name}
+          </h2>
+          <p className="mt-0.5 text-xs text-gray-500">
+            {product.categoryName || "Uncategorized"}
+            {(product.reservedQuantity ?? 0) > 0
+              ? ` · ${product.reservedQuantity} reserved`
+              : ""}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-2 dark:border-gray-700/50">
+        <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
+          {priceLabel}
+        </span>
+        {cartQuantity != null && cartQuantity > 0 && (
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
+            {cartQuantity}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+});
+
 export default function POSPage() {
   const router = useRouter();
   const { t, locale } = useLocale();
@@ -210,6 +290,7 @@ export default function POSPage() {
   const [chapaActionLoading, setChapaActionLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const chapaInFlight = useRef(false);
+  const pendingChapaRestored = useRef(false);
 
   const idempotencyKey = useRef<string>(
     typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -278,6 +359,11 @@ export default function POSPage() {
   }, [canReadCustomers, user?.id]);
 
   useEffect(() => {
+    // Restore a pending checkout once per mount. readPendingChapa() returns a
+    // fresh object each call, so an unguarded setPendingChapa here re-renders
+    // on every run; with an unstable dependency that becomes an infinite loop.
+    if (pendingChapaRestored.current) return;
+    pendingChapaRestored.current = true;
     const stored = readPendingChapa();
     if (!stored) return;
     setPendingChapa(stored);
@@ -353,7 +439,7 @@ export default function POSPage() {
     });
   }, [products, search, selectedCategory]);
 
-  const addToCart = (product: Product) => {
+  const addToCart = React.useCallback((product: Product) => {
     if (product.sellingPrice == null || Number(product.sellingPrice) <= 0) {
       toast("error", "Price unavailable", `${product.name} does not have a valid selling price.`);
       return;
@@ -379,7 +465,7 @@ export default function POSPage() {
       }
       return [...prev, { product, quantity: 1 }];
     });
-  };
+  }, [toast]);
 
   const updateQuantity = (productId: number, delta: number) => {
     setCart((prev) =>
@@ -479,15 +565,26 @@ export default function POSPage() {
         );
         return;
       }
-      const customerEmail = chapaEmail.trim();
-      if (!chapaPhoneIsValid(chapaPhone)) {
-        toast("warning", "Phone number required", "Enter a valid Ethiopian mobile number (09XXXXXXXX or 07XXXXXXXX) before continuing.");
+      let resolvedPhone = chapaPhone.trim();
+      let resolvedEmail = chapaEmail.trim();
+      if (!resolvedPhone && resolvedEmail && chapaPhoneIsValid(resolvedEmail)) {
+        resolvedPhone = resolvedEmail;
+        resolvedEmail = "";
+      }
+      if (resolvedPhone && !chapaPhoneIsValid(resolvedPhone)) {
+        toast("warning", "Invalid phone number", "Enter a valid Ethiopian mobile number (09XXXXXXXX or 07XXXXXXXX).");
         return;
       }
-      if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+      if (resolvedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolvedEmail)) {
         toast("warning", "Invalid email", "Enter a valid customer email address or leave it blank.");
         return;
       }
+      if (!resolvedPhone && !resolvedEmail) {
+        toast("warning", "Customer contact required", "Enter the customer phone number (09XXXXXXXX or 07XXXXXXXX) or email address.");
+        return;
+      }
+      const customerEmail = resolvedEmail || undefined;
+      const customerPhone = resolvedPhone ? chapaPhoneForApi(resolvedPhone) : undefined;
       if (total <= 0 || !Number.isFinite(total)) {
         toast("error", "Invalid amount", "Amount must be a positive number.");
         return;
@@ -554,7 +651,7 @@ export default function POSPage() {
           customerEmail,
           firstName: nameParts(customerName).firstName,
           lastName: nameParts(customerName).lastName,
-          phoneNumber: chapaPhoneForApi(chapaPhone),
+          phoneNumber: customerPhone,
           idempotencyKey: initAttemptKey,
         });
         const checkoutUrl = init?.checkoutUrl;
@@ -913,6 +1010,7 @@ export default function POSPage() {
               />
               <input
                 type="text"
+                aria-label={t('POS.searchProducts')}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 onKeyDown={(event) => {
@@ -1028,69 +1126,14 @@ export default function POSPage() {
               filteredProducts.map((product) => {
                 const inCart = cart.find((i) => i.product.id === product.id);
                 const hasValidPrice = product.sellingPrice != null && Number(product.sellingPrice) > 0;
-                const isOutOfStock = product.quantity <= 0;
-                const isDisabled = isOutOfStock || !hasValidPrice;
                 return (
-                  <div
+                  <PosProductCard
                     key={product.id}
-                    onClick={() => !isDisabled && addToCart(product)}
-                    role="button"
-                    tabIndex={isDisabled ? -1 : 0}
-                    aria-disabled={isDisabled}
-                    aria-label={`${product.name}${isOutOfStock ? " — out of stock" : !hasValidPrice ? " — price unavailable" : ""}`}
-                    onKeyDown={(event) => {
-                      if (isDisabled) return;
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        addToCart(product);
-                      }
-                    }}
-                    className={`relative flex cursor-pointer flex-col justify-between rounded-xl border bg-white p-3.5 transition-all dark:bg-gray-800 ${
-                      isDisabled
-                        ? "cursor-not-allowed border-gray-200 opacity-50 dark:border-gray-700"
-                        : "border-gray-200 hover:border-blue-500 hover:shadow-md dark:border-gray-700"
-                    }`}
-                  >
-                    <div>
-                      <div className="mb-1 flex items-start justify-between gap-1">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-gray-500">
-                          {product.sku}
-                        </span>
-                        <Badge
-                          variant={
-                            isOutOfStock
-                              ? "danger"
-                              : product.quantity <= (product.reorderLevel ?? 0)
-                                ? "warning"
-                                : "success"
-                          }
-                        >
-                          {product.quantity} {product.unit}
-                        </Badge>
-                      </div>
-                      <div>
-                        <h4 className="line-clamp-2 text-sm font-semibold leading-tight text-gray-900 dark:text-gray-100">
-                          {product.name}
-                        </h4>
-                        <p className="mt-0.5 text-xs text-gray-500">
-                          {product.categoryName || "Uncategorized"}
-                          {(product.reservedQuantity ?? 0) > 0
-                            ? ` · ${product.reservedQuantity} reserved`
-                            : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-2 dark:border-gray-700/50">
-                      <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
-                        {hasValidPrice ? formatCurrency(product.sellingPrice) : "Price N/A"}
-                      </span>
-                      {inCart && (
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
-                          {inCart.quantity}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                    product={product}
+                    cartQuantity={inCart?.quantity}
+                    priceLabel={hasValidPrice ? formatCurrency(product.sellingPrice) : "Price N/A"}
+                    onSelect={addToCart}
+                  />
                 );
               })
             )}
@@ -1454,7 +1497,7 @@ export default function POSPage() {
                   className="h-8 text-xs"
                 />
                 <p className="text-[10px] text-gray-500">
-                  Continue to Chapa to select your available bank or payment method. Bank and mobile-money availability depends on your Chapa merchant account.
+                  Continue to Chapa to pay from customer mobile/bank; verified funds settle automatically to your configured Chapa merchant account.
                 </p>
               </div>
             )}

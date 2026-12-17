@@ -1,9 +1,11 @@
 package com.inventory.backend.repository;
 
 import com.inventory.backend.model.PurchaseOrder;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -46,6 +48,15 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
     long countInBranch(@Param("branchId") String branchId);
 
     java.util.Optional<PurchaseOrder> findByIdAndWarehouse_Branch_Id(Long id, String branchId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM PurchaseOrder p WHERE p.id = :id")
+    java.util.Optional<PurchaseOrder> findByIdForUpdate(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM PurchaseOrder p WHERE p.id = :id AND p.warehouse.branch.id = :branchId")
+    java.util.Optional<PurchaseOrder> findByIdAndWarehouse_Branch_IdForUpdate(
+            @Param("id") Long id, @Param("branchId") String branchId);
 
     /**
      * Purchase orders in a period, newest first, with items and supplier loaded.

@@ -213,11 +213,11 @@ services:
       dockerfile: Dockerfile
 
       args:
-        # Use host.docker.internal to reach the host backend from within the container.
-        # On Docker Desktop/Colima: host.docker.internal resolves to the host machine.
-        # On Linux, use the host gateway IP (e.g., 172.17.0.1) or configure Docker's network gateway.
-        NEXT_PUBLIC_API_BASE_URL: http://host.docker.internal:8080/api/v1
-        NEXT_PUBLIC_APP_URL: http://localhost:3005
+        # Browser-facing API URL is inlined at Next.js build time (`NEXT_PUBLIC_*`).
+        # The browser calls the backend via its published host port (8081 -> 8080),
+        # while Next.js server-side calls inside Docker use API_INTERNAL_BASE_URL.
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8081/api/v1
+        NEXT_PUBLIC_APP_URL: ${FRONTEND_PUBLIC_URL:-http://localhost:3006}
 
     container_name: stockflow_frontend
     restart: unless-stopped
@@ -230,11 +230,13 @@ services:
       NODE_ENV: production
       NEXT_PUBLIC_APP_NAME: StockFlow
       NEXT_PUBLIC_API_BASE_URL: http://localhost:8081/api/v1
-      NEXT_PUBLIC_APP_URL: http://localhost:3005
+      NEXT_PUBLIC_APP_URL: ${FRONTEND_PUBLIC_URL:-http://localhost:3006}
       API_INTERNAL_BASE_URL: http://backend:8080/api/v1
 
     ports:
-      - "3005:3000"
+      # Host port 3006 avoids conflict with host-local services on 3005 while
+      # preserving container internal port 3000; override via FRONTEND_PORT if needed.
+      - "${FRONTEND_PORT:-3006}:3000"
 
     healthcheck:
       # Debian slim has no curl/wget preinstalled; probe with plain Node so

@@ -46,14 +46,23 @@ public class PurchaseOrderController {
                 purchaseOrderService.approvePurchase(id, body == null ? null : body.get("note"))));
     }
 
+    /** Rejects a DRAFT / pending-approval purchase order so it can never be received. */
+    @PostMapping("/{id}/reject")
+    @PreAuthorize("hasAuthority('PURCHASE_APPROVE')")
+    public ResponseEntity<ApiResponse<PurchaseOrderDTO>> rejectPurchase(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body) {
+        String reason = body == null ? null : (body.get("reason") != null ? body.get("reason") : body.get("note"));
+        return ResponseEntity.ok(ApiResponse.ok("Purchase order rejected",
+                purchaseOrderService.rejectPurchase(id, reason)));
+    }
+
     /**
      * Raises a purchase order.
      *
      * <p>Does not add stock. Raising an order is proposing one; goods appear only
-     * through {@link #receive}, which needs {@code PURCHASE_APPROVE}. The previous
-     * behaviour received the goods inside this method whenever the caller held
-     * that permission, which made "create" and "receive" one action with two
-     * names and let anyone who could raise an order inflate stock.
+     * through {@link #receive} or {@link #receivePartial} after the order is
+     * approved ({@code ORDERED}).
      */
     @PostMapping
     @PreAuthorize("hasAuthority('PURCHASE_CREATE')")
@@ -63,27 +72,30 @@ public class PurchaseOrderController {
                 .body(ApiResponse.ok("Purchase order raised", purchaseOrderService.createPurchase(request)));
     }
 
-    /** Receives a purchase order in full, increasing stock. */
+    /** Receives an approved purchase order in full, increasing stock. */
     @PostMapping("/{id}/receive")
-    @PreAuthorize("hasAuthority('PURCHASE_APPROVE')")
-    public ResponseEntity<ApiResponse<PurchaseOrderDTO>> receive(@PathVariable Long id) {
+    @PreAuthorize("hasAnyAuthority('PURCHASE_APPROVE', 'INVENTORY_RECEIVE')")
+    public ResponseEntity<ApiResponse<PurchaseOrderDTO>> receive(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey) {
         return ResponseEntity.ok(ApiResponse.ok("Purchase order received",
-                purchaseOrderService.receivePurchase(id)));
+                purchaseOrderService.receivePurchase(id, idempotencyKey)));
     }
 
     /**
-     * Receives part of an order.
+     * Receives part of an approved purchase order.
      *
      * <p>A supplier delivering half an order is ordinary. Forcing all-or-nothing
      * is what makes recorded stock disagree with the delivery note.
      */
     @PostMapping("/{id}/receive-partial")
-    @PreAuthorize("hasAuthority('PURCHASE_APPROVE')")
+    @PreAuthorize("hasAnyAuthority('PURCHASE_APPROVE', 'INVENTORY_RECEIVE')")
     public ResponseEntity<ApiResponse<PurchaseOrderDTO>> receivePartial(
             @PathVariable Long id,
-            @RequestBody Map<String, Integer> quantitiesByLineId) {
+            @RequestBody Map<String, Integer> quantitiesByLineId,
+            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey) {
         return ResponseEntity.ok(ApiResponse.ok("Purchase order partially received",
-                purchaseOrderService.receivePartial(id, byLineId(quantitiesByLineId))));
+                purchaseOrderService.receivePartial(id, byLineId(quantitiesByLineId), idempotencyKey)));
     }
 
     /**

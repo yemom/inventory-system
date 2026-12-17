@@ -246,3 +246,28 @@ test('ambiguous initialize result preserves reference and does not start a secon
   expect(mockedInit).toHaveBeenCalledTimes(1);
   expect(window.sessionStorage.getItem('stockflow_pos_pending_chapa')).toContain('SF-ambiguous-110');
 });
+
+test('phone-only Chapa checkout initializes cleanly without requiring email', async () => {
+  mockedCreate.mockResolvedValue({ id: 111, orderNumber: 'SO-000111', finalAmount: 115, items: [] } as any);
+  mockedInit.mockResolvedValue({
+    txRef: 'SF-phone-111',
+    checkoutUrl: 'https://checkout.chapa.co/checkout/payment/phone111',
+    saleOrderId: '111',
+    status: 'PENDING',
+    amount: '115.00',
+    currency: 'ETB',
+  });
+
+  renderPos();
+  fireEvent.click(await screen.findByRole('button', { name: /Item A/i }));
+  fireEvent.click(screen.getByRole('button', { name: 'Chapa' }));
+  fireEvent.change(screen.getByLabelText('Chapa customer phone'), { target: { value: '0934046279' } });
+  fireEvent.click(screen.getByRole('button', { name: /Complete Sale/i }));
+
+  await waitFor(() => expect(assignMock).toHaveBeenCalledWith('https://checkout.chapa.co/checkout/payment/phone111'));
+  expect(mockedInit).toHaveBeenCalledWith(expect.objectContaining({
+    saleOrderId: 111,
+    phoneNumber: '0934046279',
+    customerEmail: undefined,
+  }));
+});
