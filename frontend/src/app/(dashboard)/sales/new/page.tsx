@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from '@/i18n';
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -32,6 +33,7 @@ type PaymentMethod = "CASH" | "BANK" | "CARD" | "MOBILE_MONEY";
 type PaymentStatus = "PAID" | "UNPAID";
 
 export default function NewSalePage() {
+  const { t } = useLocale();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -438,14 +440,13 @@ export default function NewSalePage() {
           onClick={() => router.push("/sales")}
         >
           <ArrowLeft size={16} />
-          Back to Sales
-        </Button>
+          {t('sales.backToSales')} </Button>
       </div>
 
       {/* Page header */}
       <PageHeader
-        title="New Sale"
-        subtitle="Create a sale, validate stock and automatically reduce inventory."
+        title={t('sales.newSale')}
+        subtitle={t('sales.createASaleValidateStock')}
       />
 
       {/* Main form */}
@@ -455,17 +456,16 @@ export default function NewSalePage() {
       >
         {posContextError && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
-            <span>Tax and selling context could not be loaded.</span>
+            <span>{t('sales.taxAndSellingContextCould')}</span>
             <Button type="button" variant="outline" size="sm" onClick={() => void refetchPosContext()}>
-              Retry
-            </Button>
+              {t('common.retry')} </Button>
           </div>
         )}
         {/* Customer / Warehouse / Payment */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {/* Customer */}
           <Select
-            label="Customer"
+            label={t('CRM.customer')}
             options={customers.map((customer: any) => ({
               value: String(customer.id),
               label: customer.name ?? `Customer #${customer.id}`,
@@ -477,7 +477,7 @@ export default function NewSalePage() {
 
           {/* Warehouse */}
           <Select
-            label="Warehouse"
+            label={t('inventory.warehouse')}
             options={warehouses.map((warehouse: any) => ({
               value: String(warehouse.id),
 
@@ -492,23 +492,23 @@ export default function NewSalePage() {
 
           {/* Payment Method */}
           <Select
-            label="Payment Method"
+            label={t('POS.paymentMethod')}
             options={[
               {
                 value: "CASH",
-                label: "Cash",
+                label: t('POS.cash'),
               },
               {
                 value: "BANK",
-                label: "Bank Transfer",
+                label: t('sales.bankTransfer'),
               },
               {
                 value: "CARD",
-                label: "Card",
+                label: t('sales.card'),
               },
               {
                 value: "MOBILE_MONEY",
-                label: "Mobile Money",
+                label: t('accounting.mobileMoney'),
               },
             ]}
             value={paymentMethod}
@@ -522,8 +522,7 @@ export default function NewSalePage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-gray-800 dark:text-gray-200">
-              Products
-            </h2>
+              {t('navigation.products')} </h2>
 
             <Button
               type="button"
@@ -533,25 +532,24 @@ export default function NewSalePage() {
               disabled={loading}
             >
               <Plus size={14} />
-              Add Product
-            </Button>
+              {t('products.addProduct')} </Button>
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-gray-50 dark:bg-gray-700/60">
                 <tr>
-                  <th className="p-3">Product</th>
+                  <th className="p-3">{t('CRM.product')}</th>
 
-                  <th className="p-3">Available</th>
+                  <th className="p-3">{t('sales.available')}</th>
 
-                  <th className="p-3">Quantity</th>
+                  <th className="p-3">{t('common.quantity')}</th>
 
-                  <th className="p-3">Unit Price</th>
+                  <th className="p-3">{t('sales.unitPrice')}</th>
 
-                  <th className="p-3 text-right">Subtotal</th>
+                  <th className="p-3 text-right">{t('POS.subtotal')}</th>
 
-                  <th className="p-3 text-center">Action</th>
+                  <th className="p-3 text-center">{t('accounting.action')}</th>
                 </tr>
               </thead>
 
@@ -651,15 +649,15 @@ export default function NewSalePage() {
           {/* Payment details */}
           <div className="space-y-4">
             <Select
-              label="Payment Status"
+              label={t('sales.paymentStatus')}
               options={[
                 {
                   value: "PAID",
-                  label: "Paid",
+                  label: t('common.paid'),
                 },
                 {
                   value: "UNPAID",
-                  label: "Unpaid",
+                  label: t('sales.unpaid'),
                 },
               ]}
               value={paymentStatus}
@@ -669,7 +667,7 @@ export default function NewSalePage() {
             />
 
             <Input
-              label="Discount"
+              label={t('POS.discount')}
               type="number"
               min="0"
               max={subtotal}
@@ -684,25 +682,25 @@ export default function NewSalePage() {
           {/* Summary */}
           <div className="rounded-xl border border-gray-200 bg-gray-50 p-5 dark:border-gray-700 dark:bg-gray-700/40">
             <div className="flex justify-between text-sm">
-              <span>Total Products</span>
+              <span>{t('purchases.totalProducts')}</span>
 
               <strong>{lines.length}</strong>
             </div>
 
             <div className="mt-3 flex justify-between text-sm">
-              <span>Total Units</span>
+              <span>{t('purchases.totalUnits')}</span>
 
               <strong>{totalUnits}</strong>
             </div>
 
             <div className="mt-3 flex justify-between text-sm">
-              <span>Subtotal</span>
+              <span>{t('POS.subtotal')}</span>
 
               <strong>{formatCurrency(subtotal)}</strong>
             </div>
 
             <div className="mt-3 flex justify-between text-sm">
-              <span>Discount</span>
+              <span>{t('POS.discount')}</span>
 
               <strong>{formatCurrency(safeDiscount)}</strong>
             </div>
@@ -714,7 +712,7 @@ export default function NewSalePage() {
             </div>
 
             <div className="mt-4 flex items-center justify-between border-t pt-4">
-              <span className="font-bold">Final Total</span>
+              <span className="font-bold">{t('sales.finalTotal')}</span>
 
               <span className="text-xl font-extrabold text-green-600">
                 {formatCurrency(finalTotal)}
@@ -731,8 +729,7 @@ export default function NewSalePage() {
             onClick={() => router.push("/sales")}
             disabled={submitting}
           >
-            Cancel
-          </Button>
+            {t('common.cancel')} </Button>
 
           <Button
             type="submit"

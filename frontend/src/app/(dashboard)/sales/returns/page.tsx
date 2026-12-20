@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -43,12 +44,12 @@ import { useToast } from '@/components/ui/ToastProvider';
 
 /** Reasons a customer might return goods. */
 const REASONS = [
-  { value: 'DAMAGED', label: 'Damaged goods' },
-  { value: 'WRONG_ITEM', label: 'Wrong item supplied' },
-  { value: 'NOT_AS_DESCRIBED', label: 'Not as described' },
-  { value: 'CHANGE_OF_MIND', label: 'Changed mind' },
-  { value: 'EXPIRED', label: 'Expired' },
-  { value: 'OTHER', label: 'Other' },
+  { value: 'DAMAGED', labelKey: 'sales.reasonDamagedGoods' },
+  { value: 'WRONG_ITEM', labelKey: 'sales.reasonWrongItem' },
+  { value: 'NOT_AS_DESCRIBED', labelKey: 'sales.reasonNotAsDescribed' },
+  { value: 'CHANGE_OF_MIND', labelKey: 'sales.reasonChangedMind' },
+  { value: 'EXPIRED', labelKey: 'sales.reasonExpired' },
+  { value: 'OTHER', labelKey: 'common.other' },
 ];
 
 interface ReturnLine {
@@ -62,6 +63,7 @@ interface ReturnLine {
 }
 
 export default function SalesReturnsPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
   const { hasPermission } = useAuth();
   const qc = useQueryClient();
@@ -194,29 +196,29 @@ export default function SalesReturnsPage() {
   const columns: Column<any>[] = [
     {
       key: 'reference',
-      label: 'Return',
+      label: t('purchases.return'),
       render: (v) => (
         <span className="font-mono text-xs text-blue-600">{String(v)}</span>
       ),
     },
     {
       key: 'originalReference',
-      label: 'Against sale',
+      label: t('sales.againstSale'),
       render: (v) => <span className="font-mono text-xs">{String(v)}</span>,
     },
     {
       key: 'transactionDate',
-      label: 'Date',
+      label: t('accounting.date'),
       render: (v) => formatDate(String(v ?? '').slice(0, 10)),
     },
     {
       key: 'reason',
-      label: 'Reason',
+      label: t('accounting.reason'),
       render: (v) => String(v ?? '—').replace(/_/g, ' '),
     },
     {
       key: 'status',
-      label: 'Status',
+      label: t('common.status'),
       render: (v) => (
         <Badge variant={statusVariant(String(v)) as any}>{String(v)}</Badge>
       ),
@@ -226,8 +228,7 @@ export default function SalesReturnsPage() {
       label: '',
       render: (_, row) => (
         <Button size="sm" variant="ghost" onClick={() => setDetail(row)}>
-          <Eye size={14} /> Details
-        </Button>
+          <Eye size={14} /> {t('accounting.details')} </Button>
       ),
     },
   ];
@@ -236,12 +237,9 @@ export default function SalesReturnsPage() {
     return (
       <Card>
         <CardContent className="py-6 text-center text-sm text-gray-500">
-          Returns could not be loaded. That is a failure to reach the server, not
-          an absence of returns.
-          <div className="mt-3">
+          {t('sales.returnsCouldNotBeLoaded')} <div className="mt-3">
             <Button variant="outline" size="sm" onClick={() => refetch()}>
-              Try again
-            </Button>
+              {t('dashboard.tryAgain')} </Button>
           </div>
         </CardContent>
       </Card>
@@ -251,30 +249,28 @@ export default function SalesReturnsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Sales Returns"
-        subtitle="Returns are documents on the server. Raising one changes nothing until it is approved."
+        title={t('sales.salesReturns')}
+        subtitle={t('sales.returnsAreDocumentsOnThe')}
         actions={
           <Button
             size="sm"
             onClick={() => setOpen(true)}
             disabled={!hasPermission('RETURN_CREATE')}
           >
-            <RotateCcw size={14} /> Raise a return
-          </Button>
+            <RotateCcw size={14} /> {t('purchases.raiseAReturn')} </Button>
         }
       />
 
       <div className="flex items-center gap-2">
         <label htmlFor="return-status" className="text-sm text-gray-500">
-          Show
-        </label>
+          {t('purchases.show')} </label>
         <Select
           id="return-status"
           options={[
-            { value: 'ALL', label: 'All returns' },
-            { value: 'PENDING', label: 'Awaiting approval' },
-            { value: 'APPROVED', label: 'Approved' },
-            { value: 'REJECTED', label: 'Rejected' },
+            { value: 'ALL', label: t('purchases.allReturns') },
+            { value: 'PENDING', label: t('purchases.awaitingApproval') },
+            { value: 'APPROVED', label: t('common.approved') },
+            { value: 'REJECTED', label: t('common.rejected') },
           ]}
           value={status}
           onChange={(event) => setStatus(event.target.value)}
@@ -293,16 +289,15 @@ export default function SalesReturnsPage() {
       {returns.length === 0 && !isLoading && (
         <Card>
           <CardContent className="py-6 text-center text-xs text-gray-500">
-            No sales returns recorded. This is an empty answer, not a missing one.
-          </CardContent>
+            {t('sales.noSalesReturnsRecordedThis')} </CardContent>
         </Card>
       )}
 
       {/* ── Raise ─────────────────────────────────────────────────────── */}
-      <Modal open={open} onClose={reset} title="Raise a sales return">
+      <Modal open={open} onClose={reset} title={t('sales.raiseASalesReturn')}>
         <div className="space-y-4">
           <Select
-            label="Against which sale"
+            label={t('sales.againstWhichSale')}
             options={
               returnableSales.length > 0
                 ? (returnableSales as any[]).map((s) => ({
@@ -311,7 +306,7 @@ export default function SalesReturnsPage() {
                       s.customerName ?? 'Walk-in customer'
                     }`,
                   }))
-                : [{ value: '', label: 'No sale has anything returnable' }]
+                : [{ value: '', label: t('sales.noSaleHasAnythingReturnable') }]
             }
             value={saleId}
             onChange={(event) => {
@@ -323,8 +318,7 @@ export default function SalesReturnsPage() {
           {selectedLines.length > 0 && (
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                What is being returned
-              </legend>
+                {t('sales.whatIsBeingReturned')} </legend>
               {selectedLines.map((line) => {
                 const remaining =
                   line.quantity - line.quantityReturned;
@@ -338,9 +332,8 @@ export default function SalesReturnsPage() {
                         {line.productName}
                       </p>
                       <p className="text-[11px] text-gray-500">
-                        {remaining} of {line.quantity} still returnable ·{' '}
-                        {formatCurrency(line.unitPrice)} each
-                      </p>
+                        {remaining} {t('purchases.of')} {line.quantity} {t('sales.stillReturnable')}{' '}
+                        {formatCurrency(line.unitPrice)} {t('sales.each')} </p>
                     </div>
                     <Input
                       type="number"
@@ -367,27 +360,24 @@ export default function SalesReturnsPage() {
           )}
 
           <Select
-            label="Reason"
-            options={REASONS}
+            label={t('accounting.reason')}
+            options={REASONS.map((r) => ({ value: r.value, label: t(r.labelKey) }))}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
 
           <Input
-            label="Notes (optional)"
+            label={t('purchases.notesOptional')}
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
           />
 
           <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 px-3 py-2 text-xs text-blue-800 dark:text-blue-200">
-            Raising a return records the request only. Stock is not restocked and
-            no refund is paid until somebody with approval permission accepts it.
-          </div>
+            {t('sales.raisingAReturnRecordsThe')} </div>
 
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={reset}>
-              Cancel
-            </Button>
+              {t('common.cancel')} </Button>
             <Button
               onClick={() => raise.mutate()}
               loading={raise.isPending}
@@ -397,8 +387,7 @@ export default function SalesReturnsPage() {
                 Object.values(lines).every((q) => q <= 0)
               }
             >
-              Raise return
-            </Button>
+              {t('purchases.raiseReturn')} </Button>
           </div>
         </div>
       </Modal>
@@ -412,11 +401,11 @@ export default function SalesReturnsPage() {
         {detail && (
           <div className="space-y-4">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-              <Term label="Against sale" value={String(detail.originalReference)} />
-              <Term label="Status" value={String(detail.status)} />
-              <Term label="Reason" value={String(detail.reason ?? '—').replace(/_/g, ' ')} />
+              <Term label={t('sales.againstSale')} value={String(detail.originalReference)} />
+              <Term label={t('common.status')} value={String(detail.status)} />
+              <Term label={t('accounting.reason')} value={String(detail.reason ?? '—').replace(/_/g, ' ')} />
               <Term
-                label="Date"
+                label={t('accounting.date')}
                 value={formatDate(String(detail.transactionDate ?? '').slice(0, 10))}
               />
             </dl>
@@ -425,10 +414,10 @@ export default function SalesReturnsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs uppercase text-gray-500">
-                    <th className="py-1.5">Item</th>
-                    <th className="py-1.5 text-right">Qty</th>
-                    <th className="py-1.5 text-right">Unit</th>
-                    <th className="py-1.5 text-right">Value</th>
+                    <th className="py-1.5">{t('purchases.item')}</th>
+                    <th className="py-1.5 text-right">{t('inventory.qty')}</th>
+                    <th className="py-1.5 text-right">{t('sales.unit')}</th>
+                    <th className="py-1.5 text-right">{t('purchases.value')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
@@ -466,25 +455,21 @@ export default function SalesReturnsPage() {
                     onClick={() => decide.mutate({ id: detail.id, approve: false })}
                     disabled={decide.isPending}
                   >
-                    <X size={14} /> Reject
-                  </Button>
+                    <X size={14} /> {t('compliance.reject')} </Button>
                   <Button
                     onClick={() => decide.mutate({ id: detail.id, approve: true })}
                     disabled={decide.isPending}
                   >
-                    <Check size={14} /> Approve and restock
-                  </Button>
+                    <Check size={14} /> {t('sales.approveAndRestock')} </Button>
                 </div>
               ) : (
                 <p className="text-xs text-gray-500 border-t border-gray-200 dark:border-gray-700 pt-3">
-                  This return is awaiting approval from somebody who holds that
-                  permission. Nothing about it is decided yet.
-                </p>
+                  {t('purchases.thisReturnIsAwaitingApproval')} </p>
               ))}
 
             {detail.status !== 'PENDING' && (
               <p className="text-xs text-gray-500 border-t border-gray-200 dark:border-gray-700 pt-3">
-                This return has already been {String(detail.status).toLowerCase()}.
+                {t('purchases.thisReturnHasAlreadyBeen')} {String(detail.status).toLowerCase()}.
                 {detail.decisionNote && ` Reason: ${detail.decisionNote}`}
               </p>
             )}

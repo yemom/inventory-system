@@ -120,12 +120,12 @@ export default function SignupPage() {
 
       if (res.status === 409) {
         const body = await res.json().catch(() => ({}));
-        setServerError(body.message ?? 'Email or username already taken');
+        setServerError(body.message ?? t('authentication.emailOrUsernameTaken'));
         return;
       }
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setServerError(body.message ?? 'Registration failed. Please try again.');
+        setServerError(body.message ?? t('authentication.registrationFailed'));
         return;
       }
 
@@ -363,8 +363,7 @@ export default function SignupPage() {
             </p>
           </div>
           <p className="mt-6 text-center text-xs text-gray-500 dark:text-gray-600">
-            © {new Date().getFullYear()} StockFlow. All rights reserved.
-          </p>
+            © {new Date().getFullYear()} {t('common.stockflowAllRightsReserved')} </p>
         </div>
       </div>
     </div>

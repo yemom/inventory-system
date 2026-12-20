@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -12,6 +13,7 @@ const ETB = (n: number) =>
   new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB', minimumFractionDigits: 2 }).format(n);
 
 export default function TrialBalancePage() {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const [report, setReport] = useState<TrialBalanceReport | null>(null);
   const [asOf, setAsOf] = useState(new Date().toISOString().slice(0, 10));
@@ -41,7 +43,7 @@ export default function TrialBalancePage() {
     return (
       <div className="p-8 text-center text-gray-500">
         <Shield className="mx-auto mb-2 text-amber-500" size={32} />
-        <p>You do not have permission to view the Trial Balance.</p>
+        <p>{t('accounting.youDoNotHavePermission5')}</p>
       </div>
     );
   }
@@ -49,8 +51,8 @@ export default function TrialBalancePage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title="Trial Balance"
-        subtitle="Verification of general ledger debit and credit equality"
+        title={t('navigation.trialBalance')}
+        subtitle={t('accounting.verificationOfGeneralLedgerDebit')}
         actions={
           <div className="flex items-center gap-3">
             <input
@@ -73,8 +75,7 @@ export default function TrialBalancePage() {
                 }}
                 className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700"
               >
-                <Download size={14} /> Export CSV
-              </button>
+                <Download size={14} /> {t('accounting.exportCsv')} </button>
             )}
             <button
               onClick={fetchTrialBalance}
@@ -82,8 +83,7 @@ export default function TrialBalancePage() {
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              Refresh
-            </button>
+              {t('accounting.refresh')} </button>
           </div>
         }
       />
@@ -121,11 +121,11 @@ export default function TrialBalancePage() {
 
           <div className="flex items-center gap-6 text-right">
             <div>
-              <p className="text-xs uppercase tracking-wide opacity-70">Total Debits</p>
+              <p className="text-xs uppercase tracking-wide opacity-70">{t('accounting.totalDebits')}</p>
               <p className="font-mono text-lg font-bold">{ETB(report.totalDebit)}</p>
             </div>
             <div>
-              <p className="text-xs uppercase tracking-wide opacity-70">Total Credits</p>
+              <p className="text-xs uppercase tracking-wide opacity-70">{t('accounting.totalCredits')}</p>
               <p className="font-mono text-lg font-bold">{ETB(report.totalCredit)}</p>
             </div>
           </div>
@@ -137,11 +137,11 @@ export default function TrialBalancePage() {
         <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
           <thead className="bg-gray-50 dark:bg-gray-800">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Account Code</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Account Title</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Category</th>
-              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Debit Balance (ETB)</th>
-              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Credit Balance (ETB)</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.accountCode2')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.accountTitle')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{t('products.category')}</th>
+              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.debitBalanceEtb')}</th>
+              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.creditBalanceEtb')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-xs">
@@ -155,8 +155,7 @@ export default function TrialBalancePage() {
               <tr>
                 <td colSpan={5} className="p-8 text-center text-gray-500">
                   <Scale size={32} className="mx-auto mb-2 opacity-40" />
-                  No account balances found.
-                </td>
+                  {t('accounting.noAccountBalancesFound')} </td>
               </tr>
             ) : (
               report.items.map(item => (
@@ -181,7 +180,7 @@ export default function TrialBalancePage() {
             {/* Total Row */}
             {report && (
               <tr className="border-t-2 border-gray-300 bg-gray-50/80 font-bold dark:border-gray-600 dark:bg-gray-800/80 text-sm">
-                <td colSpan={3} className="px-4 py-3 text-right">Trial Balance Totals:</td>
+                <td colSpan={3} className="px-4 py-3 text-right">{t('accounting.trialBalanceTotals')}</td>
                 <td className="px-4 py-3 text-right font-mono text-emerald-700 dark:text-emerald-400">
                   {ETB(report.totalDebit)}
                 </td>

@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,6 +26,7 @@ interface EmployeeOption {
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function HrPage() {
+  const { t } = useLocale();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [attendanceEmployeeId, setAttendanceEmployeeId] = useState('');
@@ -123,94 +125,94 @@ export default function HrPage() {
     { resource: 'Employees', failed: employees.isError, error: employees.error },
   ];
   const attendanceColumns: Column<HrAttendance>[] = [
-    { key: 'employeeName', label: 'Employee' },
-    { key: 'employeeId', label: 'Employee ID' },
-    { key: 'workDate', label: 'Date' },
-    { key: 'checkIn', label: 'Check in' },
-    { key: 'checkOut', label: 'Check out' },
-    { key: 'status', label: 'Status' },
+    { key: 'employeeName', label: t('humanResources.employee') },
+    { key: 'employeeId', label: t('humanResources.employeeId') },
+    { key: 'workDate', label: t('accounting.date') },
+    { key: 'checkIn', label: t('humanResources.checkIn') },
+    { key: 'checkOut', label: t('humanResources.checkOut') },
+    { key: 'status', label: t('common.status') },
   ];
   const leaveColumns: Column<HrLeave>[] = [
-    { key: 'employeeName', label: 'Employee' },
-    { key: 'leaveType', label: 'Type' },
-    { key: 'startDate', label: 'From' },
-    { key: 'endDate', label: 'To' },
-    { key: 'status', label: 'Status' },
-    { key: 'reason', label: 'Reason' },
+    { key: 'employeeName', label: t('humanResources.employee') },
+    { key: 'leaveType', label: t('accounting.type') },
+    { key: 'startDate', label: t('humanResources.from') },
+    { key: 'endDate', label: t('humanResources.to') },
+    { key: 'status', label: t('common.status') },
+    { key: 'reason', label: t('accounting.reason') },
   ];
   const contractColumns: Column<HrContract>[] = [
-    { key: 'employeeName', label: 'Employee' },
-    { key: 'contractNumber', label: 'Contract' },
-    { key: 'contractType', label: 'Type' },
-    { key: 'startDate', label: 'Start date' },
-    { key: 'endDate', label: 'End date' },
-    { key: 'status', label: 'Status' },
+    { key: 'employeeName', label: t('humanResources.employee') },
+    { key: 'contractNumber', label: t('humanResources.contract') },
+    { key: 'contractType', label: t('accounting.type') },
+    { key: 'startDate', label: t('humanResources.startDate') },
+    { key: 'endDate', label: t('humanResources.endDate') },
+    { key: 'status', label: t('common.status') },
   ];
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Human Resources" subtitle="Attendance, leave requests, employee contracts, and payroll remain linked to staff records." />
+      <PageHeader title={t('common.roleHr')} subtitle={t('humanResources.attendanceLeaveRequestsEmployeeContracts')} />
       <QueryErrorNotice errors={loadErrors} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard title="Employees" value={summary.data?.employees ?? '…'} icon={<Users size={20} />} color="blue" />
-        <StatCard title="Attendance today" value={summary.data?.attendanceToday ?? '…'} icon={<ClipboardCheck size={20} />} color="emerald" />
-        <StatCard title="Pending leave" value={summary.data?.pendingLeave ?? '…'} icon={<Check size={20} />} color="amber" />
-        <StatCard title="Active contracts" value={summary.data?.activeContracts ?? '…'} icon={<FileText size={20} />} color="purple" />
+        <StatCard title={t('humanResources.employees')} value={summary.data?.employees ?? '…'} icon={<Users size={20} />} color="blue" />
+        <StatCard title={t('humanResources.attendanceToday')} value={summary.data?.attendanceToday ?? '…'} icon={<ClipboardCheck size={20} />} color="emerald" />
+        <StatCard title={t('humanResources.pendingLeave')} value={summary.data?.pendingLeave ?? '…'} icon={<Check size={20} />} color="amber" />
+        <StatCard title={t('humanResources.activeContracts')} value={summary.data?.activeContracts ?? '…'} icon={<FileText size={20} />} color="purple" />
       </div>
 
       <section className="grid gap-6 xl:grid-cols-3">
         <form className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
           onSubmit={event => { event.preventDefault(); attendanceMutation.mutate(); }}>
-          <h2 className="font-semibold">Record attendance</h2>
-          <Select label="Employee" options={employeeOptions} placeholder="Select employee" value={attendanceEmployeeId} onChange={event => setAttendanceEmployeeId(event.target.value)} required />
-          <Select label="Status" options={['PRESENT', 'ABSENT', 'REMOTE', 'HOLIDAY'].map(value => ({ value, label: value }))} value={attendanceStatus} onChange={event => setAttendanceStatus(event.target.value)} />
+          <h2 className="font-semibold">{t('humanResources.recordAttendance')}</h2>
+          <Select label={t('humanResources.employee')} options={employeeOptions} placeholder={t('humanResources.selectEmployee')} value={attendanceEmployeeId} onChange={event => setAttendanceEmployeeId(event.target.value)} required />
+          <Select label={t('common.status')} options={['PRESENT', 'ABSENT', 'REMOTE', 'HOLIDAY'].map(value => ({ value, label: value }))} value={attendanceStatus} onChange={event => setAttendanceStatus(event.target.value)} />
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Check in" type="time" value={checkIn} onChange={event => setCheckIn(event.target.value)} />
-            <Input label="Check out" type="time" value={checkOut} onChange={event => setCheckOut(event.target.value)} />
+            <Input label={t('humanResources.checkIn')} type="time" value={checkIn} onChange={event => setCheckIn(event.target.value)} />
+            <Input label={t('humanResources.checkOut')} type="time" value={checkOut} onChange={event => setCheckOut(event.target.value)} />
           </div>
-          <Button type="submit" disabled={!attendanceEmployeeId || attendanceMutation.isPending} loading={attendanceMutation.isPending}>Save attendance</Button>
+          <Button type="submit" disabled={!attendanceEmployeeId || attendanceMutation.isPending} loading={attendanceMutation.isPending}>{t('humanResources.saveAttendance')}</Button>
         </form>
 
         <form className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
           onSubmit={event => { event.preventDefault(); leaveMutation.mutate(); }}>
-          <h2 className="font-semibold">Submit leave request</h2>
-          <Select label="Employee" options={employeeOptions} placeholder="Select employee" value={leaveEmployeeId} onChange={event => setLeaveEmployeeId(event.target.value)} required />
-          <Select label="Leave type" options={['ANNUAL', 'SICK', 'MATERNITY', 'PATERNITY', 'UNPAID', 'OTHER'].map(value => ({ value, label: value }))} value={leaveType} onChange={event => setLeaveType(event.target.value)} />
+          <h2 className="font-semibold">{t('humanResources.submitLeaveRequest')}</h2>
+          <Select label={t('humanResources.employee')} options={employeeOptions} placeholder={t('humanResources.selectEmployee')} value={leaveEmployeeId} onChange={event => setLeaveEmployeeId(event.target.value)} required />
+          <Select label={t('humanResources.leaveType')} options={['ANNUAL', 'SICK', 'MATERNITY', 'PATERNITY', 'UNPAID', 'OTHER'].map(value => ({ value, label: value }))} value={leaveType} onChange={event => setLeaveType(event.target.value)} />
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Start date" type="date" value={leaveStart} onChange={event => setLeaveStart(event.target.value)} required />
-            <Input label="End date" type="date" value={leaveEnd} onChange={event => setLeaveEnd(event.target.value)} required />
+            <Input label={t('humanResources.startDate')} type="date" value={leaveStart} onChange={event => setLeaveStart(event.target.value)} required />
+            <Input label={t('humanResources.endDate')} type="date" value={leaveEnd} onChange={event => setLeaveEnd(event.target.value)} required />
           </div>
-          <Input label="Reason" value={leaveReason} onChange={event => setLeaveReason(event.target.value)} />
-          <Button type="submit" disabled={!leaveEmployeeId || leaveMutation.isPending} loading={leaveMutation.isPending}>Submit request</Button>
+          <Input label={t('accounting.reason')} value={leaveReason} onChange={event => setLeaveReason(event.target.value)} />
+          <Button type="submit" disabled={!leaveEmployeeId || leaveMutation.isPending} loading={leaveMutation.isPending}>{t('humanResources.submitRequest')}</Button>
         </form>
 
         <form className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
           onSubmit={event => { event.preventDefault(); contractMutation.mutate(); }}>
-          <h2 className="font-semibold">Record employment contract</h2>
-          <Select label="Employee" options={employeeOptions} placeholder="Select employee" value={contractEmployeeId} onChange={event => setContractEmployeeId(event.target.value)} required />
-          <Select label="Contract type" options={['PERMANENT', 'FIXED_TERM', 'PROBATION', 'CASUAL'].map(value => ({ value, label: value }))} value={contractType} onChange={event => setContractType(event.target.value)} />
-          <Input label="Start date" type="date" value={contractStart} onChange={event => setContractStart(event.target.value)} required />
-          <Button type="submit" disabled={!contractEmployeeId || contractMutation.isPending} loading={contractMutation.isPending}>Save contract</Button>
+          <h2 className="font-semibold">{t('humanResources.recordEmploymentContract')}</h2>
+          <Select label={t('humanResources.employee')} options={employeeOptions} placeholder={t('humanResources.selectEmployee')} value={contractEmployeeId} onChange={event => setContractEmployeeId(event.target.value)} required />
+          <Select label={t('humanResources.contractType')} options={['PERMANENT', 'FIXED_TERM', 'PROBATION', 'CASUAL'].map(value => ({ value, label: value }))} value={contractType} onChange={event => setContractType(event.target.value)} />
+          <Input label={t('humanResources.startDate')} type="date" value={contractStart} onChange={event => setContractStart(event.target.value)} required />
+          <Button type="submit" disabled={!contractEmployeeId || contractMutation.isPending} loading={contractMutation.isPending}>{t('humanResources.saveContract')}</Button>
         </form>
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Attendance records</h2>
+        <h2 className="font-semibold">{t('humanResources.attendanceRecords')}</h2>
         <DataTable columns={attendanceColumns} data={attendance.data ?? []} loading={attendance.isLoading} searchable emptyTitle="No attendance records" />
       </section>
       <section className="space-y-3">
-        <h2 className="font-semibold">Leave requests</h2>
+        <h2 className="font-semibold">{t('humanResources.leaveRequests')}</h2>
         <DataTable columns={leaveColumns} data={leaves.data ?? []} loading={leaves.isLoading}
           actions={row => row.status === 'PENDING' ? (
             <div className="flex justify-end gap-2">
-              <Button size="sm" onClick={() => reviewMutation.mutate({ id: row.id, decision: 'approve' })} disabled={reviewMutation.isPending}>Approve</Button>
-              <Button size="sm" variant="outline" onClick={() => reviewMutation.mutate({ id: row.id, decision: 'reject' })} disabled={reviewMutation.isPending}>Reject</Button>
+              <Button size="sm" onClick={() => reviewMutation.mutate({ id: row.id, decision: 'approve' })} disabled={reviewMutation.isPending}>{t('compliance.approve')}</Button>
+              <Button size="sm" variant="outline" onClick={() => reviewMutation.mutate({ id: row.id, decision: 'reject' })} disabled={reviewMutation.isPending}>{t('compliance.reject')}</Button>
             </div>
           ) : null}
           emptyTitle="No leave requests" />
       </section>
       <section className="space-y-3">
-        <h2 className="font-semibold">Employment contracts</h2>
+        <h2 className="font-semibold">{t('humanResources.employmentContracts')}</h2>
         <DataTable columns={contractColumns} data={contracts.data ?? []} loading={contracts.isLoading} searchable emptyTitle="No employment contracts" />
       </section>
     </div>

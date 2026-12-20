@@ -61,8 +61,8 @@ import DateRangeFilter, {
 import AiInsightPanel from '@/components/ai/AiInsightPanel';
 import { useDashboardFinancial, useAiDashboard } from '@/hooks/useAiDashboard';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { formatCurrency, formatDate } from '@/lib/utils';
 import { labelApiError } from '@/lib/api/apiErrors';
+import { useLocale } from '@/i18n';
 
 const EXPENSE_PALETTE = [
   '#3b82f6', // blue
@@ -77,6 +77,7 @@ const EXPENSE_PALETTE = [
 
 export default function AccountantDashboard() {
   const { user, hasPermission } = useAuth();
+  const { t, formatCurrency, formatDate, formatNumber } = useLocale();
   const [range, setRange] = useState<DateRange>(() => lastNDays(30));
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
@@ -111,60 +112,77 @@ export default function AccountantDashboard() {
   // Waterfall dataset for Recharts
   const waterfallData = useMemo(() => {
     if (!money) return [];
+    const cogsPct =
+      money.grossSales > 0
+        ? formatNumber((money.cogs / money.grossSales) * 100, {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+          })
+        : '0.0';
+    const opexPct =
+      money.grossSales > 0
+        ? formatNumber((money.operatingExpenses / money.grossSales) * 100, {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+          })
+        : '0.0';
+    const grossMarginFmt = formatNumber(money.grossMarginPercent, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+    const netMarginFmt = formatNumber(money.netMarginPercent, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+
     return [
       {
-        name: 'Gross Sales',
+        name: t('dashboard.grossSales'),
         amount: money.grossSales,
         displayAmount: formatCurrency(money.grossSales),
         fill: '#10b981', // emerald
-        type: 'Addition',
-        pct: '100.0% of sales',
-        description: 'Total revenue before discounts, returns, and taxes',
+        type: t('dashboard.waterfallAddition'),
+        pct: t('dashboard.pctOfSales', { percent: formatNumber(100, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }),
+        description: t('dashboard.waterfallGrossSalesDesc'),
       },
       {
-        name: 'Less: COGS',
+        name: t('dashboard.waterfallLessCogs'),
         amount: -Math.abs(money.cogs),
         displayAmount: `-${formatCurrency(money.cogs)}`,
         fill: '#ef4444', // red
-        type: 'Deduction',
-        pct:
-          money.grossSales > 0
-            ? `${((money.cogs / money.grossSales) * 100).toFixed(1)}% of sales`
-            : '0.0%',
-        description: 'Cost of goods sold (inventory acquisition cost)',
+        type: t('dashboard.waterfallDeduction'),
+        pct: money.grossSales > 0 ? t('dashboard.pctOfSales', { percent: cogsPct }) : '0.0%',
+        description: t('dashboard.waterfallCogsDesc'),
       },
       {
-        name: 'Gross Profit',
+        name: t('dashboard.grossProfit'),
         amount: money.grossProfit,
         displayAmount: formatCurrency(money.grossProfit),
         fill: '#3b82f6', // blue
-        type: 'Subtotal',
-        pct: `${money.grossMarginPercent.toFixed(1)}% margin`,
-        description: 'Profit remaining after direct inventory costs',
+        type: t('dashboard.waterfallSubtotal'),
+        pct: t('dashboard.marginPercent', { percent: grossMarginFmt }),
+        description: t('dashboard.waterfallGrossProfitDesc'),
       },
       {
-        name: 'Less: OpEx',
+        name: t('dashboard.waterfallLessOpex'),
         amount: -Math.abs(money.operatingExpenses),
         displayAmount: `-${formatCurrency(money.operatingExpenses)}`,
         fill: '#f59e0b', // amber
-        type: 'Deduction',
-        pct:
-          money.grossSales > 0
-            ? `${((money.operatingExpenses / money.grossSales) * 100).toFixed(1)}% of sales`
-            : '0.0%',
-        description: 'Operational expenses, utilities, payroll, and overhead',
+        type: t('dashboard.waterfallDeduction'),
+        pct: money.grossSales > 0 ? t('dashboard.pctOfSales', { percent: opexPct }) : '0.0%',
+        description: t('dashboard.waterfallOpexDesc'),
       },
       {
-        name: 'Net Profit',
+        name: t('dashboard.netProfit'),
         amount: money.netProfit,
         displayAmount: formatCurrency(money.netProfit),
         fill: money.netProfit >= 0 ? '#8b5cf6' : '#dc2626', // purple or crimson
-        type: 'Bottom Line',
-        pct: `${money.netMarginPercent.toFixed(1)}% margin`,
-        description: 'Final bottom-line net income for the accounting period',
+        type: t('dashboard.waterfallBottomLine'),
+        pct: t('dashboard.marginPercent', { percent: netMarginFmt }),
+        description: t('dashboard.waterfallNetProfitDesc'),
       },
     ];
-  }, [money]);
+  }, [money, t, formatCurrency, formatNumber]);
 
   const expensesByCategory = useMemo(() => {
     if (!money?.expensesByCategory || !Array.isArray(money.expensesByCategory)) {
@@ -186,18 +204,30 @@ export default function AccountantDashboard() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                Financial Stewardship
+                {t('dashboard.financialStewardship')}
               </h1>
-              <Badge variant="info">Accountant</Badge>
+              <Badge variant="info">{t('common.roleAccountant')}</Badge>
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
-              P&amp;L verification, working capital, cash flows, and inventory accounting
+              {t('dashboard.accountantSubtitle')}
               {range.from && range.to && (
                 <span className="ml-1 font-medium text-gray-700 dark:text-gray-300">
                   ({formatDate(range.from)} – {formatDate(range.to)})
                 </span>
               )}
-              {lastUpdated && <span className="ml-2">Updated {lastUpdated.toLocaleString()}</span>}
+              {lastUpdated && (
+                <span className="ml-2">
+                  {t('dashboard.updatedAt', {
+                    time: formatDate(lastUpdated, {
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
+                  })}
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -210,13 +240,13 @@ export default function AccountantDashboard() {
             onClick={handleRefresh}
             disabled={isRefreshing}
             className="h-9 px-3"
-            title="Refresh financial data"
+            title={t('dashboard.refreshFinancialData')}
           >
             <RefreshCw
               size={15}
               className={isRefreshing ? 'animate-spin text-blue-600' : 'text-gray-500'}
             />
-            <span className="hidden sm:inline">Refresh</span>
+            <span className="hidden sm:inline">{t('common.refresh')}</span>
           </Button>
         </div>
       </div>
@@ -229,19 +259,16 @@ export default function AccountantDashboard() {
               <Lock size={26} />
             </div>
             <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
-              Financial Permission Required
+              {t('dashboard.financialPermissionRequiredTitle')}
             </h3>
             <p className="mx-auto mt-2 max-w-lg text-sm text-gray-600 dark:text-gray-500 leading-relaxed">
-              Viewing the Accountant Dashboard requires the{' '}
+              {t('dashboard.accountantPermissionBodyPrefix')}{' '}
               <code className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
-                FINANCIAL_REPORT_VIEW
-              </code>{' '}
-              permission. This ensures confidential profit margins, general ledger balances,
-              and cash flow statements remain restricted to authorised personnel.
+                {t('dashboard.financialReportView')} </code>{' '}
+              {t('dashboard.accountantPermissionBodySuffix')}
             </p>
             <p className="mt-4 text-xs text-gray-500 dark:text-gray-500">
-              Please contact your system administrator to assign financial reporting authorities
-              to your profile.
+              {t('dashboard.contactAdminForFinancial')}
             </p>
           </CardContent>
         </Card>
@@ -253,9 +280,9 @@ export default function AccountantDashboard() {
               <div className="flex items-start gap-3">
                 <AlertCircle className="mt-0.5 h-5 w-5 text-red-600 dark:text-red-400 shrink-0" />
                 <div className="flex-1 text-sm text-red-800 dark:text-red-200">
-                  <p className="font-semibold">Financial figures could not be loaded</p>
+                  <p className="font-semibold">{t('dashboard.financialLoadErrorTitle')}</p>
                   <p className="mt-1 text-xs opacity-90">
-                    {labelApiError('Financials', financialQuery.error).message}
+                    {labelApiError(t('dashboard.financialsLabel'), financialQuery.error).message}
                   </p>
                 </div>
                 <Button
@@ -264,15 +291,17 @@ export default function AccountantDashboard() {
                   onClick={() => financialQuery.refetch()}
                   className="shrink-0 bg-white dark:bg-gray-800 text-xs"
                 >
-                  <RefreshCw size={13} className="mr-1" /> Retry
+                  <RefreshCw size={13} className="mr-1" /> {t('common.retry')}
                 </Button>
               </div>
             </div>
           )}
           {maySeeAi && aiQuery.isError && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-              AI insights are unavailable. Financial figures remain sourced from backend records.
-              <Button variant="outline" size="sm" className="ml-3" onClick={() => aiQuery.refetch()}>Retry AI</Button>
+              {t('dashboard.aiInsightsUnavailable')}
+              <Button variant="outline" size="sm" className="ml-3" onClick={() => aiQuery.refetch()}>
+                {t('dashboard.retryAi')}
+              </Button>
             </div>
           )}
 
@@ -281,12 +310,14 @@ export default function AccountantDashboard() {
             <div className="mb-2.5 flex items-center justify-between">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-500 flex items-center gap-1.5">
                 <DollarSign size={14} className="text-emerald-500" />
-                Revenue &amp; Profit Performance
+                {t('dashboard.revenueProfitPerformance')}
               </h2>
               {money && (
                 <span className="text-xs text-gray-500">
-                  {money.salesCount.toLocaleString()} completed orders ·{' '}
-                  {money.itemsSold.toLocaleString()} items sold
+                  {t('dashboard.completedOrdersItemsSold', {
+                    orders: formatNumber(money.salesCount),
+                    items: formatNumber(money.itemsSold),
+                  })}
                 </span>
               )}
             </div>
@@ -296,38 +327,48 @@ export default function AccountantDashboard() {
                 Array.from({ length: 4 }).map((_, i) => <StatCardSkeleton key={i} />)
               ) : financialQuery.isError || !money ? (
                 <div className="col-span-full rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
-                  Financial figures are unavailable for this reporting period. Retry the request to load persisted data.
+                  {t('dashboard.financialUnavailablePeriod')}
                 </div>
               ) : (
                 <>
                   <StatCard
-                    title="Gross Sales"
+                    title={t('dashboard.grossSales')}
                     value={formatCurrency(money.grossSales)}
-                    changeLabel="before discounts & returns"
+                    changeLabel={t('dashboard.beforeDiscountsReturns')}
                     color="emerald"
                     icon={<DollarSign size={20} />}
                   />
                   <StatCard
-                    title="Net Sales"
+                    title={t('dashboard.netSales')}
                     value={formatCurrency(money.netSales)}
                     change={percentChange(money.netSales, money.previousNetSales)}
-                    changeLabel="vs previous period"
+                    changeLabel={t('dashboard.vsPreviousPeriod')}
                     color="emerald"
                     icon={<ShoppingCart size={20} />}
                   />
                   <StatCard
-                    title="Gross Profit"
+                    title={t('dashboard.grossProfit')}
                     value={formatCurrency(money.grossProfit)}
                     change={money.grossMarginPercent}
-                    changeLabel={`${money.grossMarginPercent.toFixed(1)}% margin`}
+                    changeLabel={t('dashboard.marginPercent', {
+                      percent: formatNumber(money.grossMarginPercent, {
+                        minimumFractionDigits: 1,
+                        maximumFractionDigits: 1,
+                      }),
+                    })}
                     color="blue"
                     icon={<Receipt size={20} />}
                   />
                   <StatCard
-                    title="Net Profit"
+                    title={t('dashboard.netProfit')}
                     value={formatCurrency(money.netProfit)}
                     change={money.netMarginPercent}
-                    changeLabel={`${money.netMarginPercent.toFixed(1)}% margin`}
+                    changeLabel={t('dashboard.marginPercent', {
+                      percent: formatNumber(money.netMarginPercent, {
+                        minimumFractionDigits: 1,
+                        maximumFractionDigits: 1,
+                      }),
+                    })}
                     color={money.netProfit >= 0 ? 'blue' : 'red'}
                     icon={
                       money.netProfit >= 0 ? (
@@ -347,11 +388,11 @@ export default function AccountantDashboard() {
             <div className="mb-2.5 flex items-center justify-between">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-500 flex items-center gap-1.5">
                 <Banknote size={14} className="text-blue-500" />
-                Cash Flow &amp; Liquidity
+                {t('dashboard.cashFlowLiquidity')}
               </h2>
               {money?.paymentCount !== undefined && (
                 <span className="text-xs text-gray-500">
-                  {money.paymentCount.toLocaleString()} recorded payment transactions
+                  {t('dashboard.recordedPaymentTx', { count: formatNumber(money.paymentCount) })}
                 </span>
               )}
             </div>
@@ -370,45 +411,45 @@ export default function AccountantDashboard() {
                 }).map((_, i) => <StatCardSkeleton key={i} />)
               ) : financialQuery.isError || !money ? (
                 <div className="col-span-full rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
-                  Cash flow is unavailable because the financial source request failed.
+                  {t('dashboard.cashFlowUnavailable')}
                 </div>
               ) : (
                 <>
                   <StatCard
-                    title="Cash Received"
+                    title={t('dashboard.cashReceived')}
                     value={formatCurrency(money.cashReceived)}
                     change={percentChange(money.cashReceived, money.previousCashReceived)}
                     changeLabel={
                       money.previousCashReceived
-                        ? 'vs previous period'
-                        : 'from customer payments'
+                        ? t('dashboard.vsPreviousPeriod')
+                        : t('dashboard.fromCustomerPayments')
                     }
                     color="emerald"
                     icon={<ArrowDownRight size={20} />}
                   />
                   <StatCard
-                    title="Cash Paid to Suppliers"
+                    title={t('dashboard.cashPaidToSuppliers')}
                     value={formatCurrency(money.cashPaidToSuppliers)}
-                    changeLabel="settled supplier invoices"
+                    changeLabel={t('dashboard.settledSupplierInvoices')}
                     color="amber"
                     icon={<ArrowUpRight size={20} />}
                   />
                   <StatCard
-                    title="Net Cash Flow"
+                    title={t('dashboard.netCashFlow')}
                     value={formatCurrency(money.netCashFlow)}
                     changeLabel={
                       money.netCashFlow >= 0
-                        ? 'positive cash generation'
-                        : 'net cash deficit'
+                        ? t('dashboard.positiveCashGeneration')
+                        : t('dashboard.netCashDeficit')
                     }
                     color={money.netCashFlow >= 0 ? 'purple' : 'red'}
                     icon={<Wallet size={20} />}
                   />
                   {money.cashRefunded !== undefined && money.cashRefunded !== null && (
                     <StatCard
-                      title="Cash Refunded"
+                      title={t('dashboard.cashRefunded')}
                       value={formatCurrency(money.cashRefunded)}
-                      changeLabel="customer refunds issued"
+                      changeLabel={t('dashboard.customerRefundsIssued')}
                       color="amber"
                       icon={<Undo2 size={20} />}
                     />
@@ -424,10 +465,10 @@ export default function AccountantDashboard() {
               <div>
                 <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
                   <CreditCard size={18} className="text-blue-600 dark:text-blue-400" />
-                  Working Capital Balances (AR &amp; AP)
+                  {t('dashboard.workingCapitalTitle')}
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
-                  Outstanding trade receivables and supplier payment obligations as of period close
+                  {t('dashboard.workingCapitalSubtitle')}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -435,7 +476,7 @@ export default function AccountantDashboard() {
                   href="/reports"
                   className="text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 inline-flex items-center gap-1"
                 >
-                  Reports Hub <ArrowRight size={13} />
+                  {t('dashboard.reportsHub')} <ArrowRight size={13} />
                 </Link>
               </div>
             </CardHeader>
@@ -446,7 +487,9 @@ export default function AccountantDashboard() {
                   <StatCardSkeleton />
                 </div>
               ) : financialQuery.isError || !money ? (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Receivables and payables are unavailable because the financial source request failed.</p>
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                  {t('dashboard.receivablesPayablesUnavailable')}
+                </p>
               ) : (
                 <>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -455,10 +498,10 @@ export default function AccountantDashboard() {
                       <div className="flex items-start justify-between">
                         <div>
                           <span className="inline-flex items-center gap-1 rounded-md bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
-                            <Users size={12} /> Asset (Owed to Us)
+                            <Users size={12} /> {t('dashboard.assetOwedToUs')}
                           </span>
                           <p className="mt-2 text-sm font-medium text-gray-600 dark:text-gray-300">
-                            Accounts Receivable (AR)
+                            {t('dashboard.accountsReceivable')}
                           </p>
                           <p className="mt-1 text-3xl font-extrabold text-blue-700 dark:text-blue-400">
                             {formatCurrency(money.accountsReceivable)}
@@ -469,8 +512,7 @@ export default function AccountantDashboard() {
                         </div>
                       </div>
                       <p className="mt-3 text-xs text-gray-500 dark:text-gray-500 leading-relaxed border-t border-blue-100 dark:border-blue-900/40 pt-3">
-                        Total unpaid customer invoices. Uncollected revenue from completed sales
-                        delivered on trade credit terms.
+                        {t('dashboard.accountsReceivableDesc')}
                       </p>
                     </div>
 
@@ -479,10 +521,10 @@ export default function AccountantDashboard() {
                       <div className="flex items-start justify-between">
                         <div>
                           <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
-                            <Truck size={12} /> Liability (Owed by Us)
+                            <Truck size={12} /> {t('dashboard.liabilityOwedByUs')}
                           </span>
                           <p className="mt-2 text-sm font-medium text-gray-600 dark:text-gray-300">
-                            Accounts Payable (AP)
+                            {t('dashboard.accountsPayable')}
                           </p>
                           <p className="mt-1 text-3xl font-extrabold text-amber-700 dark:text-amber-400">
                             {formatCurrency(money.accountsPayable)}
@@ -493,8 +535,7 @@ export default function AccountantDashboard() {
                         </div>
                       </div>
                       <p className="mt-3 text-xs text-gray-500 dark:text-gray-500 leading-relaxed border-t border-amber-100 dark:border-amber-900/40 pt-3">
-                        Total unpaid supplier invoices for goods already received into warehouses.
-                        Short-term commercial liabilities due.
+                        {t('dashboard.accountsPayableDesc')}
                       </p>
                     </div>
                   </div>
@@ -504,16 +545,15 @@ export default function AccountantDashboard() {
                     <Info size={16} className="text-blue-500 shrink-0 mt-0.5" />
                     <div>
                       <span className="font-semibold text-gray-900 dark:text-gray-100">
-                        Working Capital Standing:{' '}
+                        {t('dashboard.workingCapitalStanding')}{' '}
                       </span>
-                      AR represents what customers owe us from sales, while AP represents what we
-                      owe suppliers for received stock. The net trade balance is{' '}
+                      {t('dashboard.workingCapitalStandingBody')}{' '}
                       <strong className="text-gray-900 dark:text-gray-100">
                         {formatCurrency(money.accountsReceivable - money.accountsPayable)}
                       </strong>{' '}
                       ({money.accountsReceivable >= money.accountsPayable
-                        ? 'net credit surplus'
-                        : 'net supplier liability'}
+                        ? t('dashboard.netCreditSurplus')
+                        : t('dashboard.netSupplierLiability')}
                       ).
                     </div>
                   </div>
@@ -528,22 +568,21 @@ export default function AccountantDashboard() {
               <div>
                 <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
                   <BarChart3 size={18} className="text-indigo-600 dark:text-indigo-400" />
-                  Profit &amp; Loss Waterfall (Bridge to Net Profit)
+                  {t('dashboard.pnlWaterfallTitle')}
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
-                  Visual margin walk from Gross Sales through COGS and Operating Expenses to Net
-                  Profit
+                  {t('dashboard.pnlWaterfallSubtitle')}
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs">
                 <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Positive
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> {t('dashboard.positive')}
                 </span>
                 <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400">
-                  <span className="h-2.5 w-2.5 rounded-full bg-red-500" /> Cost/Expense
+                  <span className="h-2.5 w-2.5 rounded-full bg-red-500" /> {t('dashboard.costExpense')}
                 </span>
                 <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400">
-                  <span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> Subtotal
+                  <span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> {t('dashboard.waterfallSubtotal')}
                 </span>
               </div>
             </CardHeader>
@@ -551,7 +590,9 @@ export default function AccountantDashboard() {
               {financialQuery.isLoading ? (
                 <Skeleton className="h-80 w-full rounded-xl" />
               ) : financialQuery.isError || !money ? (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Profit chart data is unavailable for this period.</p>
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                  {t('dashboard.profitChartUnavailable')}
+                </p>
               ) : (
                 <>
                   <div className="h-80 w-full">
@@ -616,20 +657,20 @@ export default function AccountantDashboard() {
                   {/* Equation Breakdown Strip */}
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-gray-100 pt-4 dark:border-gray-800 text-xs font-medium">
                     <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
-                      Gross Sales: {formatCurrency(money.grossSales)}
+                      {t('dashboard.grossSales')}: {formatCurrency(money.grossSales)}
                     </span>
                     <span className="text-gray-500 font-bold">−</span>
                     <span className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 text-red-700 dark:bg-red-950/40 dark:text-red-400 border border-red-200 dark:border-red-800/50">
-                      COGS: {formatCurrency(money.cogs)}
+                      {t('dashboard.cogsLabel')}: {formatCurrency(money.cogs)}
                     </span>
                     <span className="text-gray-500 font-bold">=</span>
                     <span className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50">
-                      Gross Profit: {formatCurrency(money.grossProfit)} (
-                      {money.grossMarginPercent.toFixed(1)}%)
+                      {t('dashboard.grossProfit')}: {formatCurrency(money.grossProfit)} (
+                      {formatNumber(money.grossMarginPercent, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)
                     </span>
                     <span className="text-gray-500 font-bold">−</span>
                     <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50">
-                      Operating Expenses: {formatCurrency(money.operatingExpenses)}
+                      {t('dashboard.operatingExpenses')}: {formatCurrency(money.operatingExpenses)}
                     </span>
                     <span className="text-gray-500 font-bold">=</span>
                     <span
@@ -639,8 +680,8 @@ export default function AccountantDashboard() {
                           : 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400 border-red-200 dark:border-red-800/50'
                       }`}
                     >
-                      Net Profit: {formatCurrency(money.netProfit)} (
-                      {money.netMarginPercent.toFixed(1)}%)
+                      {t('dashboard.netProfit')}: {formatCurrency(money.netProfit)} (
+                      {formatNumber(money.netMarginPercent, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)
                     </span>
                   </div>
                 </>
@@ -654,15 +695,15 @@ export default function AccountantDashboard() {
               <div>
                 <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
                   <PieChartIcon size={18} className="text-amber-600 dark:text-amber-400" />
-                  Operating Expense Allocation
+                  {t('dashboard.expenseAllocationTitle')}
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
-                  Overhead expenses, administrative costs, and approved disbursement vouchers
+                  {t('dashboard.expenseAllocationSubtitle')}
                 </p>
               </div>
               {money && (
                 <div className="text-right">
-                  <p className="text-xs text-gray-500">Total Operating Expenses</p>
+                  <p className="text-xs text-gray-500">{t('dashboard.totalOperatingExpenses')}</p>
                   <p className="text-base font-extrabold text-gray-900 dark:text-gray-100">
                     {formatCurrency(money.operatingExpenses)}
                   </p>
@@ -673,7 +714,9 @@ export default function AccountantDashboard() {
               {financialQuery.isLoading ? (
                 <Skeleton className="h-48 w-full rounded-xl" />
               ) : financialQuery.isError || !money ? (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Expense breakdown data is unavailable for this period.</p>
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                  {t('dashboard.expenseDataUnavailable')}
+                </p>
               ) : hasExpensesList ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
                   {/* Left: Donut Chart */}
@@ -703,7 +746,10 @@ export default function AccountantDashboard() {
                             const d = payload[0].payload;
                             const share =
                               money.operatingExpenses > 0
-                                ? ((d.amount / money.operatingExpenses) * 100).toFixed(1)
+                                ? formatNumber((d.amount / money.operatingExpenses) * 100, {
+                                    minimumFractionDigits: 1,
+                                    maximumFractionDigits: 1,
+                                  })
                                 : '0.0';
                             return (
                               <div className="rounded-lg border border-gray-200 bg-white p-2.5 shadow-md dark:border-gray-700 dark:bg-gray-800 text-xs">
@@ -714,7 +760,7 @@ export default function AccountantDashboard() {
                                   {formatCurrency(d.amount)}
                                 </p>
                                 <p className="text-[11px] text-gray-500 dark:text-gray-500">
-                                  {share}% of operating expenses
+                                  {t('dashboard.pctOfOperatingExpenses', { percent: share })}
                                 </p>
                               </div>
                             );
@@ -734,8 +780,8 @@ export default function AccountantDashboard() {
                   {/* Right: Progress List */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-500 pb-1 border-b border-gray-100 dark:border-gray-800">
-                      <span>Category</span>
-                      <span>Amount / Share</span>
+                      <span>{t('dashboard.category')}</span>
+                      <span>{t('dashboard.amountShare')}</span>
                     </div>
                     {expensesByCategory.map((item, index) => {
                       const share =
@@ -756,7 +802,7 @@ export default function AccountantDashboard() {
                             <span className="font-semibold text-gray-900 dark:text-gray-100">
                               {formatCurrency(item.amount)}{' '}
                               <span className="font-normal text-gray-500">
-                                ({share.toFixed(1)}%)
+                                ({formatNumber(share, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)
                               </span>
                             </span>
                           </div>
@@ -771,7 +817,7 @@ export default function AccountantDashboard() {
                     })}
                     {money.expenseCount !== undefined && (
                       <p className="text-[11px] text-gray-500 pt-2 text-right">
-                        Based on {money.expenseCount} approved expense claims
+                        {t('dashboard.basedOnApprovedClaims', { count: formatNumber(money.expenseCount) })}
                       </p>
                     )}
                   </div>
@@ -782,37 +828,38 @@ export default function AccountantDashboard() {
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <p className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-500">
-                        Total Operating Expenses
+                        {t('dashboard.totalOperatingExpenses')}
                       </p>
                       <p className="text-2xl font-extrabold text-gray-900 dark:text-gray-100 mt-1">
                         {formatCurrency(money.operatingExpenses)}
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                        Operating expense ratio:{' '}
+                        {t('dashboard.operatingExpenseRatio')}{' '}
                         <strong className="text-gray-800 dark:text-gray-200">
                           {money.netSales > 0
-                            ? `${((money.operatingExpenses / money.netSales) * 100).toFixed(1)}%`
+                            ? `${formatNumber((money.operatingExpenses / money.netSales) * 100, {
+                                minimumFractionDigits: 1,
+                                maximumFractionDigits: 1,
+                              })}%`
                             : '0.0%'}
                         </strong>{' '}
-                        of Net Sales
+                        {t('dashboard.ofNetSales')}
                       </p>
                     </div>
 
                     {money.expenseCount !== undefined && (
                       <div className="rounded-lg bg-white p-3 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-center min-w-[140px]">
-                        <p className="text-xs text-gray-500">Recorded Claims</p>
+                        <p className="text-xs text-gray-500">{t('dashboard.recordedClaims')}</p>
                         <p className="text-lg font-bold text-gray-900 dark:text-gray-100">
-                          {money.expenseCount}
+                          {formatNumber(money.expenseCount)}
                         </p>
-                        <p className="text-[10px] text-gray-500">approved vouchers</p>
+                        <p className="text-[10px] text-gray-500">{t('dashboard.approvedVouchers')}</p>
                       </div>
                     )}
                   </div>
 
                   <p className="mt-4 text-xs text-gray-500 dark:text-gray-500 border-t border-gray-200 dark:border-gray-700/60 pt-3 leading-relaxed">
-                    Detailed expense category breakdown is compiled in the general ledger. Operating
-                    expenses encompass rent, utilities, logistics, maintenance, and administrative
-                    claims approved in this period.
+                    {t('dashboard.expenseFallbackNote')}
                   </p>
                 </div>
               )}
@@ -826,14 +873,13 @@ export default function AccountantDashboard() {
                 <div>
                   <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
                     <Package size={18} className="text-blue-600 dark:text-blue-400" />
-                    Inventory Valuation &amp; Stock Loss Stewardship
+                    {t('dashboard.inventoryValuationStewardship')}
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
-                    Balance sheet inventory asset valuation, shrinkage losses, and committed
-                    purchase orders
+                    {t('dashboard.inventoryValuationSubtitle')}
                   </p>
                 </div>
-                <Badge variant="outline">Balance Sheet</Badge>
+                <Badge variant="outline">{t('dashboard.balanceSheet')}</Badge>
               </CardHeader>
               <CardContent className="space-y-4">
                 {financialQuery.isLoading ? (
@@ -843,33 +889,37 @@ export default function AccountantDashboard() {
                     <StatCardSkeleton />
                   </div>
                 ) : financialQuery.isError || !money ? (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Inventory valuation data is unavailable for this period.</p>
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    {t('dashboard.inventoryValuationUnavailable')}
+                  </p>
                 ) : (
                   <>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       {/* Inventory Value */}
                       <StatCard
-                        title="Inventory Value at Cost"
+                        title={t('dashboard.inventoryValueAtCost')}
                         value={formatCurrency(money.inventoryValue)}
-                        changeLabel="Stock on hand at weighted-avg cost"
+                        changeLabel={t('dashboard.stockOnHandWeightedAvg')}
                         color="blue"
                         icon={<Package size={20} />}
                       />
 
                       {/* Stock Loss Value */}
                       <StatCard
-                        title="Stock Loss & Shrinkage"
+                        title={t('dashboard.stockLossShrinkage')}
                         value={formatCurrency(money.stockLossValue)}
-                        changeLabel={`${money.stockLossUnits.toLocaleString()} units lost (damage, expiry, audit)`}
+                        changeLabel={t('dashboard.unitsLostSummary', {
+                          count: formatNumber(money.stockLossUnits),
+                        })}
                         color="amber"
                         icon={<AlertTriangle size={20} />}
                       />
 
                       {/* Purchase Cost Ordered Not Received */}
                       <StatCard
-                        title="Committed Purchase Orders"
+                        title={t('dashboard.committedPurchaseOrders')}
                         value={formatCurrency(money.purchaseCostOrderedNotReceived)}
-                        changeLabel="Ordered goods awaiting delivery"
+                        changeLabel={t('dashboard.orderedGoodsAwaitingDelivery')}
                         color="purple"
                         icon={<Truck size={20} />}
                       />
@@ -881,16 +931,14 @@ export default function AccountantDashboard() {
                       <div className="space-y-1">
                         <p>
                           <span className="font-semibold text-gray-900 dark:text-gray-100">
-                            Inventory Accounting Notes:{' '}
+                            {t('dashboard.inventoryAccountingNotes')}{' '}
                           </span>
-                          Physical inventory on hand is valued at weighted-average acquisition cost.
-                          Stock losses due to damage, expiry, or shrinkage write down inventory
-                          assets directly and are excluded from gross sales.
+                          {t('dashboard.inventoryAccountingNotesBody')}
                         </p>
                         <p className="text-gray-500 dark:text-gray-500">
-                          Committed purchase orders ({formatCurrency(money.purchaseCostOrderedNotReceived)})
-                          represent outstanding orders placed with suppliers that have not yet arrived
-                          and are not yet recognised as Accounts Payable.
+                          {t('dashboard.committedOrdersNote', {
+                            amount: formatCurrency(money.purchaseCostOrderedNotReceived),
+                          })}
                         </p>
                       </div>
                     </div>
@@ -910,12 +958,10 @@ export default function AccountantDashboard() {
                     <AlertTriangle className="mt-0.5 h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0" />
                     <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
                       <p className="font-semibold text-sm">
-                        Limited Trading Activity in Selected Period
+                        {t('dashboard.limitedTradingActivity')}
                       </p>
                       <p>
-                        The figures above are calculated accurately from validated system transactions,
-                        but this period contains very few recorded sales orders. Percentage margins
-                        and comparative trends may swing noticeably.
+                        {t('dashboard.limitedTradingActivityBody')}
                       </p>
                       {money.basis && (
                         <p className="font-mono text-[11px] text-amber-800 dark:text-amber-300">
@@ -932,11 +978,10 @@ export default function AccountantDashboard() {
                 <Info size={16} className="text-blue-500 shrink-0" />
                 <div className="flex-1">
                   <span className="font-semibold text-gray-700 dark:text-gray-300">
-                    Accounting Basis &amp; Provenance:{' '}
+                    {t('dashboard.accountingBasisProvenance')}{' '}
                   </span>
                   <span>
-                    {money.basis ||
-                      'Computed on an accrual basis over verified sales records, actual supplier receipt costs, and approved operating expenses.'}
+                    {money.basis || t('dashboard.accountingBasisFallback')}
                   </span>
                 </div>
               </div>
@@ -949,7 +994,7 @@ export default function AccountantDashboard() {
               <div className="flex items-center gap-2">
                 <Sparkles size={18} className="text-purple-600 dark:text-purple-400" />
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                  AI Financial Insights &amp; Anomaly Detection
+                  {t('dashboard.aiFinancialInsightsTitle')}
                 </h3>
               </div>
 

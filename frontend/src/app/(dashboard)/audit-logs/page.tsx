@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import DataTable, { Column } from '@/components/ui/DataTable';
@@ -8,6 +9,7 @@ import { useAuditLogs } from '@/hooks/useUsers';
 import { formatDate } from '@/lib/utils';
 
 export default function AuditLogsPage() {
+  const { t } = useLocale();
   const { data: logs = [], isLoading, error, refetch } = useAuditLogs();
 
   const actionColors: Record<string, 'success' | 'info' | 'warning' | 'danger' | 'default'> = {
@@ -15,12 +17,12 @@ export default function AuditLogsPage() {
   };
 
   const columns: Column<Record<string, unknown>>[] = [
-    { key: 'timestamp', label: 'Timestamp', render: v => formatDate(String(v ?? '')) },
-    { key: 'username', label: 'User', render: v => <span className="font-medium">{String(v ?? 'system')}</span> },
-    { key: 'action', label: 'Action', render: v => <Badge variant={actionColors[String(v)] ?? 'default'}>{String(v)}</Badge> },
+    { key: 'timestamp', label: t('compliance.timestamp'), render: v => formatDate(String(v ?? '')) },
+    { key: 'username', label: t('compliance.user'), render: v => <span className="font-medium">{String(v ?? 'system')}</span> },
+    { key: 'action', label: t('accounting.action'), render: v => <Badge variant={actionColors[String(v)] ?? 'default'}>{String(v)}</Badge> },
     {
       key: 'entityType',
-      label: 'Entity',
+      label: t('compliance.entity'),
       render: (v, row) => (
         <span className="font-mono text-xs">
           {String(v ?? row.resource ?? '-')} {row.entityId || row.resourceId ? `#${row.entityId ?? row.resourceId}` : ''}
@@ -29,7 +31,7 @@ export default function AuditLogsPage() {
     },
     {
       key: 'newValue',
-      label: 'Change / Details',
+      label: t('compliance.changeDetails'),
       render: (v, row) => {
         const prev = row.previousValue ? `From: ${String(row.previousValue)} -> ` : '';
         const next = String(v ?? row.details ?? '');
@@ -38,17 +40,17 @@ export default function AuditLogsPage() {
         ) : '-';
       },
     },
-    { key: 'branchId', label: 'Branch', render: v => <span className="text-xs text-gray-500">{v ? String(v) : 'Org-wide'}</span> },
-    { key: 'outcome', label: 'Outcome', render: v => <Badge variant={String(v) === 'FAILURE' ? 'danger' : 'success'}>{String(v ?? 'SUCCESS')}</Badge> },
-    { key: 'correlationId', label: 'Correlation', render: v => <span className="font-mono text-xs text-gray-500">{v ? String(v) : '-'}</span> },
-    { key: 'ipAddress', label: 'IP Address', render: (v, row) => <span className="text-xs text-gray-500">{String(v ?? row.ip ?? '-')}</span> },
+    { key: 'branchId', label: t('navigation.branch'), render: v => <span className="text-xs text-gray-500">{v ? String(v) : 'Org-wide'}</span> },
+    { key: 'outcome', label: t('compliance.outcome'), render: v => <Badge variant={String(v) === 'FAILURE' ? 'danger' : 'success'}>{String(v ?? 'SUCCESS')}</Badge> },
+    { key: 'correlationId', label: t('compliance.correlation'), render: v => <span className="font-mono text-xs text-gray-500">{v ? String(v) : '-'}</span> },
+    { key: 'ipAddress', label: t('compliance.ipAddress'), render: (v, row) => <span className="text-xs text-gray-500">{String(v ?? row.ip ?? '-')}</span> },
   ];
 
   if (error) return <ErrorState error={error} retry={refetch} />;
 
   return (
     <div>
-      <PageHeader title="Audit Logs" subtitle="System activity and security trail" />
+      <PageHeader title={t('navigation.auditLogs')} subtitle={t('compliance.systemActivityAndSecurityTrail')} />
       <DataTable columns={columns} data={logs} loading={isLoading} searchable searchPlaceholder="Search logs..." />
     </div>
   );

@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -32,6 +33,7 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 export default function TaxRulesPage() {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const { toast } = useToast();
   const { hasPermission } = useAuth();
@@ -80,12 +82,12 @@ export default function TaxRulesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tax Rules & Classifications"
-        subtitle="Rules are effective-dated. Verify source, taxpayer applicability, and exemptions before setting a rule to VERIFIED. Payroll finalisation requires all rules to be VERIFIED."
+        title={t('tax.taxRulesClassifications')}
+        subtitle={t('tax.rulesAreEffectiveDatedVerify')}
         actions={
           canManage ? (
             <Button onClick={() => setShowForm(s => !s)} variant={showForm ? 'outline' : 'primary'} size="sm">
-              {showForm ? <><X size={14} /> Cancel</> : <><Plus size={14} /> Add Rule</>}
+              {showForm ? <><X size={14} /> {t('common.cancel')}</> : <><Plus size={14} /> {t('tax.addRule')}</>}
             </Button>
           ) : null
         }
@@ -95,11 +97,9 @@ export default function TaxRulesPage() {
       {showForm && canManage && (
         <Card>
           <CardHeader>
-            <h2 className="font-semibold">New Effective-Dated Rule</h2>
+            <h2 className="font-semibold">{t('tax.newEffectiveDatedRule')}</h2>
             <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-              Always cite a statutory source and set verification status to Accountant Review Required
-              unless the rule has been legally verified.
-            </p>
+              {t('tax.alwaysCiteAStatutorySource')} </p>
           </CardHeader>
           <CardContent>
             <form
@@ -109,9 +109,9 @@ export default function TaxRulesPage() {
                 save.mutate({ ...form, rate: Number(form.rate) });
               }}
             >
-              <Input required placeholder="Rule code (e.g. VAT_STANDARD)" value={form.code}
+              <Input required placeholder={t('tax.ruleCodeEGVat')} value={form.code}
                 onChange={e => f('code', e.target.value)} />
-              <Input required placeholder="Rule name" value={form.name}
+              <Input required placeholder={t('tax.ruleName')} value={form.name}
                 onChange={e => f('name', e.target.value)} />
               <Select
                 options={Object.entries(TYPE_LABELS).map(([v, l]) => ({ value: v, label: l }))}
@@ -119,34 +119,34 @@ export default function TaxRulesPage() {
                 onChange={e => f('type', e.target.value)}
               />
               <Input required type="number" min="0" max="1" step="0.000001"
-                placeholder="Rate e.g. 0.15 for 15%" value={form.rate}
+                placeholder={t('tax.rateEG015')} value={form.rate}
                 onChange={e => f('rate', Number(e.target.value))} />
               <Input required type="date" value={form.effectiveFrom}
                 onChange={e => f('effectiveFrom', e.target.value)} />
               <Input type="date" value={form.effectiveTo ?? ''}
-                placeholder="Effective to (optional)"
+                placeholder={t('tax.effectiveToOptional')}
                 onChange={e => f('effectiveTo', e.target.value || '')} />
               <Select
                 options={[
-                  { value: 'ACCOUNTANT_REVIEW_REQUIRED', label: 'Accountant review required' },
-                  { value: 'VERIFIED', label: 'Verified' },
+                  { value: 'ACCOUNTANT_REVIEW_REQUIRED', label: t('tax.accountantReviewRequired') },
+                  { value: 'VERIFIED', label: t('tax.verified') },
                 ]}
                 value={form.verificationStatus}
                 onChange={e => f('verificationStatus', e.target.value)}
               />
               <div className="md:col-span-2 xl:col-span-2">
-                <Input placeholder="Statutory source URL" value={form.sourceUrl ?? ''}
+                <Input placeholder={t('tax.statutorySourceUrl')} value={form.sourceUrl ?? ''}
                   onChange={e => f('sourceUrl', e.target.value)} />
               </div>
               <div className="md:col-span-2 xl:col-span-3">
-                <Input placeholder="Notes / bracket details (e.g. upperBound=4000)" value={form.notes ?? ''}
+                <Input placeholder={t('tax.notesBracketDetailsEG')} value={form.notes ?? ''}
                   onChange={e => f('notes', e.target.value)} />
               </div>
               <div className="md:col-span-2 xl:col-span-3 flex gap-2">
                 <Button type="submit" disabled={save.isPending}>
                   {save.isPending ? 'Saving…' : 'Save effective-dated rule'}
                 </Button>
-                <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => setShowForm(false)}>{t('common.cancel')}</Button>
               </div>
             </form>
           </CardContent>
@@ -158,34 +158,33 @@ export default function TaxRulesPage() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <ShieldCheck size={18} className="text-blue-600" />
-            <h2 className="font-semibold">Active Tax Rules</h2>
+            <h2 className="font-semibold">{t('tax.activeTaxRules')}</h2>
             {rules.data && (
-              <span className="ml-auto text-xs text-gray-500">{rules.data.length} rule{rules.data.length !== 1 ? 's' : ''}</span>
+              <span className="ml-auto text-xs text-gray-500">{rules.data.length} {t('tax.rule')}{rules.data.length !== 1 ? 's' : ''}</span>
             )}
           </div>
         </CardHeader>
         <CardContent>
           {rules.isLoading ? (
-            <p className="text-sm text-gray-500">Loading rules…</p>
+            <p className="text-sm text-gray-500">{t('tax.loadingRules')}</p>
           ) : rules.error ? (
             <div className="flex items-center gap-2 text-sm text-red-500">
               <AlertCircle size={16} />
-              Unable to load rules. Start the backend to fetch live data.
-            </div>
+              {t('tax.unableToLoadRulesStart')} </div>
           ) : !rules.data?.length ? (
-            <p className="text-sm text-gray-500">No active tax rules. The backend seeds Ethiopian defaults on first startup.</p>
+            <p className="text-sm text-gray-500">{t('tax.noActiveTaxRulesThe')}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs text-gray-500">
-                    <th className="p-3">Rule</th>
-                    <th className="p-3">Type</th>
-                    <th className="p-3">Rate</th>
-                    <th className="p-3">Effective period</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3">Source</th>
-                    {canManage && <th className="p-3 text-right">Actions</th>}
+                    <th className="p-3">{t('tax.rule2')}</th>
+                    <th className="p-3">{t('accounting.type')}</th>
+                    <th className="p-3">{t('tax.rate')}</th>
+                    <th className="p-3">{t('tax.effectivePeriod')}</th>
+                    <th className="p-3">{t('common.status')}</th>
+                    <th className="p-3">{t('tax.source')}</th>
+                    {canManage && <th className="p-3 text-right">{t('common.actions')}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -217,8 +216,7 @@ export default function TaxRulesPage() {
                         {r.sourceUrl ? (
                           <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer"
                             className="flex items-center gap-1 text-xs text-blue-600 hover:underline">
-                            <ExternalLink size={11} /> Source
-                          </a>
+                            <ExternalLink size={11} /> {t('tax.source')} </a>
                         ) : '—'}
                       </td>
                       {canManage && (
@@ -231,8 +229,7 @@ export default function TaxRulesPage() {
                               loading={verify.isPending}
                               className="text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
                             >
-                              <ShieldCheck size={12} className="mr-1 inline" /> Verify
-                            </Button>
+                              <ShieldCheck size={12} className="mr-1 inline" /> {t('tax.verify')} </Button>
                           )}
                         </td>
                       )}
@@ -247,10 +244,7 @@ export default function TaxRulesPage() {
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-amber-300">
         <AlertCircle size={15} className="mr-1.5 inline" />
-        <strong>Important:</strong> All rules are seeded with <em>Accountant Review Required</em> status.
-        An authorised accountant must set each rule to <em>Verified</em> before payroll can be finalised.
-        Do not verify a rule without checking the statutory source.
-      </div>
+        <strong>{t('tax.important')}</strong> {t('tax.allRulesAreSeededWith')} <em>{t('tax.accountantReviewRequired2')}</em> {t('tax.statusAnAuthorisedAccountantMust')} <em>{t('tax.verified')}</em> {t('tax.beforePayrollCanBeFinalised')} </div>
     </div>
   );
 }

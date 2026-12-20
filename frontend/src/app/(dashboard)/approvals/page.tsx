@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useCallback, useEffect, useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
@@ -16,6 +17,7 @@ import {
 import { formatCurrency, formatDate } from '@/lib/utils';
 
 export default function ApprovalsCenterPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
   const { hasPermission } = useAuth();
   const canViewPolicies = hasPermission('SETTINGS_VIEW');
@@ -107,27 +109,26 @@ export default function ApprovalsCenterPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Approvals Center"
-        subtitle="Cross-module pending approvals, maker-checker enforcement, and escalation history"
+        title={t('navigation.approvalsCenter')}
+        subtitle={t('compliance.crossModulePendingApprovalsMaker')}
         actions={
           <div className="flex items-center gap-2">
             <select
-              aria-label="Filter by entity type"
+              aria-label={t('compliance.filterByEntityType')}
               value={entityFilter}
               onChange={(e) => setEntityFilter(e.target.value)}
               className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm"
             >
-              <option value="">All Entity Types</option>
-              <option value="PURCHASE_ORDER">Purchase Orders</option>
-              <option value="RETURN_ORDER">Returns</option>
-              <option value="EXPENSE">Expenses</option>
-              <option value="STOCK_MOVEMENT">Stock Adjustments</option>
-              <option value="SALE_VOID">Sale Voids</option>
-              <option value="SALE_REFUND">Sale Refunds</option>
+              <option value="">{t('compliance.allEntityTypes')}</option>
+              <option value="PURCHASE_ORDER">{t('navigation.purchaseOrders')}</option>
+              <option value="RETURN_ORDER">{t('navigation.returns')}</option>
+              <option value="EXPENSE">{t('navigation.expenses')}</option>
+              <option value="STOCK_MOVEMENT">{t('compliance.stockAdjustments')}</option>
+              <option value="SALE_VOID">{t('compliance.saleVoids')}</option>
+              <option value="SALE_REFUND">{t('compliance.saleRefunds')}</option>
             </select>
             <Button variant="secondary" onClick={() => void loadData()}>
-              Refresh
-            </Button>
+              {t('accounting.refresh')} </Button>
           </div>
         }
       />
@@ -135,26 +136,26 @@ export default function ApprovalsCenterPage() {
       <Card>
         <CardHeader>
           <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-            Pending Queue ({pending.length})
+            {t('compliance.pendingQueue')}{pending.length})
           </h3>
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-gray-500">Loading approval queue...</p>
+            <p className="text-sm text-gray-500">{t('compliance.loadingApprovalQueue')}</p>
           ) : pending.length === 0 ? (
-            <p className="text-sm text-gray-500">No pending approval requests.</p>
+            <p className="text-sm text-gray-500">{t('compliance.noPendingApprovalRequests')}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead>
                   <tr className="border-b border-gray-200 dark:border-gray-700 text-xs uppercase text-gray-500">
-                    <th className="py-2 pr-4">Type</th>
-                    <th className="py-2 pr-4">Reference</th>
-                    <th className="py-2 pr-4">Amount</th>
-                    <th className="py-2 pr-4">Requested By</th>
-                    <th className="py-2 pr-4">Status</th>
-                    <th className="py-2 pr-4">Requested</th>
-                    <th className="py-2 text-right">Actions</th>
+                    <th className="py-2 pr-4">{t('accounting.type')}</th>
+                    <th className="py-2 pr-4">{t('common.reference')}</th>
+                    <th className="py-2 pr-4">{t('common.amount')}</th>
+                    <th className="py-2 pr-4">{t('compliance.requestedBy')}</th>
+                    <th className="py-2 pr-4">{t('common.status')}</th>
+                    <th className="py-2 pr-4">{t('compliance.requested')}</th>
+                    <th className="py-2 text-right">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -182,16 +183,14 @@ export default function ApprovalsCenterPage() {
                           disabled={actingId === item.id}
                           onClick={() => void handleDecision(item, true)}
                         >
-                          Approve
-                        </Button>
+                          {t('compliance.approve')} </Button>
                         <Button
                           size="sm"
                           variant="danger"
                           disabled={actingId === item.id}
                           onClick={() => void handleDecision(item, false)}
                         >
-                          Reject
-                        </Button>
+                          {t('compliance.reject')} </Button>
                         {!item.escalated && (
                           <Button
                             size="sm"
@@ -199,16 +198,14 @@ export default function ApprovalsCenterPage() {
                             disabled={actingId === item.id}
                             onClick={() => void handleEscalate(item)}
                           >
-                            Escalate
-                          </Button>
+                            {t('compliance.escalate')} </Button>
                         )}
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => void handleHistory(item.id)}
                         >
-                          History
-                        </Button>
+                          {t('compliance.history')} </Button>
                       </td>
                     </tr>
                   ))}
@@ -224,11 +221,10 @@ export default function ApprovalsCenterPage() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-                Approval Trail #{selectedHistory.id}
+                {t('compliance.approvalTrail')}{selectedHistory.id}
               </h3>
               <Button size="sm" variant="ghost" onClick={() => setSelectedHistory(null)}>
-                Close
-              </Button>
+                {t('common.close')} </Button>
             </div>
           </CardHeader>
           <CardContent>
@@ -252,8 +248,7 @@ export default function ApprovalsCenterPage() {
         <Card>
           <CardHeader>
             <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-              Approval Policies
-            </h3>
+              {t('compliance.approvalPolicies')} </h3>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
@@ -265,7 +260,7 @@ export default function ApprovalsCenterPage() {
                   <div>
                     <span className="font-mono font-medium">{p.entityType}</span>
                     <span className="text-xs text-gray-500 ml-3">
-                      Permission: {p.requiredPermission} | Levels: {p.requiredLevels}
+                      {t('compliance.permission')} {p.requiredPermission} {t('compliance.levels')} {p.requiredLevels}
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
@@ -278,8 +273,7 @@ export default function ApprovalsCenterPage() {
                         variant="secondary"
                         onClick={() => void togglePolicyMakerChecker(p)}
                       >
-                        Toggle
-                      </Button>
+                        {t('compliance.toggle')} </Button>
                     )}
                   </div>
                 </div>

@@ -45,8 +45,8 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import apiClient, { fetchAllPages } from '@/lib/api/apiClient';
 import { extractErrorMessage } from '@/lib/api/response';
 import { approvalEndpoint } from '@/lib/salesApprovals';
-import { formatCurrency, formatDateTime } from '@/lib/utils';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useLocale } from '@/i18n';
 
 interface AwaitingApproval {
   id: number;
@@ -68,6 +68,7 @@ interface AwaitingApproval {
 export default function SupervisorDashboard() {
   const { user, hasPermission } = useAuth();
   const { toast } = useToast();
+  const { t, formatCurrency, formatDate, formatNumber } = useLocale();
   const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const todayRange = useMemo(() => ({ from: todayStr, to: todayStr }), [todayStr]);
 
@@ -128,19 +129,30 @@ export default function SupervisorDashboard() {
     setWorkingKey(key);
     try {
       await apiClient.post(approvalEndpoint(id, type, verdict), {
-        note: `${verdict === 'approve' ? 'Approved' : 'Rejected'} via Supervisor Dashboard`,
+        note:
+          verdict === 'approve'
+            ? t('dashboard.approvedViaSupervisor')
+            : t('dashboard.rejectedViaSupervisor'),
       });
+      const titleKey =
+        type === 'void'
+          ? verdict === 'approve'
+            ? 'dashboard.voidApproved'
+            : 'dashboard.voidRejected'
+          : verdict === 'approve'
+            ? 'dashboard.refundApproved'
+            : 'dashboard.refundRejected';
       toast(
         verdict === 'approve' ? 'success' : 'info',
-        `${type === 'void' ? 'Void' : 'Refund'} ${verdict === 'approve' ? 'approved' : 'rejected'}`,
+        t(titleKey),
         verdict === 'approve' && type === 'void'
-          ? 'Stock has been returned to inventory.'
+          ? t('dashboard.stockReturnedToInventory')
           : undefined,
       );
       void approvalsQuery.refetch();
       void salesSummaryQuery.refetch();
     } catch (err) {
-      toast('error', 'Review failed', extractErrorMessage(err, 'Please try again.'));
+      toast('error', t('dashboard.reviewFailed'), extractErrorMessage(err, t('errors.tryAgain')));
     } finally {
       setWorkingKey(null);
     }
@@ -160,17 +172,17 @@ export default function SupervisorDashboard() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
-                Floor Operations: {user?.fullName || 'Shift Supervisor'}
+                {t('dashboard.floorOperations', { name: user?.fullName || t('dashboard.shiftSupervisor') })}
               </h1>
-              <Badge variant="info">Branch Supervisor View</Badge>
+              <Badge variant="info">{t('dashboard.branchSupervisorView')}</Badge>
               {summary?.branch && (
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-500">
-                  Branch: {summary.branch}
+                  {t('dashboard.branchLabel', { branch: summary.branch })}
                 </span>
               )}
             </div>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-500">
-              Cashier floor monitoring, pending void/refund sign-offs, and store alerts for today ({todayStr}).
+              {t('dashboard.supervisorSubtitle', { date: formatDate(todayStr) })}
             </p>
           </div>
         </div>
@@ -190,7 +202,7 @@ export default function SupervisorDashboard() {
               size={14}
               className={salesSummaryQuery.isFetching ? 'animate-spin' : ''}
             />
-            <span className="ml-1">Refresh Floor</span>
+            <span className="ml-1">{t('dashboard.refreshFloor')}</span>
           </Button>
         </div>
       </div>
@@ -202,34 +214,40 @@ export default function SupervisorDashboard() {
         ) : (
           <>
             <StatCard
-              title="Today Floor Sales"
+              title={t('dashboard.todayFloorSales')}
               value={formatCurrency(summary.netSales)}
-              changeLabel={`${summary.completedSales} completed (${summary.ordersCreated} created)`}
+              changeLabel={t('dashboard.completedCreatedSummary', {
+                completed: formatNumber(summary.completedSales),
+                created: formatNumber(summary.ordersCreated),
+              })}
               icon={<ShoppingCart size={22} />}
               color="blue"
             />
             <StatCard
-              title="Amount Collected"
+              title={t('dashboard.amountCollected')}
               value={formatCurrency(summary.amountCollected)}
               changeLabel={
                 summary.outstanding > 0
-                  ? `Credit outstanding: ${formatCurrency(summary.outstanding)}`
-                  : 'All transactions settled'
+                  ? t('dashboard.creditOutstanding', { amount: formatCurrency(summary.outstanding) })
+                  : t('dashboard.allTransactionsSettled')
               }
               icon={<DollarSign size={22} />}
               color="emerald"
             />
             <StatCard
-              title="Discounts & Returns"
+              title={t('dashboard.discountsAndReturns')}
               value={formatCurrency(summary.discounts + summary.returns)}
-              changeLabel={`Disc: ${formatCurrency(summary.discounts)} • Ret: ${formatCurrency(summary.returns)}`}
+              changeLabel={t('dashboard.discRetSummary', {
+                discounts: formatCurrency(summary.discounts),
+                returns: formatCurrency(summary.returns),
+              })}
               icon={<AlertCircle size={22} />}
               color={summary.discounts + summary.returns > 0 ? 'amber' : 'blue'}
             />
             <StatCard
-              title="Pending Approvals"
-              value={pendingApprovals.length}
-              changeLabel="Requires supervisor sign-off"
+              title={t('dashboard.pendingApprovals')}
+              value={formatNumber(pendingApprovals.length)}
+              changeLabel={t('dashboard.requiresSupervisorSignoff')}
               icon={<Clock size={22} />}
               color={pendingApprovals.length > 0 ? 'red' : 'emerald'}
             />
@@ -243,35 +261,35 @@ export default function SupervisorDashboard() {
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
               <Clock size={16} className={pendingApprovals.length > 0 ? 'text-amber-500' : 'text-gray-500'} />
-              Pending Void & Refund Authorization Queue ({pendingApprovals.length})
+              {t('dashboard.pendingVoidRefundQueue', { count: formatNumber(pendingApprovals.length) })}
             </h2>
             <Link
               href="/sales/approvals"
               className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
             >
-              Full Approvals Page <ArrowRight size={13} />
+              {t('dashboard.fullApprovalsPage')} <ArrowRight size={13} />
             </Link>
           </div>
         </CardHeader>
         <CardContent>
           {approvalsQuery.isLoading ? (
-            <p className="py-4 text-center text-xs text-gray-500">Checking pending requests...</p>
+            <p className="py-4 text-center text-xs text-gray-500">{t('dashboard.checkingPendingRequests')}</p>
           ) : pendingApprovals.length === 0 ? (
             <div className="py-6 text-center text-sm text-gray-500 flex flex-col items-center gap-1">
               <CheckCircle2 size={24} className="text-emerald-500 mb-1" />
-              <p className="font-medium text-gray-700 dark:text-gray-300">Approval queue is clear</p>
-              <p className="text-xs text-gray-500">All cashier void and refund requests have been resolved.</p>
+              <p className="font-medium text-gray-700 dark:text-gray-300">{t('dashboard.approvalQueueClear')}</p>
+              <p className="text-xs text-gray-500">{t('dashboard.allVoidRefundResolved')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-500">
-                    <th scope="col" className="py-2 pr-3">Order</th>
-                    <th scope="col" className="py-2 pr-3">Type</th>
-                    <th scope="col" className="py-2 pr-3">Amount</th>
-                    <th scope="col" className="py-2 pr-3">Reason</th>
-                    <th scope="col" className="py-2 pr-3 text-right">Actions</th>
+                    <th scope="col" className="py-2 pr-3">{t('sales.order')}</th>
+                    <th scope="col" className="py-2 pr-3">{t('dashboard.type')}</th>
+                    <th scope="col" className="py-2 pr-3">{t('common.amount')}</th>
+                    <th scope="col" className="py-2 pr-3">{t('sales.reason')}</th>
+                    <th scope="col" className="py-2 pr-3 text-right">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -297,7 +315,7 @@ export default function SupervisorDashboard() {
                         </td>
                         <td className="py-2.5 pr-3">
                           <Badge variant={isVoid ? 'danger' : 'warning'}>
-                            {isVoid ? 'VOID REQUEST' : 'REFUND REQUEST'}
+                            {isVoid ? t('dashboard.voidRequestBadge') : t('dashboard.refundRequestBadge')}
                           </Badge>
                         </td>
                         <td className="py-2.5 pr-3 font-mono font-semibold">
@@ -314,7 +332,7 @@ export default function SupervisorDashboard() {
                             onClick={() => handleApprove(req.id, isVoid ? 'void' : 'refund')}
                             className="bg-emerald-600 hover:bg-emerald-700 text-xs px-2.5 py-1"
                           >
-                            Approve
+                            {t('dashboard.approve')}
                           </Button>
                           <Button
                             size="sm"
@@ -323,7 +341,7 @@ export default function SupervisorDashboard() {
                             onClick={() => handleReject(req.id, isVoid ? 'void' : 'refund')}
                             className="text-xs text-red-600 border-red-200 hover:bg-red-50 px-2.5 py-1"
                           >
-                            Reject
+                            {t('dashboard.reject')}
                           </Button>
                         </td>
                       </tr>
@@ -343,7 +361,7 @@ export default function SupervisorDashboard() {
           <CardHeader>
             <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
               <Clock size={16} className="text-blue-500" />
-              Floor Sales Hourly Activity
+              {t('dashboard.floorSalesHourlyActivity')}
             </h3>
           </CardHeader>
           <CardContent>
@@ -353,9 +371,9 @@ export default function SupervisorDashboard() {
                   <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.3} />
                   <XAxis dataKey="hour" fontSize={11} />
                   <YAxis fontSize={11} />
-                  <Tooltip formatter={(val: any) => [formatCurrency(Number(val)), 'Sales']} />
+                  <Tooltip formatter={(val: any) => [formatCurrency(Number(val)), t('sales.title')]} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Bar dataKey="todaySales" name="Today Sales" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="todaySales" name={t('dashboard.todaySalesSeries')} fill="#4f46e5" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -368,18 +386,18 @@ export default function SupervisorDashboard() {
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
                 <AlertTriangle size={16} className="text-amber-500" />
-                Floor Stock Warnings ({lowStock.length + outOfStock.length})
+                {t('dashboard.floorStockWarnings', { count: formatNumber(lowStock.length + outOfStock.length) })}
               </h3>
               <Link href="/inventory" className="text-xs text-blue-600 hover:underline">
-                View Inventory
+                {t('dashboard.viewInventory')}
               </Link>
             </div>
           </CardHeader>
           <CardContent>
             {loadingProducts ? (
-              <p className="py-8 text-center text-xs text-gray-500">Checking product levels...</p>
+              <p className="py-8 text-center text-xs text-gray-500">{t('dashboard.checkingProductLevels')}</p>
             ) : lowStock.length === 0 && outOfStock.length === 0 ? (
-              <p className="py-8 text-center text-xs text-gray-500">All product stock levels are healthy.</p>
+              <p className="py-8 text-center text-xs text-gray-500">{t('dashboard.allProductStockHealthy')}</p>
             ) : (
               <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                 {outOfStock.slice(0, 5).map((p) => (
@@ -389,9 +407,9 @@ export default function SupervisorDashboard() {
                   >
                     <div>
                       <p className="font-medium text-red-900 dark:text-red-200">{p.name}</p>
-                      <p className="text-[11px] text-gray-500">SKU: {p.sku}</p>
+                      <p className="text-[11px] text-gray-500">{t('dashboard.skuLabel', { sku: p.sku })}</p>
                     </div>
-                    <Badge variant="danger">Out of Stock</Badge>
+                    <Badge variant="danger">{t('dashboard.outOfStock')}</Badge>
                   </div>
                 ))}
                 {lowStock.slice(0, 5).map((p) => (
@@ -402,10 +420,14 @@ export default function SupervisorDashboard() {
                     <div>
                       <p className="font-medium text-amber-900 dark:text-amber-200">{p.name}</p>
                       <p className="text-[11px] text-gray-500">
-                        SKU: {p.sku} • Stock: {p.quantity} (Reorder: {p.reorderLevel})
+                        {t('dashboard.skuStockReorderLine', {
+                          sku: p.sku,
+                          stock: formatNumber(p.quantity),
+                          reorder: formatNumber(p.reorderLevel ?? 0),
+                        })}
                       </p>
                     </div>
-                    <Badge variant="warning">Low Stock</Badge>
+                    <Badge variant="warning">{t('dashboard.lowStockBadge')}</Badge>
                   </div>
                 ))}
               </div>
@@ -422,7 +444,7 @@ export default function SupervisorDashboard() {
               <Sparkles size={18} className="text-purple-600 mt-0.5 shrink-0" />
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wider text-purple-900 dark:text-purple-300">
-                  Supervisor Operational Briefing
+                  {t('dashboard.supervisorOperationalBriefing')}
                 </p>
                 <p className="text-xs text-gray-700 dark:text-gray-300">
                   {forecast.aiInsights.peakHoursExplanation} {forecast.aiInsights.operationalRecommendation}
@@ -439,7 +461,7 @@ export default function SupervisorDashboard() {
           limit={10}
           defaultFromDate={todayStr}
           defaultToDate={todayStr}
-          title="Floor Sales Orders Today"
+          title={t('dashboard.floorSalesOrdersToday')}
         />
       </div>
     </div>

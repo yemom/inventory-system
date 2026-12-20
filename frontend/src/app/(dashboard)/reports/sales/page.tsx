@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React from 'react';
 import { TrendingUp } from 'lucide-react';
@@ -19,10 +20,11 @@ import { formatCurrency } from '@/lib/utils';
  * it here would inflate every margin on the page.
  */
 export default function SalesReportPage() {
+  const { t, formatNumber } = useLocale();
   return (
     <ReportScreen
-      title="Sales & Gross Profit"
-      subtitle="Revenue, cost of goods and margin per sale, from validated records"
+      title={t('sales.salesGrossProfit')}
+      subtitle={t('sales.revenueCostOfGoodsAnd')}
       report="sales-detail"
       initialRange={() => {
         const to = new Date();
@@ -32,17 +34,17 @@ export default function SalesReportPage() {
         return { from: iso(from), to: iso(to) };
       }}
       columns={[
-        { key: 'order', label: 'Order' },
-        { key: 'date', label: 'Date' },
-        { key: 'customer', label: 'Customer' },
-        { key: 'warehouse', label: 'Warehouse' },
-        { key: 'gross', label: 'Gross', money: true },
-        { key: 'discount', label: 'Discount', money: true },
-        { key: 'net', label: 'Net sales', money: true },
-        { key: 'tax', label: 'Tax', money: true },
-        { key: 'cogs', label: 'Cost', money: true },
-        { key: 'grossProfit', label: 'Gross profit', money: true },
-        { key: 'paymentStatus', label: 'Payment' },
+        { key: 'order', label: t('manufacturing.order') },
+        { key: 'date', label: t('accounting.date') },
+        { key: 'customer', label: t('CRM.customer') },
+        { key: 'warehouse', label: t('inventory.warehouse') },
+        { key: 'gross', label: t('payroll.gross'), money: true },
+        { key: 'discount', label: t('POS.discount'), money: true },
+        { key: 'net', label: t('sales.netSales'), money: true },
+        { key: 'tax', label: t('POS.tax'), money: true },
+        { key: 'cogs', label: t('sales.cost'), money: true },
+        { key: 'grossProfit', label: t('sales.grossProfit'), money: true },
+        { key: 'paymentStatus', label: t('purchases.payment') },
       ]}
       summary={(payload) => {
         const totals = payload.totals ?? {};
@@ -51,19 +53,19 @@ export default function SalesReportPage() {
         return (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
-              title="Net Sales"
+              title={t('accounting.netSales')}
               value={formatCurrency(netSales)}
               changeLabel="after approved returns"
               color="blue"
             />
             <StatCard
-              title="Cost of Goods Sold"
+              title={t('accounting.costOfGoodsSold')}
               value={formatCurrency(Number(totals.costOfGoodsSold ?? 0))}
               changeLabel="cost frozen at time of sale"
               color="amber"
             />
             <StatCard
-              title="Gross Profit"
+              title={t('accounting.grossProfit')}
               value={formatCurrency(grossProfit)}
               change={
                 netSales > 0 ? (grossProfit / netSales) * 100 : undefined
@@ -73,8 +75,8 @@ export default function SalesReportPage() {
               icon={<TrendingUp size={20} />}
             />
             <StatCard
-              title="Units Sold"
-              value={Number(totals.unitsSold ?? 0).toLocaleString()}
+              title={t('sales.unitsSold')}
+              value={formatNumber(Number(totals.unitsSold ?? 0))}
               changeLabel="net of returned units"
               color="purple"
             />

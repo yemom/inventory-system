@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useMemo, useState } from 'react';
 
@@ -74,6 +75,7 @@ function suggestedReference(prefix: string): string {
 }
 
 export default function PayablesPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
   const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
 
@@ -189,7 +191,7 @@ export default function PayablesPage() {
   const columns: Column<PayableRow>[] = [
     {
       key: 'supplier',
-      label: 'Supplier',
+      label: t('finance.supplier'),
       render: (_, row) => (
         <div>
           <span className="font-semibold text-gray-900 dark:text-gray-100">
@@ -206,18 +208,18 @@ export default function PayablesPage() {
     },
     {
       key: 'orderCount',
-      label: 'Orders',
+      label: t('finance.orders'),
       render: (v) => Number(v ?? 0).toString(),
     },
     {
       key: 'orderTotal',
-      label: 'Ordered',
+      label: t('finance.ordered'),
       render: (v) => formatCurrency(Number(v ?? 0)),
     },
-    { key: 'paid', label: 'Paid', render: (v) => formatCurrency(Number(v ?? 0)) },
+    { key: 'paid', label: t('common.paid'), render: (v) => formatCurrency(Number(v ?? 0)) },
     {
       key: 'outstanding',
-      label: 'Owed',
+      label: t('finance.owed'),
       render: (_, row) => (
         <span className="font-bold text-red-600 dark:text-red-400">
           {formatCurrency(row.outstanding)}
@@ -226,7 +228,7 @@ export default function PayablesPage() {
     },
     {
       key: 'oldestDueDate',
-      label: 'Due',
+      label: t('finance.due'),
       render: (v, row) =>
         row.overdue ? (
           <span className="text-red-600 dark:text-red-400">
@@ -239,14 +241,14 @@ export default function PayablesPage() {
   ];
 
   const purchaseOrderColumns: Column<PayableOrder>[] = [
-    { key: 'orderNumber', label: 'Purchase order' },
-    { key: 'supplier', label: 'Supplier' },
-    { key: 'status', label: 'Receipt status' },
-    { key: 'orderTotal', label: 'Order total', render: (value) => formatCurrency(Number(value ?? 0)) },
-    { key: 'paid', label: 'Paid', render: (value) => formatCurrency(Number(value ?? 0)) },
+    { key: 'orderNumber', label: t('finance.purchaseOrder') },
+    { key: 'supplier', label: t('finance.supplier') },
+    { key: 'status', label: t('finance.receiptStatus') },
+    { key: 'orderTotal', label: t('finance.orderTotal'), render: (value) => formatCurrency(Number(value ?? 0)) },
+    { key: 'paid', label: t('common.paid'), render: (value) => formatCurrency(Number(value ?? 0)) },
     {
       key: 'outstanding',
-      label: 'Unpaid balance',
+      label: t('finance.unpaidBalance'),
       render: (value) => (
         <span className="font-bold text-red-600 dark:text-red-400">
           {formatCurrency(Number(value ?? 0))}
@@ -255,7 +257,7 @@ export default function PayablesPage() {
     },
     {
       key: 'dueDate',
-      label: 'Due',
+      label: t('finance.due'),
       render: (value, order) => order.dueDate
         ? order.overdue
           ? <span className="text-red-600 dark:text-red-400">{formatDate(order.dueDate)}</span>
@@ -278,14 +280,13 @@ export default function PayablesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Payables"
-        subtitle="Balances on goods already received, computed server-side from the purchase ledger"
+        title={t('navigation.payables')}
+        subtitle={t('finance.balancesOnGoodsAlreadyReceived')}
       />
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <label htmlFor="payables-asof" className="text-gray-500 dark:text-gray-500">
-          Balances as at
-        </label>
+          {t('finance.balancesAsAt')} </label>
         <input
           id="payables-asof"
           type="date"
@@ -297,28 +298,28 @@ export default function PayablesPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Total Owed"
+          title={t('finance.totalOwed')}
           value={formatCurrency(Number(totals.totalOutstanding ?? 0))}
           changeLabel="for goods received"
           color="red"
           icon={<Wallet size={20} />}
         />
         <StatCard
-          title="Overdue"
+          title={t('common.overdue')}
           value={formatCurrency(Number(totals.overdueAmount ?? 0))}
           changeLabel="past the agreed due date"
           color="amber"
           icon={<AlertTriangle size={20} />}
         />
         <StatCard
-          title="Suppliers Owed"
+          title={t('finance.suppliersOwed')}
           value={String(rows.length)}
           changeLabel="with a balance over zero"
           color="blue"
           icon={<Wallet size={20} />}
         />
         <StatCard
-          title="Orders Past Due"
+          title={t('finance.ordersPastDue')}
           value={String(rows.filter((r) => r.overdue).length)}
           changeLabel="suppliers concerned"
           color="purple"
@@ -334,13 +335,12 @@ export default function PayablesPage() {
         searchPlaceholder="Search suppliers..."
         actions={(row) => (
           <Button size="sm" variant="outline" onClick={() => startPayment(row)}>
-            Record payment
-          </Button>
+            {t('finance.recordPayment')} </Button>
         )}
       />
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Unpaid received purchase orders</h2>
+        <h2 className="font-semibold">{t('finance.unpaidReceivedPurchaseOrders')}</h2>
         <DataTable<PayableOrder>
           columns={purchaseOrderColumns}
           data={payableOrders}
@@ -351,8 +351,7 @@ export default function PayablesPage() {
             const supplierRow = rows.find((row) => row.supplier === order.supplier);
             return supplierRow ? (
               <Button size="sm" variant="outline" onClick={() => startPayment(supplierRow, order.id)}>
-                Pay this order
-              </Button>
+                {t('finance.payThisOrder')} </Button>
             ) : null;
           }}
           emptyTitle="No unpaid received purchase orders"
@@ -362,10 +361,7 @@ export default function PayablesPage() {
       {rows.length === 0 && !isLoading && (
         <Card>
           <CardContent className="py-6 text-center text-xs text-gray-500">
-            Nothing is owed to suppliers as at {asOf}. Only goods that have been
-            received appear here — an order still in transit is neither stock nor a
-            payable.
-          </CardContent>
+            {t('finance.nothingIsOwedToSuppliers')} {asOf}{t('finance.onlyGoodsThatHaveBeen')} </CardContent>
         </Card>
       )}
 
@@ -377,7 +373,7 @@ export default function PayablesPage() {
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-1 rounded-lg bg-gray-50 p-3 text-xs dark:bg-gray-800">
             <div className="flex justify-between">
-              <span className="text-gray-500">Total owed to this supplier:</span>
+              <span className="text-gray-500">{t('finance.totalOwedToThisSupplier')}</span>
               <strong className="text-red-600 dark:text-red-400">
                 {formatCurrency(selectedRow?.outstanding ?? 0)}
               </strong>
@@ -385,12 +381,12 @@ export default function PayablesPage() {
           </div>
 
           <Select
-            label="Against which order"
-            placeholder="Choose an order to pay"
+            label={t('finance.againstWhichOrder')}
+            placeholder={t('finance.chooseAnOrderToPay')}
             options={
               openOrders.length > 0
                 ? openOrders.map((o) => ({ value: o.id, label: o.label }))
-                : [{ value: '', label: 'No unpaid order loaded' }]
+                : [{ value: '', label: t('finance.noUnpaidOrderLoaded') }]
             }
             value={selectedOrderId}
             onChange={(event) => {
@@ -406,12 +402,11 @@ export default function PayablesPage() {
 
           {openOrders.length === 0 && (
             <p className="text-xs text-amber-600 dark:text-amber-400">
-              No unpaid received purchase orders are available for this supplier.
-            </p>
+              {t('finance.noUnpaidReceivedPurchaseOrders')} </p>
           )}
 
           <Input
-            label="Transaction reference"
+            label={t('finance.transactionReference')}
             value={reference}
             onChange={(event) => setReference(event.target.value)}
             required
@@ -432,11 +427,11 @@ export default function PayablesPage() {
           />
 
           <Select
-            label="Payment channel"
+            label={t('finance.paymentChannel')}
             options={[
-              { value: 'BANK', label: 'Bank transfer' },
-              { value: 'CASH', label: 'Cash' },
-              { value: 'MOBILE', label: 'Mobile money' },
+              { value: 'BANK', label: t('finance.bankTransfer') },
+              { value: 'CASH', label: t('POS.cash') },
+              { value: 'MOBILE', label: t('finance.mobileMoney') },
             ]}
             value={method}
             onChange={(event) => setMethod(event.target.value)}
@@ -449,15 +444,13 @@ export default function PayablesPage() {
               onClick={close}
               disabled={createPayment.isPending}
             >
-              Cancel
-            </Button>
+              {t('common.cancel')} </Button>
             <Button
               type="submit"
               loading={createPayment.isPending}
               disabled={createPayment.isPending || !selectedOrderId}
             >
-              Record payment
-            </Button>
+              {t('finance.recordPayment')} </Button>
           </div>
         </form>
       </Modal>

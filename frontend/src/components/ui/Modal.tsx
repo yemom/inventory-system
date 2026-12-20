@@ -2,6 +2,7 @@
 import React, { useId } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLocale } from '@/i18n';
 
 interface ModalProps {
   open: boolean;
@@ -20,6 +21,7 @@ interface ModalProps {
 
 export default function Modal({ open, onClose, title, ariaLabel, children, className, size = 'md' }: ModalProps) {
   const titleId = useId();
+  const { t } = useLocale();
 
   if (!open) return null;
   const sizes = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-lg', xl: 'max-w-2xl' };
@@ -46,7 +48,7 @@ export default function Modal({ open, onClose, title, ariaLabel, children, class
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close dialog"
+              aria-label={t('common.closeDialog')}
               className="text-gray-500 hover:text-gray-600 dark:text-gray-200"
             >
               <X size={20} />

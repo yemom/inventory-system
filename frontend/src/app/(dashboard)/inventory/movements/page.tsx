@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import DataTable, { Column } from '@/components/ui/DataTable';
@@ -45,22 +46,23 @@ function movementLabel(type: string): string {
 }
 
 export default function InventoryMovementsPage() {
+  const { t } = useLocale();
   const { data: movements = [], isLoading, error, refetch } = useStockMovements();
 
   const columns: Column<any>[] = [
-    { key: 'createdAt', label: 'Date', render: v => formatDate(String(v || '')) },
-    { key: 'reference', label: 'Reference', render: v => <span className="font-mono text-xs text-blue-600">{String(v || '-')}</span> },
-    { key: 'productName', label: 'Product' },
+    { key: 'createdAt', label: t('accounting.date'), render: v => formatDate(String(v || '')) },
+    { key: 'reference', label: t('common.reference'), render: v => <span className="font-mono text-xs text-blue-600">{String(v || '-')}</span> },
+    { key: 'productName', label: t('CRM.product') },
     {
       key: 'type',
-      label: 'Type',
+      label: t('accounting.type'),
       render: (v, row) => (
         <Badge variant={movementVariant(String(v), row.direction)}>{movementLabel(String(v))}</Badge>
       ),
     },
     {
       key: 'direction',
-      label: 'Direction',
+      label: t('inventory.direction'),
       render: (v, row) => {
         // The DTO exposes a `direction` alias, but older rows only have a
         // signed quantity. Derive from whichever fact is actually present so
@@ -80,7 +82,7 @@ export default function InventoryMovementsPage() {
     },
     {
       key: 'quantity',
-      label: 'Qty',
+      label: t('inventory.qty'),
       render: (v, row) => {
         const quantity = Number(v);
         const isInbound = isInboundMovement(String(row.direction ?? ''), quantity);
@@ -91,14 +93,14 @@ export default function InventoryMovementsPage() {
         );
       },
     },
-    { key: 'notes', label: 'Note', render: v => v ? String(v) : '-' },
+    { key: 'notes', label: t('inventory.note'), render: v => v ? String(v) : '-' },
   ];
 
   if (error) return <ErrorState error={error} retry={refetch} />;
 
   return (
     <div>
-      <PageHeader title="Movements" subtitle="All inventory in/out transactions" />
+      <PageHeader title={t('inventory.movements2')} subtitle={t('inventory.allInventoryInOutTransactions')} />
       <DataTable
         columns={columns}
         data={movements}

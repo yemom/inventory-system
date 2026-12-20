@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from '@/i18n';
 
 import React, { useState } from "react";
 
@@ -47,6 +48,7 @@ interface TransferForm {
 }
 
 export default function TransfersPage() {
+  const { t } = useLocale();
   const { data: transfers = [], isLoading, error, refetch } = useTransfers();
 
   const { data: products = [] } = useInventory();
@@ -227,7 +229,7 @@ export default function TransfersPage() {
   const columns: Column<any>[] = [
     {
       key: "reference",
-      label: "Reference",
+      label: t('common.reference'),
 
       render: (value) => (
         <span className="font-mono text-xs text-blue-600">
@@ -238,35 +240,35 @@ export default function TransfersPage() {
 
     {
       key: "date",
-      label: "Date",
+      label: t('accounting.date'),
 
       render: (_, row) => formatDate(String(row.date || row.createdAt || "")),
     },
 
     {
       key: "warehouseName",
-      label: "Warehouse",
+      label: t('inventory.warehouse'),
 
       render: (value) => String(value || "—"),
     },
 
     {
       key: "productName",
-      label: "Product",
+      label: t('CRM.product'),
 
       render: (value) => String(value || "—"),
     },
 
     {
       key: "quantity",
-      label: "Quantity",
+      label: t('common.quantity'),
 
       render: (value) => String(value ?? "0"),
     },
 
     {
       key: "type",
-      label: "Type",
+      label: t('accounting.type'),
 
       render: (value) => {
         const type = String(value || "TRANSFER");
@@ -277,7 +279,7 @@ export default function TransfersPage() {
 
     {
       key: "status",
-      label: "Status",
+      label: t('common.status'),
 
       render: (value) => {
         const status = String(value || "completed");
@@ -306,13 +308,12 @@ export default function TransfersPage() {
   return (
     <div>
       <PageHeader
-        title="Transfers"
-        subtitle="Record stock transfers between warehouses"
+        title={t('navigation.transfers')}
+        subtitle={t('inventory.recordStockTransfersBetweenWarehouses')}
         actions={
           <Button onClick={() => setModalOpen(true)}>
             <Plus size={16} />
-            New Transfer
-          </Button>
+            {t('inventory.newTransfer')} </Button>
         }
       />
 
@@ -326,7 +327,7 @@ export default function TransfersPage() {
       <Modal
         open={modalOpen}
         onClose={() => !submitting && setModalOpen(false)}
-        title="New Stock Transfer"
+        title={t('inventory.newStockTransfer')}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           {warehouseOptions.length < 2 && (
@@ -338,9 +339,9 @@ export default function TransfersPage() {
           )}
 
           <Select
-            label="From Warehouse"
+            label={t('inventory.fromWarehouse')}
             options={warehouseOptions}
-            placeholder="Select source warehouse"
+            placeholder={t('inventory.selectSourceWarehouse')}
             value={form.from}
             onChange={(event) =>
               setForm((current) => ({
@@ -351,9 +352,9 @@ export default function TransfersPage() {
           />
 
           <Select
-            label="To Warehouse"
+            label={t('inventory.toWarehouse')}
             options={warehouseOptions}
-            placeholder="Select destination warehouse"
+            placeholder={t('inventory.selectDestinationWarehouse')}
             value={form.to}
             onChange={(event) =>
               setForm((current) => ({
@@ -364,9 +365,9 @@ export default function TransfersPage() {
           />
 
           <Select
-            label="Product"
+            label={t('CRM.product')}
             options={productOptions}
-            placeholder="Select product"
+            placeholder={t('CRM.selectProduct')}
             value={form.productId}
             onChange={(event) =>
               setForm((current) => ({
@@ -377,7 +378,7 @@ export default function TransfersPage() {
           />
 
           <Input
-            label="Quantity"
+            label={t('common.quantity')}
             type="number"
             min="1"
             step="1"
@@ -397,16 +398,14 @@ export default function TransfersPage() {
               onClick={() => setModalOpen(false)}
               disabled={submitting}
             >
-              Cancel
-            </Button>
+              {t('common.cancel')} </Button>
 
             <Button
               type="submit"
               loading={submitting}
               disabled={submitting || warehouseOptions.length < 2}
             >
-              Create Transfer
-            </Button>
+              {t('inventory.createTransfer')} </Button>
           </div>
         </form>
       </Modal>

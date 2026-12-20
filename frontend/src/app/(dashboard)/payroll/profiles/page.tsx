@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,6 +34,7 @@ const INITIAL_FORM: ProfileForm = {
 };
 
 export default function PayrollProfilesPage() {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const { toast } = useToast();
   const { hasPermission } = useAuth();
@@ -91,36 +93,33 @@ export default function PayrollProfilesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Employee Payroll Profiles"
-        subtitle="Salary and tax-profile information is restricted to authorised payroll staff. A profile must be active for the employee to be included in a payroll period calculation."
+        title={t('payroll.employeePayrollProfiles')}
+        subtitle={t('payroll.salaryAndTaxProfileInformation')}
         actions={
           canProcess ? (
             <Button onClick={() => setShowModal(true)}>
-              <Plus size={14} /> Add Profile
-            </Button>
+              <Plus size={14} /> {t('payroll.addProfile')} </Button>
           ) : null
         }
       />
 
       <Card>
         <CardHeader>
-          <h2 className="font-semibold">Active Payroll Profiles</h2>
+          <h2 className="font-semibold">{t('payroll.activePayrollProfiles')}</h2>
         </CardHeader>
         <CardContent>
           {profiles.isLoading ? (
-            <p className="text-sm text-gray-500">Loading profiles…</p>
+            <p className="text-sm text-gray-500">{t('payroll.loadingProfiles')}</p>
           ) : profiles.error ? (
             <div className="flex items-center gap-2 text-sm text-red-500">
               <AlertCircle size={16} />
-              Unable to load profiles. Backend may be unavailable.
-            </div>
+              {t('payroll.unableToLoadProfilesBackend')} </div>
           ) : !profiles.data?.length ? (
             <div className="py-10 text-center">
-              <p className="text-sm text-gray-500">No payroll profiles configured yet.</p>
+              <p className="text-sm text-gray-500">{t('payroll.noPayrollProfilesConfiguredYet')}</p>
               {canProcess && (
                 <Button className="mt-3" size="sm" onClick={() => setShowModal(true)}>
-                  <Plus size={14} /> Add first profile
-                </Button>
+                  <Plus size={14} /> {t('payroll.addFirstProfile')} </Button>
               )}
             </div>
           ) : (
@@ -128,13 +127,13 @@ export default function PayrollProfilesPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs text-gray-500">
-                    <th className="p-3">Employee</th>
-                    <th className="p-3">Department</th>
-                    <th className="p-3">Job title</th>
-                    <th className="p-3">Basic salary</th>
-                    <th className="p-3">Pension eligible</th>
-                    <th className="p-3">Effective from</th>
-                    <th className="p-3">Status</th>
+                    <th className="p-3">{t('humanResources.employee')}</th>
+                    <th className="p-3">{t('payroll.department')}</th>
+                    <th className="p-3">{t('payroll.jobTitle')}</th>
+                    <th className="p-3">{t('payroll.basicSalary')}</th>
+                    <th className="p-3">{t('payroll.pensionEligible')}</th>
+                    <th className="p-3">{t('payroll.effectiveFrom')}</th>
+                    <th className="p-3">{t('common.status')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -176,16 +175,14 @@ export default function PayrollProfilesPage() {
       </Card>
 
       {/* Add profile modal */}
-      <Modal open={showModal} onClose={() => setShowModal(false)} title="Add Payroll Profile" size="md">
+      <Modal open={showModal} onClose={() => setShowModal(false)} title={t('payroll.addPayrollProfile')} size="md">
         <div className="space-y-4 p-1">
           <p className="text-sm text-gray-500 dark:text-gray-500">
-            Select a staff member and enter their gross basic salary. Ethiopian employment income tax and
-            pension contributions will be calculated automatically using the active effective-dated rules.
-          </p>
+            {t('payroll.selectAStaffMemberAnd')} </p>
 
           <div>
             <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Staff member <span className="text-red-500">*</span>
+              {t('payroll.staffMember')} <span className="text-red-500">*</span>
             </label>
             <select
               required
@@ -193,7 +190,7 @@ export default function PayrollProfilesPage() {
               onChange={e => f('userId', e.target.value)}
               className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             >
-              <option value="">— Select employee —</option>
+              <option value="">{t('payroll.selectEmployee')}</option>
               {staffList.map(u => (
                 <option key={u.id} value={u.id}>
                   {u.fullName}{u.employeeId ? ` (${u.employeeId})` : ''}
@@ -201,27 +198,27 @@ export default function PayrollProfilesPage() {
               ))}
             </select>
             {staff.isLoading && showModal && (
-              <p className="text-xs text-gray-500 mt-1">Loading staff list…</p>
+              <p className="text-xs text-gray-500 mt-1">{t('payroll.loadingStaffList')}</p>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Basic salary (ETB/month) <span className="text-red-500">*</span>
+                {t('payroll.basicSalaryEtbMonth')} <span className="text-red-500">*</span>
               </label>
               <Input
                 type="number"
                 min="0"
                 step="0.01"
-                placeholder="e.g. 15000.00"
+                placeholder={t('payroll.eG1500000')}
                 value={form.basicSalary}
                 onChange={e => f('basicSalary', e.target.value)}
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Effective from <span className="text-red-500">*</span>
+                {t('payroll.effectiveFrom')} <span className="text-red-500">*</span>
               </label>
               <Input
                 type="date"
@@ -233,10 +230,9 @@ export default function PayrollProfilesPage() {
 
           <div>
             <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Bank account (masked, optional)
-            </label>
+              {t('payroll.bankAccountMaskedOptional')} </label>
             <Input
-              placeholder="e.g. **** **** 4521"
+              placeholder={t('payroll.eG4521')}
               value={form.bankAccountMasked}
               onChange={e => f('bankAccountMasked', e.target.value)}
             />
@@ -249,21 +245,20 @@ export default function PayrollProfilesPage() {
               onChange={e => f('pensionEligible', e.target.checked)}
               className="h-4 w-4 rounded text-blue-600"
             />
-            Eligible for pension contribution (7% employee + 11% employer)
-          </label>
+            {t('payroll.eligibleForPensionContribution7')} </label>
 
           {form.basicSalary && Number(form.basicSalary) > 0 && (
             <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs dark:border-blue-800/40 dark:bg-blue-950/30">
-              <p className="font-semibold text-blue-700 dark:text-blue-300 mb-1">Estimated deductions (indicative)</p>
+              <p className="font-semibold text-blue-700 dark:text-blue-300 mb-1">{t('payroll.estimatedDeductionsIndicative')}</p>
               <div className="grid grid-cols-2 gap-1 text-gray-700 dark:text-gray-300">
-                <span>Gross salary:</span>
+                <span>{t('payroll.grossSalary')}</span>
                 <span className="font-medium">{etb(Number(form.basicSalary))}</span>
-                <span>Employee pension (7%):</span>
+                <span>{t('payroll.employeePension7')}</span>
                 <span>{form.pensionEligible ? etb(Number(form.basicSalary) * 0.07) : 'Not applicable'}</span>
-                <span>Employer pension (11%):</span>
+                <span>{t('payroll.employerPension11')}</span>
                 <span>{form.pensionEligible ? etb(Number(form.basicSalary) * 0.11) : 'Not applicable'}</span>
               </div>
-              <p className="mt-2 text-gray-500">Exact income tax is calculated progressively on payroll creation using verified rules.</p>
+              <p className="mt-2 text-gray-500">{t('payroll.exactIncomeTaxIsCalculated')}</p>
             </div>
           )}
 
@@ -275,8 +270,7 @@ export default function PayrollProfilesPage() {
               {save.isPending ? 'Saving…' : 'Save profile'}
             </Button>
             <Button variant="outline" onClick={() => { setShowModal(false); setForm(INITIAL_FORM); }}>
-              <X size={14} /> Cancel
-            </Button>
+              <X size={14} /> {t('common.cancel')} </Button>
           </div>
         </div>
       </Modal>

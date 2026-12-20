@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -41,6 +42,7 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 export default function ModelEvaluationPage() {
+  const { t, formatNumber } = useLocale();
   const { hasPermission } = useAuth();
   const permitted = hasPermission('AI_MODEL_VIEW');
 
@@ -55,8 +57,7 @@ export default function ModelEvaluationPage() {
     return (
       <Card>
         <CardContent className="py-8 text-center text-sm text-gray-500">
-          Model evaluation requires the model permission.
-        </CardContent>
+          {t('intelligence.modelEvaluationRequiresTheModel')} </CardContent>
       </Card>
     );
   }
@@ -64,19 +65,16 @@ export default function ModelEvaluationPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Model Evaluation"
-        subtitle="Every trained model with its training period, sample size and measured error on held-out data"
+        title={t('navigation.modelEvaluation')}
+        subtitle={t('intelligence.everyTrainedModelWithIts')}
       />
 
       {error ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-gray-500">
-            Model history could not be loaded. That is a failure to reach the
-            server, not an absence of models.
-            <div className="mt-3">
+            {t('intelligence.modelHistoryCouldNotBe')} <div className="mt-3">
               <Button variant="outline" size="sm" onClick={() => refetch()}>
-                Try again
-              </Button>
+                {t('dashboard.tryAgain')} </Button>
             </div>
           </CardContent>
         </Card>
@@ -87,21 +85,16 @@ export default function ModelEvaluationPage() {
           <CardContent className="py-10 text-center">
             <Sparkles size={20} className="mx-auto text-gray-500 mb-2" />
             <p className="text-sm font-medium text-gray-600 dark:text-gray-500">
-              No model has been trained yet
-            </p>
+              {t('intelligence.noModelHasBeenTrained')} </p>
             <p className="mt-1 text-xs text-gray-500 max-w-md mx-auto">
-              A model is trained the first time a forecast is requested with
-              enough recorded history behind it. Until then the system says so
-              rather than producing a number from almost nothing.
-            </p>
+              {t('intelligence.aModelIsTrainedThe')} </p>
           </CardContent>
         </Card>
       ) : (
         <Card>
           <CardHeader>
             <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-              Active models
-            </h3>
+              {t('intelligence.activeModels')} </h3>
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
@@ -142,7 +135,7 @@ export default function ModelEvaluationPage() {
                             : '—'}
                         </td>
                         <td className="px-4 py-2.5 tabular-nums text-gray-500">
-                          {Number(model.sampleSize ?? 0).toLocaleString()}
+                          {formatNumber(Number(model.sampleSize ?? 0))}
                         </td>
                         <td className="px-4 py-2.5 tabular-nums text-gray-700 dark:text-gray-300">
                           {String(model.mae ?? '—')}

@@ -140,29 +140,29 @@ export default function LoginPage() {
           */}
           <div className="grid grid-cols-2 gap-4 mb-10">
             {[
-              { label: 'Products', value: 'Stock & pricing' },
-              { label: 'Sales', value: 'Point of sale' },
-              { label: 'Purchases', value: 'Suppliers & receiving' },
-              { label: 'Reports', value: 'Profit & loss' },
+              { labelKey: 'navigation.products', valueKey: 'authentication.cardProductsValue' },
+              { labelKey: 'navigation.sales', valueKey: 'authentication.cardSalesValue' },
+              { labelKey: 'navigation.purchases', valueKey: 'authentication.cardPurchasesValue' },
+              { labelKey: 'navigation.reports', valueKey: 'authentication.cardReportsValue' },
             ].map(item => (
-              <div key={item.label} className="bg-white/10 backdrop-blur-sm rounded-xl p-4 text-left">
-                <p className="text-blue-100 text-xs font-medium mb-1">{item.label}</p>
-                <p className="text-white text-lg font-bold leading-tight">{item.value}</p>
+              <div key={item.labelKey} className="bg-white/10 backdrop-blur-sm rounded-xl p-4 text-left">
+                <p className="text-blue-100 text-xs font-medium mb-1">{t(item.labelKey)}</p>
+                <p className="text-white text-lg font-bold leading-tight">{t(item.valueKey)}</p>
               </div>
             ))}
           </div>
 
           <h2 className="text-white text-2xl font-bold mb-3">
-            Complete Inventory Control
+            {t('authentication.loginHeadline')}
           </h2>
           <p className="text-blue-100 text-sm leading-relaxed">
-            Track products, manage sales, handle purchases, and generate powerful financial reports — all in one place.
+            {t('authentication.loginDescription')}
           </p>
 
           {/* Bottom chart icon */}
           <div className="mt-10 flex items-center justify-center gap-2 text-blue-200 text-sm">
             <BarChart3 size={16} />
-            <span>Real-time business intelligence</span>
+            <span>{t('authentication.realtimeBi')}</span>
           </div>
         </div>
       </div>
@@ -303,7 +303,7 @@ export default function LoginPage() {
           </div>
 
           <p className="mt-6 text-center text-xs text-gray-500 dark:text-gray-600">
-            © {new Date().getFullYear()} StockFlow. All rights reserved.
+            {t('authentication.copyright', { year: new Date().getFullYear() })}
           </p>
         </div>
       </div>

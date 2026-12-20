@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from '@/i18n';
 
 import React, { useRef, useState } from "react";
 import { CreditCard } from "lucide-react";
@@ -60,6 +61,7 @@ export default function ChapaPayButton({
   disabled?: boolean;
   className?: string;
 }) {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const { data: chapaEnabled = false, isLoading } = useChapaEnabled();
   const [amountInput, setAmountInput] = useState<string>(amount.toFixed(2));
@@ -203,7 +205,7 @@ export default function ChapaPayButton({
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-[8rem]">
           <Input
-            label="Amount (ETB)"
+            label={t('accounting.amountEtb')}
             type="number"
             min="0.01"
             max={outstanding.toFixed(2)}
@@ -211,29 +213,29 @@ export default function ChapaPayButton({
             value={amountInput}
             onChange={(e) => setAmountInput(e.target.value)}
             disabled={submitting || disabled}
-            aria-label="Chapa payment amount"
+            aria-label={t('finance.chapaPaymentAmount')}
           />
         </div>
         <div className="min-w-[11rem]">
           <Input
-            label="Customer Phone"
+            label={t('finance.customerPhone')}
             type="tel"
-            placeholder="09XXXXXXXX or 07XXXXXXXX"
+            placeholder={t('finance.k09xxxxxxxxOr07xxxxxxxx')}
             value={phoneInput}
             onChange={(e) => setPhoneInput(e.target.value)}
             disabled={submitting || disabled}
-            aria-label="Chapa customer phone"
+            aria-label={t('POS.chapaCustomerPhone')}
           />
         </div>
         <div className="min-w-[12rem]">
           <Input
-            label="Customer Email (optional)"
+            label={t('finance.customerEmailOptional')}
             type="email"
             placeholder="customer@example.com"
             value={emailInput}
             onChange={(e) => setEmailInput(e.target.value)}
             disabled={submitting || disabled}
-            aria-label="Chapa customer email"
+            aria-label={t('POS.chapaCustomerEmail')}
           />
         </div>
         <Button
@@ -241,7 +243,7 @@ export default function ChapaPayButton({
           disabled={submitting || disabled || isLoading || outstanding <= 0}
           loading={submitting}
           className="gap-2"
-          aria-label="Pay with Chapa"
+          aria-label={t('sales.payWithChapa')}
         >
           <CreditCard size={16} />
           {submitting ? "Starting checkout…" : "Pay with Chapa"}
@@ -254,12 +256,10 @@ export default function ChapaPayButton({
       )}
       {reconciliationNeeded && transactionReference && (
         <Button type="button" variant="outline" onClick={() => void reconcile()} disabled={submitting} className="mt-2">
-          Reconcile existing checkout
-        </Button>
+          {t('finance.reconcileExistingCheckout')} </Button>
       )}
       <p className="mt-1 text-xs text-gray-500">
-        You'll be redirected to Chapa's secure checkout. Payment is recorded only after verification.
-      </p>
+        {t('finance.youllBeRedirectedToChapas')} </p>
     </div>
   );
 }

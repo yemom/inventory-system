@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,20 +27,21 @@ const STATUS_COLOR: Record<string, string> = {
 
 // ── Period detail rows ────────────────────────────────────────────────────────
 function PeriodItems({ items }: { items: PayrollItem[] }) {
-  if (!items.length) return <p className="p-4 text-sm text-gray-500">No payroll items in this period.</p>;
+  const { t } = useLocale();
+  if (!items.length) return <p className="p-4 text-sm text-gray-500">{t('payroll.noPayrollItemsInThis')}</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
           <tr className="border-b text-left text-gray-500">
-            <th className="p-2">Employee</th>
-            <th className="p-2">Department</th>
-            <th className="p-2">Gross</th>
-            <th className="p-2">Income tax</th>
-            <th className="p-2">Emp. pension</th>
-            <th className="p-2">Empr. pension</th>
-            <th className="p-2">Net pay</th>
-            <th className="p-2">Breakdown</th>
+            <th className="p-2">{t('humanResources.employee')}</th>
+            <th className="p-2">{t('payroll.department')}</th>
+            <th className="p-2">{t('payroll.gross')}</th>
+            <th className="p-2">{t('payroll.incomeTax')}</th>
+            <th className="p-2">{t('payroll.empPension')}</th>
+            <th className="p-2">{t('payroll.emprPension')}</th>
+            <th className="p-2">{t('payroll.netPay')}</th>
+            <th className="p-2">{t('payroll.breakdown')}</th>
           </tr>
         </thead>
         <tbody>
@@ -68,6 +70,7 @@ function PeriodItems({ items }: { items: PayrollItem[] }) {
 
 // ── Single period row with expand ────────────────────────────────────────────
 function PeriodRow({ period }: { period: PayrollPeriod }) {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const { toast } = useToast();
   const { hasPermission } = useAuth();
@@ -162,17 +165,16 @@ function PeriodRow({ period }: { period: PayrollPeriod }) {
         <tr className="bg-gray-50 dark:bg-gray-800/30">
           <td colSpan={8} className="px-4 py-2">
             {detail.isLoading ? (
-              <p className="text-sm text-gray-500 p-2">Loading items…</p>
+              <p className="text-sm text-gray-500 p-2">{t('payroll.loadingItems')}</p>
             ) : (
               <PeriodItems items={detail.data?.items ?? []} />
             )}
             {period.ruleVersion && (
               period.ruleVersion.includes('awaiting-accountant-verification') ? (
                 <p className="px-2 pb-2 text-sm text-amber-700 dark:text-amber-300">
-                  Payroll amounts have not been calculated. Verify the effective tax and pension rules, then create this period again.
-                </p>
+                  {t('payroll.payrollAmountsHaveNotBeen')} </p>
               ) : (
-                <p className="px-2 pb-2 text-xs text-gray-500">Rule snapshot: {period.ruleVersion}</p>
+                <p className="px-2 pb-2 text-xs text-gray-500">{t('payroll.ruleSnapshot')} {period.ruleVersion}</p>
               )
             )}
           </td>
@@ -184,6 +186,7 @@ function PeriodRow({ period }: { period: PayrollPeriod }) {
 
 // ── Main page ────────────────────────────────────────────────────────────────
 export default function PayrollPage() {
+  const { t } = useLocale();
   const qc = useQueryClient();
   const { toast } = useToast();
   const { hasPermission } = useAuth();
@@ -234,22 +237,20 @@ export default function PayrollPage() {
   if (!canViewPayroll) {
     return (
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-        Payroll data is restricted to users with payroll summary access.
-      </div>
+        {t('payroll.payrollDataIsRestrictedTo')} </div>
     );
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Payroll Management"
-        subtitle="Draft payroll uses effective-dated Ethiopian tax and pension rules. Finalisation requires all active rules to be verified by an authorised accountant."
+        title={t('navigation.payrollManagement')}
+        subtitle={t('payroll.draftPayrollUsesEffectiveDated')}
         actions={
           <div className="flex items-center gap-3">
             <Link href="/payroll/profiles"
               className="text-sm font-medium text-blue-600 hover:text-blue-700">
-              Employee profiles →
-            </Link>
+              {t('payroll.employeeProfiles')} </Link>
             {canProcess && (
               <Button onClick={() => create.mutate()} disabled={create.isPending || currentPeriodExists}>
                 <Plus size={14} />
@@ -266,15 +267,13 @@ export default function PayrollPage() {
           <div className="flex items-center gap-2">
             <Users size={16} className="text-blue-600 flex-shrink-0" />
             <span>
-              <strong>No payroll records have been generated yet.</strong> Authentic metrics are derived strictly from persisted records. Configure employee payroll profiles to start.
-            </span>
+              <strong>{t('payroll.noPayrollRecordsHaveBeen')}</strong> {t('payroll.authenticMetricsAreDerivedStrictly')} </span>
           </div>
           <Link
             href="/payroll/profiles"
             className="px-3 py-1 bg-blue-600 text-white rounded font-medium hover:bg-blue-700 whitespace-nowrap ml-4"
           >
-            Setup Employee Profiles
-          </Link>
+            {t('payroll.setupEmployeeProfiles')} </Link>
         </div>
       )}
 
@@ -282,33 +281,32 @@ export default function PayrollPage() {
       {dashboard.error ? (
         <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-800/40 dark:bg-red-950/30">
           <AlertCircle size={16} />
-          Unable to load payroll dashboard. Start the backend and ensure payroll profiles exist.
-        </div>
+          {t('payroll.unableToLoadPayrollDashboard')} </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
-            title="Gross payroll"
+            title={t('payroll.grossPayroll')}
             value={d ? etb(d.grossPayroll) : '…'}
             icon={<Users size={20} />}
             color="blue"
             changeLabel={d ? `${d.activeProfiles} active profile${d.activeProfiles !== 1 ? 's' : ''}` : ''}
           />
           <StatCard
-            title="Net payroll"
+            title={t('payroll.netPayroll')}
             value={d ? etb(d.netPayroll) : '…'}
             icon={<WalletCards size={20} />}
             color="emerald"
             changeLabel="After tax and pension deductions"
           />
           <StatCard
-            title="Employment income tax"
+            title={t('payroll.employmentIncomeTax')}
             value={d ? etb(d.employmentTax) : '…'}
             icon={<Banknote size={20} />}
             color="amber"
             changeLabel="Progressive Ethiopian tax brackets"
           />
           <StatCard
-            title="Total employer cost"
+            title={t('payroll.totalEmployerCost')}
             value={d ? etb(d.employerCost) : '…'}
             icon={<Landmark size={20} />}
             color="purple"
@@ -320,40 +318,35 @@ export default function PayrollPage() {
       {/* Periods table */}
       <Card>
         <CardHeader>
-          <h2 className="font-semibold">Payroll Periods</h2>
+          <h2 className="font-semibold">{t('payroll.payrollPeriods')}</h2>
           <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-            Expand a period to view per-employee breakdown. Finalisation requires all effective
-            tax rules to be in VERIFIED status.
-          </p>
+            {t('payroll.expandAPeriodToView')} </p>
         </CardHeader>
         <CardContent>
           {periods.isLoading ? (
-            <p className="text-sm text-gray-500">Loading periods…</p>
+            <p className="text-sm text-gray-500">{t('payroll.loadingPeriods')}</p>
           ) : periods.error ? (
             <p className="text-sm text-red-500">
-              Unable to load payroll periods. Backend may be unavailable.
-            </p>
+              {t('payroll.unableToLoadPayrollPeriods')} </p>
           ) : !periods.data?.length ? (
             <div className="py-10 text-center">
-              <p className="text-sm text-gray-500">No payroll periods yet.</p>
+              <p className="text-sm text-gray-500">{t('payroll.noPayrollPeriodsYet')}</p>
               <p className="mt-1 text-xs text-gray-500">
-                First <Link href="/payroll/profiles" className="text-blue-600 hover:underline">add employee payroll profiles</Link>,
-                then create a period above.
-              </p>
+                {t('payroll.first')} <Link href="/payroll/profiles" className="text-blue-600 hover:underline">add employee payroll profiles</Link>{t('payroll.thenCreateAPeriodAbove')} </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs text-gray-500">
-                    <th className="p-3">Period</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3">Gross</th>
-                    <th className="p-3">Income tax</th>
-                    <th className="p-3">Employee pension</th>
-                    <th className="p-3">Net pay</th>
-                    <th className="p-3">Employer cost</th>
-                    <th className="p-3">Actions</th>
+                    <th className="p-3">{t('accounting.period')}</th>
+                    <th className="p-3">{t('common.status')}</th>
+                    <th className="p-3">{t('payroll.gross')}</th>
+                    <th className="p-3">{t('payroll.incomeTax')}</th>
+                    <th className="p-3">{t('payroll.employeePension')}</th>
+                    <th className="p-3">{t('payroll.netPay')}</th>
+                    <th className="p-3">{t('payroll.employerCost')}</th>
+                    <th className="p-3">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -367,10 +360,7 @@ export default function PayrollPage() {
 
       <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-800/40 dark:bg-blue-950/30 dark:text-blue-300">
         <AlertCircle size={15} className="mr-1.5 inline" />
-        <strong>Ethiopian payroll compliance note:</strong> Employment income tax uses the progressive
-        brackets from Proclamation No. 1395/2025. Employee pension is 7 % and employer pension is 11 %
-        of gross salary (Proclamation No. 1268/2022). All rates require accountant verification before finalisation.
-      </div>
+        <strong>{t('payroll.ethiopianPayrollComplianceNote')}</strong> {t('payroll.employmentIncomeTaxUsesThe')} </div>
     </div>
   );
 }

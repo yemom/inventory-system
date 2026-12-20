@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useState } from 'react';
 import {
   AlertTriangle,
@@ -56,13 +57,13 @@ export default function AiInsightPanel({
   error,
   onRetry,
 }: AiInsightPanelProps) {
+  const { t } = useLocale();
   if (isLoading) {
     return (
       <Card>
         <CardHeader>
           <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-            <Sparkles size={16} className="text-purple-500" /> Business intelligence
-          </h3>
+            <Sparkles size={16} className="text-purple-500" /> {t('intelligence.businessIntelligence')} </h3>
         </CardHeader>
         <CardContent className="space-y-3">
           {[0, 1, 2].map((i) => (
@@ -72,7 +73,7 @@ export default function AiInsightPanel({
               aria-hidden
             />
           ))}
-          <p className="text-xs text-gray-500">Analysing recorded transactions…</p>
+          <p className="text-xs text-gray-500">{t('intelligence.analysingRecordedTransactions')}</p>
         </CardContent>
       </Card>
     );
@@ -83,23 +84,18 @@ export default function AiInsightPanel({
       <Card>
         <CardHeader>
           <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-            <AlertTriangle size={16} className="text-amber-500" /> Business intelligence
-          </h3>
+            <AlertTriangle size={16} className="text-amber-500" /> {t('intelligence.businessIntelligence')} </h3>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-gray-600 dark:text-gray-500">
-            The analysis could not be produced. The figures on this page come from
-            the same records, so they are unaffected — only the commentary and the
-            forecasts are missing.
-          </p>
+            {t('intelligence.theAnalysisCouldNotBe2')} </p>
           {onRetry && (
             <button
               type="button"
               onClick={onRetry}
               className="mt-3 text-sm font-medium text-blue-600 hover:underline"
             >
-              Try again
-            </button>
+              {t('dashboard.tryAgain')} </button>
           )}
         </CardContent>
       </Card>
@@ -123,11 +119,9 @@ export default function AiInsightPanel({
           <CardHeader>
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-                Suggested reordering
-              </h3>
+                {t('intelligence.suggestedReordering')} </h3>
               <span className="text-xs text-gray-500">
-                Advice only — nothing has been ordered
-              </span>
+                {t('intelligence.adviceOnlyNothingHasBeen')} </span>
             </div>
           </CardHeader>
           <CardContent className="p-0">
@@ -145,12 +139,10 @@ export default function AiInsightPanel({
         <CardHeader>
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-              What the numbers say
-            </h3>
+              {t('intelligence.whatTheNumbersSay')} </h3>
             {insightList.length > 0 && (
               <span className="text-xs text-gray-500">
-                {insightList.length} observation
-                {insightList.length === 1 ? '' : 's'}
+                {insightList.length} {t('intelligence.observation')} {insightList.length === 1 ? '' : 's'}
               </span>
             )}
           </div>
@@ -158,7 +150,7 @@ export default function AiInsightPanel({
         <CardContent className={hasNothing ? 'py-8' : 'p-0'}>
           {hasNothing ? (
             <EmptyState
-              title="Nothing stands out"
+              title={t('intelligence.nothingStandsOut')}
               body="Nothing in this period differs enough from your own history to be worth raising. That is a real answer, not a missing one."
             />
           ) : (
@@ -177,11 +169,9 @@ export default function AiInsightPanel({
           <CardHeader>
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-                Worth a look
-              </h3>
+                {t('intelligence.worthALook')} </h3>
               <span className="text-xs text-gray-500">
-                Investigation prompts, not findings
-              </span>
+                {t('intelligence.investigationPromptsNotFindings')} </span>
             </div>
           </CardHeader>
           <CardContent className="p-0">
@@ -192,8 +182,7 @@ export default function AiInsightPanel({
             </ul>
             {anomalyList.length > 8 && (
               <p className="px-6 py-3 text-xs text-gray-500 border-t border-gray-100 dark:border-gray-700/50">
-                {anomalyList.length - 8} more in the AI anomalies report.
-              </p>
+                {anomalyList.length - 8} {t('intelligence.moreInTheAiAnomalies')} </p>
             )}
           </CardContent>
         </Card>
@@ -205,6 +194,7 @@ export default function AiInsightPanel({
 // ── Rows ─────────────────────────────────────────────────────────────────────
 
 function InsightRow({ insight }: { insight: Insight }) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const Icon =
     insight.severity === 'INFO' ? Info : TrendingDown;
@@ -248,8 +238,7 @@ function InsightRow({ insight }: { insight: Insight }) {
                 href={insight.sourceUrl}
                 className="text-blue-600 hover:underline"
               >
-                Open the report
-              </Link>
+                {t('intelligence.openTheReport')} </Link>
             )}
           </div>
 
@@ -328,6 +317,7 @@ function RecommendationRow({
 }: {
   recommendation: ReorderRecommendation;
 }) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const urgent = recommendation.urgency === 'OUT_OF_STOCK';
   const days = recommendation.daysOfStockRemaining;
@@ -345,8 +335,7 @@ function RecommendationRow({
             </Badge>
           </div>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
-            {recommendation.stockOnHand} in stock
-            {recommendation.stockOnOrder > 0 &&
+            {recommendation.stockOnHand} {t('intelligence.inStock')} {recommendation.stockOnOrder > 0 &&
               `, ${recommendation.stockOnOrder} already on order`}
             {days !== null &&
               ` · about ${days} days of cover at ${recommendation.averageDailyUnits} units/day`}
@@ -371,14 +360,14 @@ function RecommendationRow({
       {open && (
         <div className="mt-3 rounded-lg bg-gray-50 dark:bg-gray-700/30 p-3">
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2">
-            <EvidenceTerm label="Reorder point" value={`${recommendation.reorderPoint} units`} />
-            <EvidenceTerm label="Safety stock" value={`${recommendation.safetyStock} units`} />
+            <EvidenceTerm label={t('intelligence.reorderPoint')} value={`${recommendation.reorderPoint} units`} />
+            <EvidenceTerm label={t('intelligence.safetyStock')} value={`${recommendation.safetyStock} units`} />
             <EvidenceTerm
-              label="Lead time"
+              label={t('intelligence.leadTime')}
               value={`${recommendation.leadTimeDays} days`}
             />
             <EvidenceTerm
-              label="Variability"
+              label={t('intelligence.variability')}
               value={recommendation.coefficientOfVariation.toFixed(2)}
             />
           </dl>

@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useMemo } from 'react';
 import {
   Area,
@@ -62,6 +63,7 @@ export default function ForecastChart({
   horizon,
   onHorizonChange,
 }: ForecastChartProps) {
+  const { t } = useLocale();
   const { data, boundaryIndex } = useMemo(() => buildChartData(forecast), [forecast]);
 
   if (isLoading) {
@@ -69,8 +71,7 @@ export default function ForecastChart({
       <Card>
         <CardHeader>
           <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-            Sales forecast
-          </h3>
+            {t('intelligence.salesForecast')} </h3>
         </CardHeader>
         <CardContent>
           <div className="h-[280px] rounded-lg bg-gray-100 dark:bg-gray-700/50 animate-pulse" />
@@ -84,14 +85,12 @@ export default function ForecastChart({
       <Card>
         <CardHeader>
           <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-            Sales forecast
-          </h3>
+            {t('intelligence.salesForecast')} </h3>
         </CardHeader>
         <CardContent>
           <div className="py-10 text-center">
             <p className="text-sm font-medium text-gray-600 dark:text-gray-500">
-              Not enough trading history to forecast
-            </p>
+              {t('intelligence.notEnoughTradingHistoryTo')} </p>
             <p className="mt-2 text-xs text-gray-500 max-w-lg mx-auto">
               {forecast?.explanation ??
                 'A forecast needs several weeks of recorded sales. Until then the figures below remain accurate — only the projection is unavailable.'}
@@ -108,10 +107,9 @@ export default function ForecastChart({
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-              Sales forecast
-            </h3>
+              {t('intelligence.salesForecast')} </h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              {forecast.historyDates?.length ?? 0} days of recorded sales ·{' '}
+              {forecast.historyDates?.length ?? 0} {t('intelligence.daysOfRecordedSales')}{' '}
               {formatDate(forecast.from)} – {formatDate(forecast.to)}
             </p>
           </div>
@@ -238,17 +236,14 @@ export default function ForecastChart({
           <Badge variant="info">{forecast.algorithm}</Badge>
           {forecast.mae !== null && (
             <span className="text-gray-500 dark:text-gray-500">
-              typically wrong by {formatCurrency(forecast.mae)} a day
-            </span>
+              typically wrong by {formatCurrency(forecast.mae)} {t('intelligence.aDay')} </span>
           )}
           {forecast.mapePercent !== null ? (
             <span className="text-gray-500 dark:text-gray-500">
-              ({forecast.mapePercent}% on held-out data)
-            </span>
+              ({forecast.mapePercent}{t('intelligence.onHeldOutData')} </span>
           ) : (
             <span className="text-gray-500">
-              percentage error unavailable — some days had no sales
-            </span>
+              {t('intelligence.percentageErrorUnavailableSomeDays')} </span>
           )}
           {forecast.modelVersion && (
             <span className="text-gray-500">· {forecast.modelVersion}</span>
@@ -257,22 +252,19 @@ export default function ForecastChart({
 
         <details className="mt-2 text-xs">
           <summary className="cursor-pointer text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
-            How this forecast was produced
-          </summary>
+            {t('intelligence.howThisForecastWasProduced')} </summary>
           <div className="mt-2 space-y-1 text-gray-500 dark:text-gray-500">
             <p>{forecast.explanation}</p>
             <p>{forecast.basis}</p>
             {forecast.trendPercent !== null && (
               <p>
-                Over this period sales have{' '}
+                {t('intelligence.overThisPeriodSalesHave')}{' '}
                 {forecast.trendPercent >= 0 ? 'risen' : 'fallen'}{' '}
                 {Math.abs(forecast.trendPercent)}%.
               </p>
             )}
             <p>
-              The shaded range is a prediction interval: a forecast is a range, not
-              a promise, and the band widens the further ahead it reaches.
-            </p>
+              {t('intelligence.theShadedRangeIsA')} </p>
           </div>
         </details>
       </CardContent>

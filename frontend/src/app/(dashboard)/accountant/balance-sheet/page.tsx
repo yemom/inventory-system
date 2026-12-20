@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -12,6 +13,7 @@ const ETB = (n: number) =>
   new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB', minimumFractionDigits: 2 }).format(n);
 
 export default function BalanceSheetPage() {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const [report, setReport] = useState<BalanceSheetReport | null>(null);
   const [asOf, setAsOf] = useState(new Date().toISOString().slice(0, 10));
@@ -41,7 +43,7 @@ export default function BalanceSheetPage() {
     return (
       <div className="p-8 text-center text-gray-500">
         <Shield className="mx-auto mb-2 text-amber-500" size={32} />
-        <p>You do not have permission to view Balance Sheets.</p>
+        <p>{t('accounting.youDoNotHavePermission')}</p>
       </div>
     );
   }
@@ -49,8 +51,8 @@ export default function BalanceSheetPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title="Balance Sheet"
-        subtitle="Statement of financial position — Assets, Liabilities, and Owner's Equity"
+        title={t('navigation.balanceSheet')}
+        subtitle={t('accounting.statementOfFinancialPositionAssets')}
         actions={
           <div className="flex items-center gap-3">
             <input
@@ -79,8 +81,7 @@ export default function BalanceSheetPage() {
                 }}
                 className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700"
               >
-                <Download size={14} /> Export CSV
-              </button>
+                <Download size={14} /> {t('accounting.exportCsv')} </button>
             )}
             <button
               onClick={fetchBalanceSheet}
@@ -88,8 +89,7 @@ export default function BalanceSheetPage() {
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              Refresh
-            </button>
+              {t('accounting.refresh')} </button>
           </div>
         }
       />
@@ -127,11 +127,11 @@ export default function BalanceSheetPage() {
 
           <div className="flex items-center gap-6 text-right">
             <div>
-              <p className="text-xs uppercase tracking-wide opacity-70">Total Assets</p>
+              <p className="text-xs uppercase tracking-wide opacity-70">{t('accounting.totalAssets')}</p>
               <p className="font-mono text-lg font-bold">{ETB(report.totalAssets)}</p>
             </div>
             <div>
-              <p className="text-xs uppercase tracking-wide opacity-70">Liabilities + Equity</p>
+              <p className="text-xs uppercase tracking-wide opacity-70">{t('accounting.liabilitiesEquity')}</p>
               <p className="font-mono text-lg font-bold">{ETB(report.totalLiabilitiesAndEquity)}</p>
             </div>
           </div>
@@ -144,11 +144,10 @@ export default function BalanceSheetPage() {
           {/* Assets Section */}
           <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
             <h3 className="font-bold text-gray-900 dark:text-gray-100 uppercase text-xs tracking-wider border-b border-gray-200 pb-2 dark:border-gray-700">
-              Assets
-            </h3>
+              {t('accounting.assets')} </h3>
             <div className="mt-4 space-y-3">
               <div>
-                <h4 className="text-xs font-semibold text-gray-500 uppercase mb-2">Current Assets</h4>
+                <h4 className="text-xs font-semibold text-gray-500 uppercase mb-2">{t('accounting.currentAssets')}</h4>
                 <div className="space-y-1.5">
                   {report.currentAssets.map(a => (
                     <div key={a.code} className="flex justify-between text-xs py-1 text-gray-700 dark:text-gray-300">
@@ -161,7 +160,7 @@ export default function BalanceSheetPage() {
 
               <div className="border-t-2 border-gray-300 pt-3 dark:border-gray-600">
                 <div className="flex justify-between items-center text-sm font-bold text-gray-900 dark:text-gray-100">
-                  <span>TOTAL ASSETS</span>
+                  <span>{t('accounting.totalAssets2')}</span>
                   <span className="font-mono text-emerald-600 dark:text-emerald-400">{ETB(report.totalAssets)}</span>
                 </div>
               </div>
@@ -173,11 +172,10 @@ export default function BalanceSheetPage() {
             {/* Liabilities */}
             <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
               <h3 className="font-bold text-gray-900 dark:text-gray-100 uppercase text-xs tracking-wider border-b border-gray-200 pb-2 dark:border-gray-700">
-                Liabilities
-              </h3>
+                {t('accounting.liabilities')} </h3>
               <div className="mt-4 space-y-3">
                 <div>
-                  <h4 className="text-xs font-semibold text-gray-500 uppercase mb-2">Current Liabilities</h4>
+                  <h4 className="text-xs font-semibold text-gray-500 uppercase mb-2">{t('accounting.currentLiabilities')}</h4>
                   <div className="space-y-1.5">
                     {report.currentLiabilities.map(l => (
                       <div key={l.code} className="flex justify-between text-xs py-1 text-gray-700 dark:text-gray-300">
@@ -190,7 +188,7 @@ export default function BalanceSheetPage() {
 
                 <div className="border-t border-gray-200 pt-2 dark:border-gray-700">
                   <div className="flex justify-between text-xs font-bold text-gray-800 dark:text-gray-200">
-                    <span>Total Liabilities</span>
+                    <span>{t('accounting.totalLiabilities')}</span>
                     <span className="font-mono">{ETB(report.totalLiabilities)}</span>
                   </div>
                 </div>
@@ -200,8 +198,7 @@ export default function BalanceSheetPage() {
             {/* Equity */}
             <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
               <h3 className="font-bold text-gray-900 dark:text-gray-100 uppercase text-xs tracking-wider border-b border-gray-200 pb-2 dark:border-gray-700">
-                Owner&apos;s Equity
-              </h3>
+                {t('accounting.ownerAposSEquity')} </h3>
               <div className="mt-4 space-y-3">
                 <div className="space-y-1.5">
                   {report.equityItems.map(e => (
@@ -214,14 +211,14 @@ export default function BalanceSheetPage() {
 
                 <div className="border-t border-gray-200 pt-2 dark:border-gray-700">
                   <div className="flex justify-between text-xs font-bold text-gray-800 dark:text-gray-200">
-                    <span>Total Equity</span>
+                    <span>{t('accounting.totalEquity')}</span>
                     <span className="font-mono">{ETB(report.totalEquity)}</span>
                   </div>
                 </div>
 
                 <div className="border-t-2 border-gray-300 pt-3 dark:border-gray-600">
                   <div className="flex justify-between items-center text-sm font-bold text-gray-900 dark:text-gray-100">
-                    <span>TOTAL LIABILITIES &amp; EQUITY</span>
+                    <span>{t('accounting.totalLiabilitiesAmpEquity')}</span>
                     <span className="font-mono text-emerald-600 dark:text-emerald-400">{ETB(report.totalLiabilitiesAndEquity)}</span>
                   </div>
                 </div>

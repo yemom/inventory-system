@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -14,6 +15,7 @@ const ETB = (n: number) =>
   new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB', minimumFractionDigits: 2 }).format(n);
 
 export default function ReconciliationPage() {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const canReconcile = hasPermission('ACCOUNTING_RECONCILE') || hasPermission('ACCOUNTING_VIEW') || hasPermission('SUPER_ADMIN');
 
@@ -90,26 +92,22 @@ export default function ReconciliationPage() {
       case 'RECONCILED':
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-            <CheckCircle2 size={12} /> Reconciled
-          </span>
+            <CheckCircle2 size={12} /> {t('accounting.reconciled')} </span>
         );
       case 'DISCREPANCY':
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800 dark:bg-red-950/50 dark:text-red-300">
-            <AlertTriangle size={12} /> Discrepancy
-          </span>
+            <AlertTriangle size={12} /> {t('accounting.discrepancy')} </span>
         );
       case 'PENDING_DISBURSEMENT':
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-            <Clock size={12} /> Pending Disbursement
-          </span>
+            <Clock size={12} /> {t('accounting.pendingDisbursement')} </span>
         );
       default:
         return (
           <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-semibold text-purple-800 dark:bg-purple-950/50 dark:text-purple-300">
-            <HelpCircle size={12} /> Investigate
-          </span>
+            <HelpCircle size={12} /> {t('accounting.investigate')} </span>
         );
     }
   };
@@ -119,14 +117,13 @@ export default function ReconciliationPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title="Reconciliation Workflow"
-        subtitle="Cross-verify subledger transactions (Sales, Expenses, VAT, Payroll) with the General Ledger"
+        title={t('accounting.reconciliationWorkflow')}
+        subtitle={t('accounting.crossVerifySubledgerTransactionsSales')}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
               <label htmlFor="asOf" className="text-xs font-medium text-gray-500 dark:text-gray-500">
-                As of Date:
-              </label>
+                {t('accounting.asOfDate')} </label>
               <input
                 id="asOf"
                 type="date"
@@ -141,16 +138,14 @@ export default function ReconciliationPage() {
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              Refresh
-            </button>
+              {t('accounting.refresh')} </button>
             <button
               onClick={exportCsv}
               disabled={!report || report.items.length === 0}
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700"
             >
               <Download size={14} />
-              Export CSV
-            </button>
+              {t('accounting.exportCsv')} </button>
           </div>
         }
       />
@@ -165,43 +160,41 @@ export default function ReconciliationPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">Items Verified</p>
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">{t('accounting.itemsVerified')}</p>
           <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-gray-100">
             {report?.totalChecked ?? 0}
           </p>
-          <p className="mt-1 text-xs text-gray-500">Across VAT, Payroll & Subledgers</p>
+          <p className="mt-1 text-xs text-gray-500">{t('accounting.acrossVatPayrollSubledgers')}</p>
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">Discrepancy Count</p>
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">{t('accounting.discrepancyCount')}</p>
           <p className={`mt-2 text-2xl font-bold ${(report?.discrepanciesCount ?? 0) > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
             {report?.discrepanciesCount ?? 0}
           </p>
-          <p className="mt-1 text-xs text-gray-500">Items requiring investigation</p>
+          <p className="mt-1 text-xs text-gray-500">{t('accounting.itemsRequiringInvestigation')}</p>
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">Net Discrepancy Amount</p>
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">{t('accounting.netDiscrepancyAmount')}</p>
           <p className={`mt-2 text-2xl font-bold ${(report?.totalDiscrepancyAmount ?? 0) !== 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'}`}>
             {ETB(report?.totalDiscrepancyAmount ?? 0)}
           </p>
-          <p className="mt-1 text-xs text-gray-500">Subledger variance to GL</p>
+          <p className="mt-1 text-xs text-gray-500">{t('accounting.subledgerVarianceToGl')}</p>
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">Review Status</p>
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-500">{t('accounting.reviewStatus')}</p>
           <div className="mt-2 flex items-center gap-2">
             {(report?.discrepanciesCount ?? 0) === 0 ? (
               <span className="flex items-center gap-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">
-                <ShieldCheck size={22} /> Fully Reconciled
-              </span>
+                <ShieldCheck size={22} /> {t('accounting.fullyReconciled')} </span>
             ) : (
               <span className="flex items-center gap-1 text-lg font-bold text-amber-600 dark:text-amber-400">
-                <AlertTriangle size={22} /> Attention Needed
-              </span>
+                <AlertTriangle size={22} /> {t('accounting.attentionNeeded')} </span>
             )}
           </div>
-          <p className="mt-1 text-xs text-gray-500">As of {asOfDate}</p>
+          <p className="mt-1 text-xs text-gray-500">{t('accounting.asOf')} {asOfDate}</p>
         </div>
       </div>
 
@@ -211,7 +204,7 @@ export default function ReconciliationPage() {
           <Search size={16} className="text-gray-500" />
           <input
             type="text"
-            placeholder="Search reference, description, category..."
+            placeholder={t('accounting.searchReferenceDescriptionCategory')}
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             className="w-full bg-transparent text-sm placeholder-gray-400 focus:outline-none dark:text-gray-200"
@@ -219,13 +212,12 @@ export default function ReconciliationPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1 text-xs text-gray-500">
-            <Filter size={14} /> Category:
-            <select
+            <Filter size={14} /> {t('accounting.category2')} <select
               value={categoryFilter}
               onChange={e => setCategoryFilter(e.target.value)}
               className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
             >
-              <option value="ALL">All Categories</option>
+              <option value="ALL">{t('accounting.allCategories')}</option>
               {categories.map(cat => (
                 <option key={cat} value={cat}>{cat}</option>
               ))}
@@ -233,17 +225,16 @@ export default function ReconciliationPage() {
           </div>
 
           <div className="flex items-center gap-1 text-xs text-gray-500">
-            Status:
-            <select
+            {t('accounting.status')} <select
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
               className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
             >
-              <option value="ALL">All Statuses</option>
-              <option value="RECONCILED">Reconciled</option>
-              <option value="DISCREPANCY">Discrepancy</option>
-              <option value="PENDING_DISBURSEMENT">Pending Disbursement</option>
-              <option value="INVESTIGATE">Investigate</option>
+              <option value="ALL">{t('accounting.allStatuses')}</option>
+              <option value="RECONCILED">{t('accounting.reconciled')}</option>
+              <option value="DISCREPANCY">{t('accounting.discrepancy')}</option>
+              <option value="PENDING_DISBURSEMENT">{t('accounting.pendingDisbursement')}</option>
+              <option value="INVESTIGATE">{t('accounting.investigate')}</option>
             </select>
           </div>
         </div>
@@ -253,18 +244,16 @@ export default function ReconciliationPage() {
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
           <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
-            Reconciliation Items ({filteredItems.length})
+            {t('accounting.reconciliationItems')}{filteredItems.length})
           </h2>
           <p className="mt-0.5 text-xs text-gray-500">
-            Subledger items matched against corresponding general ledger accounts and verified for balanced postings.
-          </p>
+            {t('accounting.subledgerItemsMatchedAgainstCorresponding')} </p>
         </div>
 
         {loading ? (
           <div className="p-8 text-center text-sm text-gray-500">
             <RefreshCw size={24} className="mx-auto mb-2 animate-spin text-blue-500" />
-            Verifying reconciliation items...
-          </div>
+            {t('accounting.verifyingReconciliationItems')} </div>
         ) : filteredItems.length === 0 ? (
           <div className="p-8 text-center text-sm text-gray-500">
             {report?.items?.length === 0
@@ -276,14 +265,14 @@ export default function ReconciliationPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:border-gray-700 dark:bg-gray-900/50 dark:text-gray-500">
                 <tr>
-                  <th className="px-6 py-3">Category</th>
-                  <th className="px-6 py-3">Reference</th>
-                  <th className="px-6 py-3">Description</th>
-                  <th className="px-6 py-3 text-right">Expected (Subledger)</th>
-                  <th className="px-6 py-3 text-right">Actual (GL)</th>
-                  <th className="px-6 py-3 text-right">Variance</th>
-                  <th className="px-6 py-3 text-center">Status</th>
-                  <th className="px-6 py-3">Notes & Next Actions</th>
+                  <th className="px-6 py-3">{t('products.category')}</th>
+                  <th className="px-6 py-3">{t('common.reference')}</th>
+                  <th className="px-6 py-3">{t('accounting.description')}</th>
+                  <th className="px-6 py-3 text-right">{t('accounting.expectedSubledger')}</th>
+                  <th className="px-6 py-3 text-right">{t('accounting.actualGl')}</th>
+                  <th className="px-6 py-3 text-right">{t('accounting.variance')}</th>
+                  <th className="px-6 py-3 text-center">{t('common.status')}</th>
+                  <th className="px-6 py-3">{t('accounting.notesNextActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
@@ -326,14 +315,14 @@ export default function ReconciliationPage() {
       {/* Helpful links */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-800/50 dark:text-gray-500">
         <div>
-          <span>Need to reconcile recent sales or purchases? </span>
+          <span>{t('accounting.needToReconcileRecentSales')} </span>
           <Link href="/accountant/journal" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
-            Sync operational transactions in Journal Entries <ArrowRight size={12} className="inline" />
+            {t('accounting.syncOperationalTransactionsInJournal')} <ArrowRight size={12} className="inline" />
           </Link>
         </div>
         <div>
           <Link href="/accountant/trial-balance" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
-            View Trial Balance Equilibrium <ArrowRight size={12} className="inline" />
+            {t('accounting.viewTrialBalanceEquilibrium')} <ArrowRight size={12} className="inline" />
           </Link>
         </div>
       </div>

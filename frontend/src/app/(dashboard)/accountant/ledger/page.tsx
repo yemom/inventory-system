@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -12,6 +13,7 @@ const ETB = (n: number) =>
   new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB', minimumFractionDigits: 2 }).format(n);
 
 export default function GeneralLedgerPage() {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null);
@@ -57,7 +59,7 @@ export default function GeneralLedgerPage() {
     return (
       <div className="p-8 text-center text-gray-500">
         <Shield className="mx-auto mb-2 text-amber-500" size={32} />
-        <p>You do not have permission to view the General Ledger.</p>
+        <p>{t('accounting.youDoNotHavePermission3')}</p>
       </div>
     );
   }
@@ -65,8 +67,8 @@ export default function GeneralLedgerPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title="General Ledger"
-        subtitle="Individual account transaction activity and running balance trail"
+        title={t('navigation.generalLedger')}
+        subtitle={t('accounting.individualAccountTransactionActivityAnd')}
         actions={
           <div className="flex items-center gap-3">
             <button
@@ -75,8 +77,7 @@ export default function GeneralLedgerPage() {
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              Refresh
-            </button>
+              {t('accounting.refresh')} </button>
           </div>
         }
       />
@@ -91,7 +92,7 @@ export default function GeneralLedgerPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-[260px]">
-            <label className="block text-xs font-medium text-gray-500 mb-1">Select Account</label>
+            <label className="block text-xs font-medium text-gray-500 mb-1">{t('accounting.selectAccount')}</label>
             <select
               value={selectedAccountId ?? ''}
               onChange={e => setSelectedAccountId(Number(e.target.value))}
@@ -106,7 +107,7 @@ export default function GeneralLedgerPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">From Date</label>
+            <label className="block text-xs font-medium text-gray-500 mb-1">{t('accounting.fromDate')}</label>
             <input
               type="date"
               value={from}
@@ -116,7 +117,7 @@ export default function GeneralLedgerPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">To Date</label>
+            <label className="block text-xs font-medium text-gray-500 mb-1">{t('accounting.toDate')}</label>
             <input
               type="date"
               value={to}
@@ -140,8 +141,7 @@ export default function GeneralLedgerPage() {
             }}
             className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
           >
-            <Download size={14} /> Export CSV
-          </button>
+            <Download size={14} /> {t('accounting.exportCsv')} </button>
         )}
       </div>
 
@@ -149,19 +149,19 @@ export default function GeneralLedgerPage() {
       {report && (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-            <p className="text-xs uppercase font-medium text-gray-500">Opening Balance</p>
+            <p className="text-xs uppercase font-medium text-gray-500">{t('accounting.openingBalance')}</p>
             <p className="mt-1 text-xl font-bold font-mono text-gray-800 dark:text-gray-100">{ETB(report.openingBalance)}</p>
           </div>
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-            <p className="text-xs uppercase font-medium text-gray-500">Period Debits</p>
+            <p className="text-xs uppercase font-medium text-gray-500">{t('accounting.periodDebits')}</p>
             <p className="mt-1 text-xl font-bold font-mono text-blue-600 dark:text-blue-400">{ETB(report.totalDebit)}</p>
           </div>
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-            <p className="text-xs uppercase font-medium text-gray-500">Period Credits</p>
+            <p className="text-xs uppercase font-medium text-gray-500">{t('accounting.periodCredits')}</p>
             <p className="mt-1 text-xl font-bold font-mono text-amber-600 dark:text-amber-400">{ETB(report.totalCredit)}</p>
           </div>
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-            <p className="text-xs uppercase font-medium text-gray-500">Closing Balance</p>
+            <p className="text-xs uppercase font-medium text-gray-500">{t('accounting.closingBalance')}</p>
             <p className="mt-1 text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400">{ETB(report.closingBalance)}</p>
           </div>
         </div>
@@ -172,13 +172,13 @@ export default function GeneralLedgerPage() {
         <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
           <thead className="bg-gray-50 dark:bg-gray-800">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Date</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Entry #</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Reference</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Description</th>
-              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Debit (ETB)</th>
-              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Credit (ETB)</th>
-              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Running Balance (ETB)</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.date')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.entry')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{t('common.reference')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.description')}</th>
+              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.debitEtb')}</th>
+              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.creditEtb')}</th>
+              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.runningBalanceEtb')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
@@ -192,8 +192,7 @@ export default function GeneralLedgerPage() {
               <tr>
                 <td colSpan={7} className="p-8 text-center text-gray-500">
                   <BookText size={32} className="mx-auto mb-2 opacity-40" />
-                  No transactions recorded for this account in the selected period.
-                </td>
+                  {t('accounting.noTransactionsRecordedForThis')} </td>
               </tr>
             ) : (
               report.transactions.map((t, idx) => (

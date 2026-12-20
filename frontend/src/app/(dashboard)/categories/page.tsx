@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from '@/i18n';
 
 import React, { useState, useEffect, useCallback } from "react";
 
@@ -24,6 +25,7 @@ import { useToast } from "@/components/ui/ToastProvider";
  */
 
 export default function CategoriesPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
 
   /**
@@ -331,7 +333,7 @@ export default function CategoriesPage() {
     {
       key: "name",
 
-      label: "Category Name",
+      label: t('products.categoryName'),
 
       render: (_value, row) => {
         const parent =
@@ -379,7 +381,7 @@ export default function CategoriesPage() {
                     text-gray-500
                   "
                 >
-                  Subcategory of: {parent.name}
+                  {t('products.subcategoryOf')} {parent.name}
                 </span>
               )}
             </div>
@@ -391,7 +393,7 @@ export default function CategoriesPage() {
     {
       key: "description",
 
-      label: "Description",
+      label: t('accounting.description'),
 
       render: (value) => (
         <span
@@ -408,7 +410,7 @@ export default function CategoriesPage() {
     {
       key: "id",
 
-      label: "Subcategories",
+      label: t('products.subcategories'),
 
       render: (_value, row) => {
         const count = Array.isArray(row.subCategories)
@@ -427,8 +429,7 @@ export default function CategoriesPage() {
               dark:bg-gray-700
             "
           >
-            {count} items
-          </span>
+            {count} {t('products.items')} </span>
         );
       },
     },
@@ -443,7 +444,7 @@ export default function CategoriesPage() {
   const parentOptions = [
     {
       value: "",
-      label: "None (Top-level Category)",
+      label: t('products.noneTopLevelCategory'),
     },
 
     ...categories
@@ -472,10 +473,8 @@ export default function CategoriesPage() {
           ==================================================== */}
 
       <PageHeader
-        title="Categories"
-        subtitle="
-          Organize your store inventory hierarchy
-        "
+        title={t('navigation.categories')}
+        subtitle={t('products.organizeYourStoreInventoryHierarchy')}
         actions={
           <div className="flex gap-2">
             <Button
@@ -485,13 +484,11 @@ export default function CategoriesPage() {
               disabled={loading}
             >
               <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-              Refresh
-            </Button>
+              {t('accounting.refresh')} </Button>
 
             <Button type="button" onClick={openCreate}>
               <Plus size={15} />
-              Add Category
-            </Button>
+              {t('products.addCategory')} </Button>
           </div>
         }
       />
@@ -558,10 +555,8 @@ export default function CategoriesPage() {
       >
         <form onSubmit={handleSave} className="space-y-4">
           <Input
-            label="Category Name"
-            placeholder="
-              e.g. Dairy & Eggs
-            "
+            label={t('products.categoryName')}
+            placeholder={t('products.eGDairyEggs')}
             value={name}
             onChange={(event) => setName(event.target.value)}
             required
@@ -569,20 +564,15 @@ export default function CategoriesPage() {
           />
 
           <Input
-            label="Description"
-            placeholder="
-              Brief description of product line
-            "
+            label={t('accounting.description')}
+            placeholder={t('products.briefDescriptionOfProductLine')}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             disabled={saving}
           />
 
           <Select
-            label="
-              Parent Category
-              (Optional for nesting)
-            "
+            label={t('products.parentCategoryOptionalForNesting')}
             options={parentOptions}
             value={parentId}
             onChange={(event) => setParentId(event.target.value)}
@@ -603,8 +593,7 @@ export default function CategoriesPage() {
               onClick={closeModal}
               disabled={saving}
             >
-              Cancel
-            </Button>
+              {t('common.cancel')} </Button>
 
             <Button type="submit" disabled={saving}>
               {saving
@@ -629,7 +618,7 @@ export default function CategoriesPage() {
           }
         }}
         onConfirm={confirmDelete}
-        title="Delete Category"
+        title={t('products.deleteCategory')}
         message={
           deleteTarget
             ? `Are you sure you want to delete "${deleteTarget.name}"? Products assigned to this category may need to be recategorized.`

@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -20,6 +21,7 @@ const money = (value: number) => new Intl.NumberFormat('en-ET', {
 }).format(value ?? 0);
 
 export default function CrmPage() {
+  const { t } = useLocale();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [contactName, setContactName] = useState('');
@@ -135,117 +137,117 @@ export default function CrmPage() {
   ];
 
   const leadColumns: Column<CrmLead>[] = [
-    { key: 'leadNumber', label: 'Lead' },
-    { key: 'contactName', label: 'Contact' },
-    { key: 'companyName', label: 'Company' },
-    { key: 'status', label: 'Status' },
-    { key: 'expectedValue', label: 'Expected value', render: value => money(Number(value)) },
+    { key: 'leadNumber', label: t('CRM.lead') },
+    { key: 'contactName', label: t('CRM.contact') },
+    { key: 'companyName', label: t('CRM.company') },
+    { key: 'status', label: t('common.status') },
+    { key: 'expectedValue', label: t('CRM.expectedValue'), render: value => money(Number(value)) },
   ];
   const opportunityColumns: Column<CrmOpportunity>[] = [
-    { key: 'opportunityNumber', label: 'Opportunity' },
-    { key: 'title', label: 'Title' },
-    { key: 'customerName', label: 'Customer' },
-    { key: 'stage', label: 'Stage' },
-    { key: 'amount', label: 'Amount', render: value => money(Number(value)) },
-    { key: 'commissionRate', label: 'Commission', render: value => `${value ?? 0}%` },
+    { key: 'opportunityNumber', label: t('CRM.opportunity') },
+    { key: 'title', label: t('CRM.title2') },
+    { key: 'customerName', label: t('CRM.customer') },
+    { key: 'stage', label: t('CRM.stage') },
+    { key: 'amount', label: t('common.amount'), render: value => money(Number(value)) },
+    { key: 'commissionRate', label: t('CRM.commission'), render: value => `${value ?? 0}%` },
   ];
   const quotationColumns: Column<CrmQuotation>[] = [
-    { key: 'quoteNumber', label: 'Quote' },
-    { key: 'opportunityTitle', label: 'Opportunity' },
-    { key: 'customerName', label: 'Customer' },
-    { key: 'status', label: 'Status' },
-    { key: 'total', label: 'Total', render: value => money(Number(value)) },
-    { key: 'validUntil', label: 'Valid until' },
+    { key: 'quoteNumber', label: t('CRM.quote') },
+    { key: 'opportunityTitle', label: t('CRM.opportunity') },
+    { key: 'customerName', label: t('CRM.customer') },
+    { key: 'status', label: t('common.status') },
+    { key: 'total', label: t('POS.total'), render: value => money(Number(value)) },
+    { key: 'validUntil', label: t('CRM.validUntil') },
   ];
   const commissionColumns: Column<CrmCommission>[] = [
-    { key: 'opportunityTitle', label: 'Opportunity' },
-    { key: 'saleOrderNumber', label: 'Sale' },
-    { key: 'ownerName', label: 'Owner' },
-    { key: 'commissionAmount', label: 'Earned', render: value => money(Number(value)) },
-    { key: 'status', label: 'Status' },
-    { key: 'payoutReference', label: 'Payout reference' },
+    { key: 'opportunityTitle', label: t('CRM.opportunity') },
+    { key: 'saleOrderNumber', label: t('CRM.sale') },
+    { key: 'ownerName', label: t('CRM.owner') },
+    { key: 'commissionAmount', label: t('CRM.earned'), render: value => money(Number(value)) },
+    { key: 'status', label: t('common.status') },
+    { key: 'payoutReference', label: t('CRM.payoutReference') },
   ];
 
   return (
     <div className="space-y-6">
-      <PageHeader title="CRM & Advanced Sales" subtitle="Manage leads, customer-linked opportunities, tax-aware quotations, sales conversion, and manual commission records." />
+      <PageHeader title={t('navigation.crm')} subtitle={t('CRM.manageLeadsCustomerLinkedOpportunities')} />
       <QueryErrorNotice errors={loadErrors} />
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard title="Open leads" value={leads.data?.filter(item => item.status !== 'CONVERTED' && item.status !== 'DISQUALIFIED').length ?? '…'} icon={<Handshake size={20} />} color="blue" />
-        <StatCard title="Open opportunities" value={opportunities.data?.filter(item => !['WON', 'LOST'].includes(item.stage)).length ?? '…'} icon={<ArrowRightLeft size={20} />} color="purple" />
-        <StatCard title="Earned commissions" value={money(commissions.data?.filter(item => item.status === 'EARNED').reduce((sum, item) => sum + item.commissionAmount, 0) ?? 0)} icon={<BadgePercent size={20} />} color="emerald" />
+        <StatCard title={t('CRM.openLeads')} value={leads.data?.filter(item => item.status !== 'CONVERTED' && item.status !== 'DISQUALIFIED').length ?? '…'} icon={<Handshake size={20} />} color="blue" />
+        <StatCard title={t('CRM.openOpportunities')} value={opportunities.data?.filter(item => !['WON', 'LOST'].includes(item.stage)).length ?? '…'} icon={<ArrowRightLeft size={20} />} color="purple" />
+        <StatCard title={t('CRM.earnedCommissions')} value={money(commissions.data?.filter(item => item.status === 'EARNED').reduce((sum, item) => sum + item.commissionAmount, 0) ?? 0)} icon={<BadgePercent size={20} />} color="emerald" />
       </div>
 
       <section className="grid gap-6 xl:grid-cols-2">
         <form className="grid gap-3 rounded-xl border border-gray-200 bg-white p-4 md:grid-cols-2 dark:border-gray-700 dark:bg-gray-800"
           onSubmit={event => { event.preventDefault(); createLead.mutate(undefined); }}>
-          <h2 className="font-semibold md:col-span-2">Create lead</h2>
-          <Input label="Contact name" value={contactName} onChange={event => setContactName(event.target.value)} required />
-          <Input label="Company" value={companyName} onChange={event => setCompanyName(event.target.value)} />
-          <Input label="Email" type="email" value={email} onChange={event => setEmail(event.target.value)} />
-          <Input label="Expected value (ETB)" type="number" min="0" step="0.01" value={leadValue} onChange={event => setLeadValue(event.target.value)} />
-          <Input label="Commission rate (%) for converted opportunity" type="number" min="0" max="100" step="0.01" value={commissionRate} onChange={event => setCommissionRate(event.target.value)} />
-          <div className="flex items-end"><Button type="submit" disabled={!contactName.trim() || createLead.isPending} loading={createLead.isPending}><Plus size={14} />Create lead</Button></div>
+          <h2 className="font-semibold md:col-span-2">{t('CRM.createLead')}</h2>
+          <Input label={t('CRM.contactName')} value={contactName} onChange={event => setContactName(event.target.value)} required />
+          <Input label={t('CRM.company')} value={companyName} onChange={event => setCompanyName(event.target.value)} />
+          <Input label={t('CRM.email')} type="email" value={email} onChange={event => setEmail(event.target.value)} />
+          <Input label={t('CRM.expectedValueEtb')} type="number" min="0" step="0.01" value={leadValue} onChange={event => setLeadValue(event.target.value)} />
+          <Input label={t('CRM.commissionRateForConvertedOpportunity')} type="number" min="0" max="100" step="0.01" value={commissionRate} onChange={event => setCommissionRate(event.target.value)} />
+          <div className="flex items-end"><Button type="submit" disabled={!contactName.trim() || createLead.isPending} loading={createLead.isPending}><Plus size={14} />{t('CRM.createLead')}</Button></div>
         </form>
 
         <form className="grid gap-3 rounded-xl border border-gray-200 bg-white p-4 md:grid-cols-2 dark:border-gray-700 dark:bg-gray-800"
           onSubmit={event => { event.preventDefault(); createQuote.mutate(undefined); }}>
-          <h2 className="font-semibold md:col-span-2">Create quotation</h2>
-          <Select label="Customer opportunity" options={opportunityOptions} placeholder="Select opportunity" value={opportunityId} onChange={event => setOpportunityId(event.target.value)} required />
-          <Select label="Product" options={productOptions} placeholder="Select product" value={productId} onChange={event => {
+          <h2 className="font-semibold md:col-span-2">{t('CRM.createQuotation')}</h2>
+          <Select label={t('CRM.customerOpportunity')} options={opportunityOptions} placeholder={t('CRM.selectOpportunity')} value={opportunityId} onChange={event => setOpportunityId(event.target.value)} required />
+          <Select label={t('CRM.product')} options={productOptions} placeholder={t('CRM.selectProduct')} value={productId} onChange={event => {
             const product = products.data?.find(item => String(item.id) === event.target.value);
             setProductId(event.target.value);
             setUnitPrice(product ? String(product.sellingPrice) : '');
           }} required />
-          <Input label="Quantity" type="number" min="1" step="1" value={quantity} onChange={event => setQuantity(event.target.value)} required />
-          <Input label="Unit price (ETB)" type="number" min="0.01" step="0.01" value={unitPrice} onChange={event => setUnitPrice(event.target.value)} required />
-          <Input label="Discount (ETB)" type="number" min="0" step="0.01" value={discount} onChange={event => setDiscount(event.target.value)} />
-          <Input label="Valid until" type="date" value={validUntil} onChange={event => setValidUntil(event.target.value)} />
-          <p className="text-xs text-gray-500 md:col-span-2">Tax is calculated from the active backend tax configuration. Selected product: {selectedProduct?.name ?? 'none'}.</p>
-          <div><Button type="submit" disabled={!opportunityId || !productId || !Number(quantity) || !Number(unitPrice) || createQuote.isPending} loading={createQuote.isPending}><Plus size={14} />Create quote</Button></div>
+          <Input label={t('common.quantity')} type="number" min="1" step="1" value={quantity} onChange={event => setQuantity(event.target.value)} required />
+          <Input label={t('CRM.unitPriceEtb')} type="number" min="0.01" step="0.01" value={unitPrice} onChange={event => setUnitPrice(event.target.value)} required />
+          <Input label={t('CRM.discountEtb')} type="number" min="0" step="0.01" value={discount} onChange={event => setDiscount(event.target.value)} />
+          <Input label={t('CRM.validUntil')} type="date" value={validUntil} onChange={event => setValidUntil(event.target.value)} />
+          <p className="text-xs text-gray-500 md:col-span-2">{t('CRM.taxIsCalculatedFromThe')} {selectedProduct?.name ?? 'none'}.</p>
+          <div><Button type="submit" disabled={!opportunityId || !productId || !Number(quantity) || !Number(unitPrice) || createQuote.isPending} loading={createQuote.isPending}><Plus size={14} />{t('CRM.createQuote')}</Button></div>
         </form>
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Lead pipeline</h2>
+        <h2 className="font-semibold">{t('CRM.leadPipeline')}</h2>
         <DataTable columns={leadColumns} data={leads.data ?? []} loading={leads.isLoading} searchable
           actions={lead => lead.status !== 'CONVERTED' && lead.status !== 'DISQUALIFIED'
-            ? <Button size="sm" onClick={() => convertLead.mutate(lead)} disabled={convertLead.isPending}>Convert</Button>
+            ? <Button size="sm" onClick={() => convertLead.mutate(lead)} disabled={convertLead.isPending}>{t('CRM.convert')}</Button>
             : null}
           emptyTitle="No leads recorded" />
       </section>
       <section className="space-y-3">
-        <h2 className="font-semibold">Sales opportunities</h2>
+        <h2 className="font-semibold">{t('CRM.salesOpportunities')}</h2>
         <DataTable columns={opportunityColumns} data={opportunities.data ?? []} loading={opportunities.isLoading} searchable emptyTitle="No opportunities recorded" />
       </section>
       <section className="space-y-3">
-        <h2 className="font-semibold">Quotations</h2>
+        <h2 className="font-semibold">{t('CRM.quotations')}</h2>
         <DataTable columns={quotationColumns} data={quotations.data ?? []} loading={quotations.isLoading} searchable
           actions={quote => (
             <div className="flex justify-end gap-1">
-              {quote.status === 'DRAFT' && <Button size="sm" variant="outline" onClick={() => updateQuote.mutate({ id: quote.id, status: 'SENT' })}>Mark sent</Button>}
-              {quote.status === 'SENT' && <Button size="sm" variant="outline" onClick={() => updateQuote.mutate({ id: quote.id, status: 'ACCEPTED' })}>Accept</Button>}
-              {quote.status === 'ACCEPTED' && <Button size="sm" onClick={() => convertQuote.mutate(quote.id)} disabled={convertQuote.isPending}>Convert to sale</Button>}
+              {quote.status === 'DRAFT' && <Button size="sm" variant="outline" onClick={() => updateQuote.mutate({ id: quote.id, status: 'SENT' })}>{t('CRM.markSent')}</Button>}
+              {quote.status === 'SENT' && <Button size="sm" variant="outline" onClick={() => updateQuote.mutate({ id: quote.id, status: 'ACCEPTED' })}>{t('CRM.accept')}</Button>}
+              {quote.status === 'ACCEPTED' && <Button size="sm" onClick={() => convertQuote.mutate(quote.id)} disabled={convertQuote.isPending}>{t('CRM.convertToSale')}</Button>}
             </div>
           )}
           emptyTitle="No quotations recorded" />
       </section>
       <section className="space-y-3">
-        <h2 className="font-semibold">Commissions</h2>
+        <h2 className="font-semibold">{t('CRM.commissions')}</h2>
         {payoutId !== null && (
           <form className="flex flex-wrap items-end gap-3 rounded-lg bg-blue-50 p-3 dark:bg-blue-950/30"
             onSubmit={event => { event.preventDefault(); payCommission.mutate(); }}>
-            <Input label="Manual payout reference" value={payoutReference} onChange={event => setPayoutReference(event.target.value)} required />
-            <Button type="submit" disabled={!payoutReference.trim() || payCommission.isPending} loading={payCommission.isPending}>Record payout</Button>
-            <Button type="button" variant="outline" onClick={() => setPayoutId(null)}>Cancel</Button>
+            <Input label={t('CRM.manualPayoutReference')} value={payoutReference} onChange={event => setPayoutReference(event.target.value)} required />
+            <Button type="submit" disabled={!payoutReference.trim() || payCommission.isPending} loading={payCommission.isPending}>{t('CRM.recordPayout')}</Button>
+            <Button type="button" variant="outline" onClick={() => setPayoutId(null)}>{t('common.cancel')}</Button>
           </form>
         )}
         <DataTable columns={commissionColumns} data={commissions.data ?? []} loading={commissions.isLoading} searchable
           actions={commission => commission.status === 'EARNED'
-            ? <Button size="sm" variant="outline" onClick={() => setPayoutId(commission.id)}>Record manual payout</Button>
+            ? <Button size="sm" variant="outline" onClick={() => setPayoutId(commission.id)}>{t('CRM.recordManualPayout')}</Button>
             : null}
           emptyTitle="No commissions earned yet" />
-        <p className="text-xs text-gray-500">Payout recording stores the externally completed payout reference; it does not initiate a bank transfer.</p>
+        <p className="text-xs text-gray-500">{t('CRM.payoutRecordingStoresTheExternally')}</p>
       </section>
     </div>
   );

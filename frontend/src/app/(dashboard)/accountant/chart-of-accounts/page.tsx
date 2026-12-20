@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -23,6 +24,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 export default function ChartOfAccountsPage() {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(false);
@@ -95,7 +97,7 @@ export default function ChartOfAccountsPage() {
     return (
       <div className="p-8 text-center text-gray-500">
         <Shield className="mx-auto mb-2 text-amber-500" size={32} />
-        <p>You do not have permission to view the Chart of Accounts.</p>
+        <p>{t('accounting.youDoNotHavePermission2')}</p>
       </div>
     );
   }
@@ -103,14 +105,13 @@ export default function ChartOfAccountsPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title="Chart of Accounts"
-        subtitle="Configurable accounts hierarchy with real-time debit/credit balances"
+        title={t('navigation.chartOfAccounts')}
+        subtitle={t('accounting.configurableAccountsHierarchyWithReal')}
         actions={
           <div className="flex items-center gap-3">
             {canCreate && (
               <Button onClick={() => setCreateModalOpen(true)} className="flex items-center gap-1.5">
-                <Plus size={16} /> New Account
-              </Button>
+                <Plus size={16} /> {t('accounting.newAccount')} </Button>
             )}
             <button
               onClick={fetchAccounts}
@@ -118,8 +119,7 @@ export default function ChartOfAccountsPage() {
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              Refresh
-            </button>
+              {t('accounting.refresh')} </button>
           </div>
         }
       />
@@ -136,7 +136,7 @@ export default function ChartOfAccountsPage() {
           <Search size={16} className="text-gray-500" />
           <input
             type="text"
-            placeholder="Search by code or account name..."
+            placeholder={t('accounting.searchByCodeOrAccount')}
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full bg-transparent text-sm outline-none dark:text-gray-200"
@@ -149,12 +149,12 @@ export default function ChartOfAccountsPage() {
             onChange={e => setCategoryFilter(e.target.value)}
             className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
           >
-            <option value="ALL">All Categories</option>
-            <option value="ASSET">Assets</option>
-            <option value="LIABILITY">Liabilities</option>
-            <option value="EQUITY">Equity</option>
-            <option value="REVENUE">Revenue</option>
-            <option value="EXPENSE">Expenses</option>
+            <option value="ALL">{t('accounting.allCategories')}</option>
+            <option value="ASSET">{t('accounting.assets')}</option>
+            <option value="LIABILITY">{t('accounting.liabilities')}</option>
+            <option value="EQUITY">{t('accounting.equity')}</option>
+            <option value="REVENUE">{t('accounting.revenue')}</option>
+            <option value="EXPENSE">{t('navigation.expenses')}</option>
           </select>
         </div>
       </div>
@@ -164,13 +164,13 @@ export default function ChartOfAccountsPage() {
         <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
           <thead className="bg-gray-50 dark:bg-gray-800">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Code</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Account Name</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Category</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Sub-Category</th>
-              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Balance (ETB)</th>
-              <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wide text-gray-500">Type</th>
-              <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wide text-gray-500">Status</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.code')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.accountName')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{t('products.category')}</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.subCategory')}</th>
+              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.balanceEtb')}</th>
+              <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wide text-gray-500">{t('accounting.type')}</th>
+              <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wide text-gray-500">{t('common.status')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
@@ -184,8 +184,7 @@ export default function ChartOfAccountsPage() {
               <tr>
                 <td colSpan={7} className="p-8 text-center text-gray-500">
                   <BookOpen size={28} className="mx-auto mb-2 opacity-40" />
-                  No accounts found matching your criteria.
-                </td>
+                  {t('accounting.noAccountsFoundMatchingYour')} </td>
               </tr>
             ) : (
               filtered.map(a => (
@@ -206,18 +205,17 @@ export default function ChartOfAccountsPage() {
                   </td>
                   <td className="px-4 py-3 text-center">
                     {a.systemAccount ? (
-                      <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">System</span>
+                      <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">{t('accounting.system')}</span>
                     ) : (
-                      <span className="rounded bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">Custom</span>
+                      <span className="rounded bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">{t('accounting.custom')}</span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-center">
                     {a.active ? (
                       <span className="inline-flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
-                        <CheckCircle size={12} /> Active
-                      </span>
+                        <CheckCircle size={12} /> {t('common.active')} </span>
                     ) : (
-                      <span className="text-xs text-gray-500">Inactive</span>
+                      <span className="text-xs text-gray-500">{t('common.inactive')}</span>
                     )}
                   </td>
                 </tr>
@@ -228,58 +226,58 @@ export default function ChartOfAccountsPage() {
       </div>
 
       {/* Create Account Modal */}
-      <Modal open={createModalOpen} onClose={() => setCreateModalOpen(false)} title="Create New Account">
+      <Modal open={createModalOpen} onClose={() => setCreateModalOpen(false)} title={t('accounting.createNewAccount')}>
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Account Code *</label>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">{t('accounting.accountCode')}</label>
             <Input
               value={newCode}
               onChange={e => setNewCode(e.target.value)}
-              placeholder="e.g. 1030"
+              placeholder={t('accounting.eG1030')}
               required
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Account Name *</label>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">{t('accounting.accountName2')}</label>
             <Input
               value={newName}
               onChange={e => setNewName(e.target.value)}
-              placeholder="e.g. Petty Cash Register"
+              placeholder={t('accounting.eGPettyCashRegister')}
               required
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Category *</label>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">{t('accounting.category')}</label>
             <select
               value={newCategory}
               onChange={e => setNewCategory(e.target.value as any)}
               className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
             >
-              <option value="ASSET">ASSET</option>
-              <option value="LIABILITY">LIABILITY</option>
-              <option value="EQUITY">EQUITY</option>
-              <option value="REVENUE">REVENUE</option>
-              <option value="EXPENSE">EXPENSE</option>
+              <option value="ASSET">{t('accounting.asset')}</option>
+              <option value="LIABILITY">{t('accounting.liability')}</option>
+              <option value="EQUITY">{t('accounting.equity2')}</option>
+              <option value="REVENUE">{t('accounting.revenue2')}</option>
+              <option value="EXPENSE">{t('accounting.expense')}</option>
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Sub-Category</label>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">{t('accounting.subCategory')}</label>
             <Input
               value={newSubCategory}
               onChange={e => setNewSubCategory(e.target.value)}
-              placeholder="e.g. CURRENT_ASSET, OPERATING_EXPENSE"
+              placeholder={t('accounting.eGCurrentAssetOperating')}
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Description</label>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">{t('accounting.description')}</label>
             <Input
               value={newDescription}
               onChange={e => setNewDescription(e.target.value)}
-              placeholder="Optional notes or purpose"
+              placeholder={t('accounting.optionalNotesOrPurpose')}
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" type="button" onClick={() => setCreateModalOpen(false)}>Cancel</Button>
+            <Button variant="outline" type="button" onClick={() => setCreateModalOpen(false)}>{t('common.cancel')}</Button>
             <Button type="submit" disabled={saving}>
               {saving ? 'Creating…' : 'Save Account'}
             </Button>

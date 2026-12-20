@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -42,12 +43,12 @@ import {
   staffSuggestionsFor,
 } from '@/lib/chatbot/roleConfig';
 
-const COMPACT_PERIOD_LABELS: Record<PeriodKey, string> = {
-  today: 'Today',
-  week: '7d',
-  month: 'Month',
-  lastMonth: 'Last mo',
-  all: 'All',
+const COMPACT_PERIOD_KEYS: Record<PeriodKey, string> = {
+  today: 'intelligence.periodTodayShort',
+  week: 'intelligence.period7dShort',
+  month: 'intelligence.periodMonthShort',
+  lastMonth: 'intelligence.periodLastMonthShort',
+  all: 'common.all',
 };
 
 /**
@@ -66,6 +67,7 @@ export interface ChatbotWidgetProps {
 }
 
 export default function ChatbotWidget({ initialOpen = false }: ChatbotWidgetProps = {}) {
+  const { t } = useLocale();
   const { user, isLoading: authLoading, hasPermission } = useAuth();
   const pathname = usePathname();
   const [open, setOpen] = useState(initialOpen);
@@ -125,18 +127,18 @@ export default function ChatbotWidget({ initialOpen = false }: ChatbotWidgetProp
                 </span>
                 <h2 className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">
                   {activeMode === 'customer' && user
-                    ? 'Customer Support Chat'
+                    ? t('intelligence.customerSupportChat')
                     : profile.title}
                 </h2>
                 <Badge variant={profile.badgeVariant}>
                   {activeMode === 'customer' && !user
-                    ? 'Customer Support'
+                    ? t('intelligence.customerSupport')
                     : profile.badgeLabel}
                 </Badge>
               </div>
               <p className="mt-1 line-clamp-2 text-xs text-gray-500 dark:text-gray-500">
                 {activeMode === 'customer' && user
-                  ? 'Helping a customer look up an order or product.'
+                  ? t('intelligence.helpingCustomerLookup')
                   : profile.subtitle}
               </p>
             </div>
@@ -145,8 +147,8 @@ export default function ChatbotWidget({ initialOpen = false }: ChatbotWidgetProp
                 <Link
                   href={fullPageHref}
                   onClick={() => setOpen(false)}
-                  title="Open full page"
-                  aria-label="Open full chatbot page"
+                  title={t('intelligence.openFullPage')}
+                  aria-label={t('intelligence.openFullChatbotPage')}
                   className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-200/70 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200"
                 >
                   <ExternalLink size={15} />
@@ -155,7 +157,7 @@ export default function ChatbotWidget({ initialOpen = false }: ChatbotWidgetProp
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close chatbot"
+                aria-label={t('intelligence.closeChatbot')}
                 className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-200/70 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200"
               >
                 <X size={16} />
@@ -168,7 +170,7 @@ export default function ChatbotWidget({ initialOpen = false }: ChatbotWidgetProp
             {authLoading ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-500">
                 <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-                <span>Checking your role…</span>
+                <span>{t('intelligence.checkingYourRole')}</span>
               </div>
             ) : activeMode === 'staff' && user ? (
               <StaffWidgetChat
@@ -202,9 +204,9 @@ export default function ChatbotWidget({ initialOpen = false }: ChatbotWidgetProp
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label={open ? 'Close chatbot' : 'Open chatbot'}
+        aria-label={open ? t('intelligence.closeChatbot') : t('intelligence.openChatbot')}
         aria-expanded={open}
-        title={open ? 'Close chatbot' : `${profile.title} (${profile.badgeLabel})`}
+        title={open ? t('intelligence.closeChatbot') : `${profile.title} (${profile.badgeLabel})`}
         data-testid="chatbot-launcher"
         data-chatbot-role={user?.role ?? 'CUSTOMER'}
         data-chatbot-mode={activeMode}
@@ -229,6 +231,7 @@ function StaffWidgetChat({
   placeholder,
   hasPermission,
 }: StaffWidgetChatProps) {
+  const { t } = useLocale();
   const { toast } = useToast();
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -374,7 +377,7 @@ function StaffWidgetChat({
                   : 'text-gray-500 hover:bg-gray-50 dark:text-gray-500 dark:hover:bg-gray-700/50'
               }`}
             >
-              {COMPACT_PERIOD_LABELS[preset.key]}
+              {t(COMPACT_PERIOD_KEYS[preset.key])}
             </button>
           ))}
         </div>
@@ -382,30 +385,27 @@ function StaffWidgetChat({
           <button
             type="button"
             onClick={() => setListOpen((prev) => !prev)}
-            aria-label="Toggle conversation history"
+            aria-label={t('intelligence.toggleConversationHistory')}
             className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-700/50"
           >
-            <History size={12} /> History
-          </button>
+            <History size={12} /> {t('compliance.history')} </button>
           <button
             type="button"
             onClick={newConversation}
             className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2 py-1 text-[11px] text-white hover:bg-blue-700"
           >
-            <Plus size={12} /> New
-          </button>
+            <Plus size={12} /> {t('intelligence.new')} </button>
         </div>
       </div>
 
       {listOpen && (
         <aside
-          aria-label="Recent conversations"
+          aria-label={t('intelligence.recentConversations')}
           className="max-h-36 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-1.5 dark:border-gray-700 dark:bg-gray-900/50"
         >
           {(conversations.data ?? []).length === 0 ? (
             <p className="px-2 py-1 text-xs text-gray-500">
-              No conversations yet. Ask a question to start one.
-            </p>
+              {t('intelligence.noConversationsYetAskA')} </p>
           ) : (
             (conversations.data ?? []).map(
               (conversation: ChatConversationSummary) => (
@@ -469,6 +469,7 @@ function CustomerWidgetChat({
   onNavigate,
   currentPath,
 }: CustomerWidgetChatProps) {
+  const { t } = useLocale();
   const { toast } = useToast();
   const [session, setSession] = useState<StoredCustomerSession | null>(() =>
     loadCustomerSession(),
@@ -665,9 +666,7 @@ function CustomerWidgetChat({
           <div className="flex items-start gap-2 rounded-lg bg-blue-50 p-2.5 text-xs text-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
             <ShieldCheck size={15} className="mt-0.5 shrink-0 text-blue-600" />
             <span>
-              Verify your order using the email and order number on your
-              receipt to ask about products, orders, returns, and payments.
-            </span>
+              {t('intelligence.verifyYourOrderUsingThe')} </span>
           </div>
 
           <div>
@@ -675,8 +674,7 @@ function CustomerWidgetChat({
               htmlFor="widget-customer-email"
               className="block text-xs font-medium text-gray-600 dark:text-gray-300"
             >
-              Email address
-            </label>
+              {t('common.emailAddress')} </label>
             <input
               id="widget-customer-email"
               type="email"
@@ -694,14 +692,13 @@ function CustomerWidgetChat({
               htmlFor="widget-customer-order"
               className="block text-xs font-medium text-gray-600 dark:text-gray-300"
             >
-              Order number
-            </label>
+              {t('common.orderNumber')} </label>
             <input
               id="widget-customer-order"
               required
               value={orderNumber}
               onChange={(event) => setOrderNumber(event.target.value)}
-              placeholder="SO-000123"
+              placeholder={t('common.so000123')}
               className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
             />
           </div>
@@ -735,18 +732,16 @@ function CustomerWidgetChat({
               onClick={onBackToRole}
               className="text-blue-600 hover:underline dark:text-blue-400"
             >
-              Back to role view
-            </button>
+              {t('intelligence.backToRoleView')} </button>
           ) : currentPath !== '/login' ? (
             <Link
               href="/login"
               onClick={onNavigate}
               className="text-blue-600 hover:underline dark:text-blue-400"
             >
-              Staff sign in
-            </Link>
+              {t('intelligence.staffSignIn')} </Link>
           ) : (
-            <span>Public customer support</span>
+            <span>{t('intelligence.publicCustomerSupport')}</span>
           )}
           {currentPath !== '/support' && (
             <Link
@@ -754,8 +749,7 @@ function CustomerWidgetChat({
               onClick={onNavigate}
               className="hover:underline"
             >
-              Open full support page
-            </Link>
+              {t('intelligence.openFullSupportPage')} </Link>
           )}
         </div>
       </div>
@@ -775,8 +769,7 @@ function CustomerWidgetChat({
               onClick={onBackToRole}
               className="rounded-lg border border-gray-200 px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300"
             >
-              Role view
-            </button>
+              {t('intelligence.roleView')} </button>
           )}
           <button
             type="button"
@@ -790,13 +783,12 @@ function CustomerWidgetChat({
             onClick={newConversation}
             className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2 py-1 text-[11px] text-white hover:bg-blue-700"
           >
-            <Plus size={12} /> New
-          </button>
+            <Plus size={12} /> {t('intelligence.new')} </button>
           <button
             type="button"
             onClick={signOut}
-            title="Sign out of support chat"
-            aria-label="Sign out of support chat"
+            title={t('intelligence.signOutOfSupportChat')}
+            aria-label={t('intelligence.signOutOfSupportChat')}
             className="rounded-lg border border-gray-200 p-1 text-gray-500 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300"
           >
             <LogOut size={12} />
@@ -806,13 +798,12 @@ function CustomerWidgetChat({
 
       {listOpen && (
         <aside
-          aria-label="Your conversations"
+          aria-label={t('intelligence.yourConversations')}
           className="max-h-36 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-1.5 dark:border-gray-700 dark:bg-gray-900/50"
         >
           {conversations.length === 0 ? (
             <p className="px-2 py-1 text-xs text-gray-500">
-              No conversations yet.
-            </p>
+              {t('intelligence.noConversationsYet')} </p>
           ) : (
             conversations.map((conversation) => (
               <div
@@ -858,7 +849,7 @@ function CustomerWidgetChat({
           showSuggestions
           onSend={(question) => void send(question)}
           onRetry={retry}
-          placeholder="Ask about a product or your order…"
+          placeholder={t('common.askAboutAProductOr')}
           ariaLabel="Customer assistant"
         />
       </div>
@@ -879,6 +870,7 @@ function RestrictedRolePanel({
   onOpenCustomerSupport,
   onNavigate,
 }: RestrictedRolePanelProps) {
+  const { t } = useLocale();
   const links = profile.quickLinks.filter(
     (link) =>
       !link.anyOf?.length ||
@@ -896,12 +888,11 @@ function RestrictedRolePanel({
             />
             <div>
               <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
-                Staff AI Assistant is not enabled for {profile.badgeLabel}
+                {t('intelligence.staffAiAssistantIsNot')} {profile.badgeLabel}
               </p>
               <p className="mt-1 text-xs text-amber-800/90 dark:text-amber-300/90">
-                This role does not hold the <code>AI_ASSISTANT_USE</code>{' '}
-                permission. Ask a Super Admin or Manager if you need access.
-              </p>
+                {t('intelligence.thisRoleDoesNotHold')} <code>{t('intelligence.aiAssistantUse')}</code>{' '}
+                {t('intelligence.permissionAskASuperAdmin')} </p>
             </div>
           </div>
         </div>
@@ -909,8 +900,7 @@ function RestrictedRolePanel({
         {links.length > 0 && (
           <div>
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-              Quick shortcuts for your role
-            </p>
+              {t('intelligence.quickShortcutsForYourRole')} </p>
             <div className="grid grid-cols-1 gap-1.5">
               {links.map((link) => (
                 <Link
@@ -934,8 +924,7 @@ function RestrictedRolePanel({
           onClick={onOpenCustomerSupport}
           className="w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50"
         >
-          Open Customer Support Chat
-        </button>
+          {t('intelligence.openCustomerSupportChat')} </button>
       </div>
     </div>
   );

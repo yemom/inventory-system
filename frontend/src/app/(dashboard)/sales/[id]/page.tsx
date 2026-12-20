@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -45,6 +46,7 @@ const payVariant: Record<string, 'success' | 'warning' | 'danger'> = {
 };
 
 export default function SaleOrderDetailPage() {
+  const { t } = useLocale();
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
@@ -65,7 +67,7 @@ export default function SaleOrderDetailPage() {
     return (
       <div className="flex h-64 items-center justify-center gap-2 text-gray-500">
         <Loader2 className="animate-spin" size={20} />
-        <span>Loading order details...</span>
+        <span>{t('sales.loadingOrderDetails')}</span>
       </div>
     );
   }
@@ -74,20 +76,17 @@ export default function SaleOrderDetailPage() {
     return (
       <div className="space-y-4 p-4">
         <Button variant="ghost" onClick={() => router.back()}>
-          <ArrowLeft size={16} className="mr-1" /> Back
-        </Button>
+          <ArrowLeft size={16} className="mr-1" /> {t('sales.back')} </Button>
         <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center dark:border-red-800 dark:bg-red-900/20">
           <p className="font-semibold text-red-800 dark:text-red-200">
-            Order could not be found or loaded
-          </p>
+            {t('sales.orderCouldNotBeFound')} </p>
           <p className="mt-1 text-sm text-red-600 dark:text-red-400">
             {error instanceof Error ? error.message : 'Please check the order ID or permissions.'}
           </p>
           <div className="mt-4 flex justify-center gap-3">
             <Button variant="outline" onClick={() => refetch()}>
-              Try again
-            </Button>
-            <Button onClick={() => router.push('/sales')}>Go to Sales</Button>
+              {t('dashboard.tryAgain')} </Button>
+            <Button onClick={() => router.push('/sales')}>{t('sales.goToSales')}</Button>
           </div>
         </div>
       </div>
@@ -102,29 +101,28 @@ export default function SaleOrderDetailPage() {
   const paidAmount = order.paid ?? (order.paymentStatus === 'PAID' ? finalTotal : 0);
 
   return (
-    <ErrorBoundary label="Order Details">
+    <ErrorBoundary label={t('sales.orderDetails')}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" onClick={() => router.back()}>
-              <ArrowLeft size={16} /> Back
-            </Button>
+              <ArrowLeft size={16} /> {t('sales.back')} </Button>
             <div>
               <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
                 <Receipt className="text-blue-600" size={22} />
-                Order {orderNumber}
+                {t('manufacturing.order')} {orderNumber}
               </h1>
               <p className="text-xs text-gray-500 dark:text-gray-500">
-                Created at {order.createdAt ? formatDateTime(order.createdAt) : '—'}
+                {t('sales.createdAt')} {order.createdAt ? formatDateTime(order.createdAt) : '—'}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <Badge variant={statusVariant[order.status ?? ''] ?? 'default'}>
-              Status: {order.status ?? '—'}
+              {t('accounting.status')} {order.status ?? '—'}
             </Badge>
             <Badge variant={payVariant[order.paymentStatus ?? ''] ?? 'default'}>
-              Payment: {order.paymentStatus ?? '—'}
+              {t('POS.payment')} {order.paymentStatus ?? '—'}
             </Badge>
           </div>
         </div>
@@ -137,7 +135,7 @@ export default function SaleOrderDetailPage() {
                 <User size={20} />
               </div>
               <div>
-                <p className="text-xs text-gray-500">Customer</p>
+                <p className="text-xs text-gray-500">{t('CRM.customer')}</p>
                 <p className="font-semibold text-gray-900 dark:text-gray-100">
                   {order.customerName || 'Walk-in Customer'}
                 </p>
@@ -151,7 +149,7 @@ export default function SaleOrderDetailPage() {
                 <Store size={20} />
               </div>
               <div>
-                <p className="text-xs text-gray-500">Cashier & Branch</p>
+                <p className="text-xs text-gray-500">{t('sales.cashierBranch')}</p>
                 <p className="font-semibold text-gray-900 dark:text-gray-100">
                   {order.cashier?.name ?? '—'}
                 </p>
@@ -169,12 +167,12 @@ export default function SaleOrderDetailPage() {
                 <CreditCard size={20} />
               </div>
               <div>
-                <p className="text-xs text-gray-500">Payment Method</p>
+                <p className="text-xs text-gray-500">{t('POS.paymentMethod')}</p>
                 <p className="font-semibold text-gray-900 dark:text-gray-100">
                   {order.paymentMethod || 'CASH'}
                 </p>
                 <p className="text-xs text-gray-500">
-                  Paid: {formatCurrency(paidAmount)}
+                  {t('sales.paid')} {formatCurrency(paidAmount)}
                 </p>
               </div>
             </CardContent>
@@ -186,7 +184,7 @@ export default function SaleOrderDetailPage() {
                 <FileText size={20} />
               </div>
               <div>
-                <p className="text-xs text-gray-500">Net Final Total</p>
+                <p className="text-xs text-gray-500">{t('sales.netFinalTotal')}</p>
                 <p className="text-lg font-bold text-gray-900 dark:text-gray-100 font-mono">
                   {formatCurrency(finalTotal)}
                 </p>
@@ -201,8 +199,7 @@ export default function SaleOrderDetailPage() {
             <CardContent className="p-4">
               <h2 className="mb-3 font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
                 <CreditCard size={18} className="text-blue-500" />
-                Pay with Chapa
-              </h2>
+                {t('sales.payWithChapa')} </h2>
               <ChapaPayButton
                 saleOrderId={order.id}
                 amount={finalTotal - paidAmount}
@@ -226,23 +223,23 @@ export default function SaleOrderDetailPage() {
           <CardHeader>
             <h2 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
               <Package size={18} className="text-blue-500" />
-              Order Items ({order.items?.length ?? 0})
+              {t('sales.orderItems')}{order.items?.length ?? 0})
             </h2>
           </CardHeader>
           <CardContent>
             {(!order.items || order.items.length === 0) ? (
-              <p className="py-6 text-center text-sm text-gray-500">No items recorded on this order.</p>
+              <p className="py-6 text-center text-sm text-gray-500">{t('sales.noItemsRecordedOnThis')}</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-500">
-                      <th scope="col" className="py-2.5 pr-4">Product</th>
+                      <th scope="col" className="py-2.5 pr-4">{t('CRM.product')}</th>
                       <th scope="col" className="py-2.5 pr-4">SKU</th>
-                      <th scope="col" className="py-2.5 pr-4 text-right">Quantity</th>
-                      <th scope="col" className="py-2.5 pr-4 text-right">Unit Price</th>
-                      <th scope="col" className="py-2.5 pr-4 text-right">Discount</th>
-                      <th scope="col" className="py-2.5 text-right">Line Total</th>
+                      <th scope="col" className="py-2.5 pr-4 text-right">{t('common.quantity')}</th>
+                      <th scope="col" className="py-2.5 pr-4 text-right">{t('sales.unitPrice')}</th>
+                      <th scope="col" className="py-2.5 pr-4 text-right">{t('POS.discount')}</th>
+                      <th scope="col" className="py-2.5 text-right">{t('sales.lineTotal')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -280,32 +277,32 @@ export default function SaleOrderDetailPage() {
             <div className="mt-6 flex flex-col items-end border-t border-gray-200 pt-4 dark:border-gray-700">
               <div className="w-full max-w-xs space-y-2 text-sm">
                 <div className="flex justify-between text-gray-600 dark:text-gray-500">
-                  <span>Gross Subtotal:</span>
+                  <span>{t('sales.grossSubtotal')}</span>
                   <span className="font-mono">{formatCurrency(totalAmount)}</span>
                 </div>
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-amber-600">
-                    <span>Discount:</span>
+                    <span>{t('sales.discount')}</span>
                     <span className="font-mono">-{formatCurrency(discountAmount)}</span>
                   </div>
                 )}
                 {taxAmount > 0 && (
                   <div className="flex justify-between text-gray-600 dark:text-gray-500">
-                    <span>Tax:</span>
+                    <span>{t('sales.tax')}</span>
                     <span className="font-mono">+{formatCurrency(taxAmount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between border-t border-gray-200 pt-2 text-base font-bold text-gray-900 dark:border-gray-700 dark:text-gray-100">
-                  <span>Final Total:</span>
+                  <span>{t('sales.finalTotal2')}</span>
                   <span className="font-mono text-blue-600 dark:text-blue-400">{formatCurrency(finalTotal)}</span>
                 </div>
                 <div className="flex justify-between text-xs text-gray-500">
-                  <span>Amount Collected:</span>
+                  <span>{t('sales.amountCollected')}</span>
                   <span className="font-mono">{formatCurrency(paidAmount)}</span>
                 </div>
                 {finalTotal - paidAmount > 0 && (
                   <div className="flex justify-between text-xs font-semibold text-red-600">
-                    <span>Outstanding Balance:</span>
+                    <span>{t('sales.outstandingBalance')}</span>
                     <span className="font-mono">{formatCurrency(finalTotal - paidAmount)}</span>
                   </div>
                 )}

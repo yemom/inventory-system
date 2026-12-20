@@ -49,9 +49,7 @@ import ErrorState from '@/components/ui/ErrorState';
 import { financeApi, TaxPayrollFinanceDTO } from '@/lib/api/financeApi';
 import { taxApi } from '@/lib/api/taxApi';
 import { accountingApi } from '@/lib/api/accountingApi';
-
-const etb = (v?: number) =>
-  new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB', maximumFractionDigits: 2 }).format(v || 0);
+import { useLocale } from '@/i18n';
 
 const etbCompact = (v?: number) => {
   if (!v || v === 0) return '0';
@@ -61,6 +59,8 @@ const etbCompact = (v?: number) => {
 };
 
 export default function FinanceOverviewPage() {
+  const { t, formatCurrency, formatNumber } = useLocale();
+  const etb = (v?: number) => formatCurrency(v ?? 0);
   const [selectedPeriod, setSelectedPeriod] = useState<string>('');
 
   // 1. Fetch Tax, Payroll & Business Intelligence
@@ -102,8 +102,8 @@ export default function FinanceOverviewPage() {
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <PageHeader
-          title="Finance & Intelligence Dashboard"
-          subtitle="Real-time financial performance, Ethiopian statutory tax obligations, verified payroll reconciliations, and inventory capital metrics."
+          title={t('finance.dashboardTitle')}
+          subtitle={t('finance.dashboardSubtitle')}
         />
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 bg-white dark:bg-gray-800 border rounded-lg px-3 py-1.5 text-sm shadow-sm">
@@ -113,14 +113,14 @@ export default function FinanceOverviewPage() {
               className="bg-transparent border-none text-sm focus:outline-none cursor-pointer"
               value={selectedPeriod}
               onChange={(e) => setSelectedPeriod(e.target.value)}
-              placeholder="All Periods"
+              placeholder={t('finance.allPeriods')}
             />
             {selectedPeriod && (
               <button
                 onClick={() => setSelectedPeriod('')}
                 className="text-xs text-gray-500 hover:text-gray-600 ml-1"
               >
-                Reset
+                {t('finance.reset')}
               </button>
             )}
           </div>
@@ -129,39 +129,39 @@ export default function FinanceOverviewPage() {
 
       {!data ? (
         <div className="p-12 text-center text-sm text-gray-500">
-          Loading financial intelligence and reconciling ledger entries...
+          {t('finance.loadingIntelligence')}
         </div>
       ) : (
         <>
           {/* Top High-level Financial KPIs */}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              title="Net Sales (Revenue)"
+              title={t('finance.netSalesRevenue')}
               value={etb(inventory?.netSales)}
               icon={<TrendingUp size={20} />}
               color="emerald"
-              changeLabel={`Gross Profit: ${etb(inventory?.grossProfit)}`}
+              changeLabel={t('finance.grossProfitLabel', { amount: etb(inventory?.grossProfit) })}
             />
             <StatCard
-              title="Net Profit (Period)"
+              title={t('finance.netProfitPeriod')}
               value={etb(inventory?.netProfit)}
               icon={<DollarSign size={20} />}
               color="blue"
-              changeLabel={`Accrual Basis (${inventory?.accountingBasis || 'Actual'})`}
+              changeLabel={t('finance.accrualBasisLabel', { basis: inventory?.accountingBasis || t('finance.actualBasis') })}
             />
             <StatCard
-              title="Net VAT Liability"
+              title={t('finance.netVatLiability')}
               value={etb(tax?.netVatPayableOrCredit)}
               icon={<ReceiptText size={20} />}
               color="amber"
-              changeLabel={`Output: ${etb(tax?.outputVat)}`}
+              changeLabel={t('finance.outputLabel', { amount: etb(tax?.outputVat) })}
             />
             <StatCard
-              title="Total Employer Payroll Cost"
+              title={t('finance.totalEmployerPayrollCost')}
               value={etb(payroll?.totalEmployerPayrollCost)}
               icon={<Users size={20} />}
               color="purple"
-              changeLabel={payroll?.hasPayrollData ? `Gross: ${etb(payroll?.grossPayroll)}` : 'No payroll data recorded'}
+              changeLabel={payroll?.hasPayrollData ? t('finance.grossLabel', { amount: etb(payroll?.grossPayroll) }) : t('finance.noPayrollDataRecorded')}
             />
           </div>
 
@@ -171,10 +171,10 @@ export default function FinanceOverviewPage() {
               <div>
                 <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                   <BookOpen className="w-5 h-5 text-indigo-600" />
-                  Double-Entry Accounting &amp; Ledger Intelligence
+                  {t('finance.doubleEntryTitle')}
                 </h2>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Audited Chart of Accounts, Journal Invariants, General Ledger balance, and subledger reconciliation.
+                  {t('finance.doubleEntrySubtitle')}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -183,75 +183,75 @@ export default function FinanceOverviewPage() {
                   className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 shadow-xs"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
-                  Accountant Workspace
+                  {t('finance.accountantWorkspace')}
                 </Link>
                 <Link
                   href="/accountant/trial-balance"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-indigo-600 bg-gray-50 dark:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600"
                 >
-                  Trial Balance &rarr;
-                </Link>
+                  {t('finance.trialBalanceLink')} {t('finance.rarr')} </Link>
               </div>
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
-                <span className="text-xs font-medium text-gray-500">Trial Balance Status</span>
+                <span className="text-xs font-medium text-gray-500">{t('finance.trialBalanceStatus')}</span>
                 <div className="mt-1 flex items-center gap-2">
                   {tbQuery.data?.balanced ? (
                     <span className="flex items-center gap-1 text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                      <ShieldCheck className="w-4 h-4" /> Strict Equilibrium
+                      <ShieldCheck className="w-4 h-4" /> {t('finance.strictEquilibrium')}
                     </span>
                   ) : (
                     <span className="flex items-center gap-1 text-sm font-bold text-amber-600 dark:text-amber-400">
-                      <Clock className="w-4 h-4" /> Pending Validation
+                      <Clock className="w-4 h-4" /> {t('finance.pendingValidation')}
                     </span>
                   )}
                 </div>
                 <p className="mt-1 text-xs text-gray-500">
-                  Total Debits = {etb(tbQuery.data?.totalDebit)}
+                  {t('finance.totalDebitsEquals', { amount: etb(tbQuery.data?.totalDebit) })}
                 </p>
               </div>
 
               <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
-                <span className="text-xs font-medium text-gray-500">Subledger Reconciliation</span>
+                <span className="text-xs font-medium text-gray-500">{t('finance.subledgerReconciliation')}</span>
                 <div className="mt-1 flex items-center gap-2">
                   <span className={`text-sm font-bold ${(reconQuery.data?.discrepanciesCount ?? 0) === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
-                    {(reconQuery.data?.discrepanciesCount ?? 0) === 0 ? 'Fully Reconciled' : `${reconQuery.data?.discrepanciesCount} Discrepancies`}
+                    {(reconQuery.data?.discrepanciesCount ?? 0) === 0
+                      ? t('finance.fullyReconciled')
+                      : t('finance.discrepanciesCount', { count: formatNumber(reconQuery.data?.discrepanciesCount ?? 0) })}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-gray-500">
-                  {reconQuery.data?.totalChecked ?? 0} items verified against GL
+                  {t('finance.itemsVerifiedAgainstGl', { count: formatNumber(reconQuery.data?.totalChecked ?? 0) })}
                 </p>
               </div>
 
               <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
-                <span className="text-xs font-medium text-gray-500">Standard Chart of Accounts</span>
+                <span className="text-xs font-medium text-gray-500">{t('finance.standardChartOfAccounts')}</span>
                 <p className="mt-1 text-sm font-bold text-gray-900 dark:text-gray-100">
-                  {tbQuery.data?.items?.length ?? 0} Active Accounts
+                  {t('finance.activeAccountsCount', { count: formatNumber(tbQuery.data?.items?.length ?? 0) })}
                 </p>
                 <Link href="/accountant/chart-of-accounts" className="mt-1 block text-xs text-indigo-600 hover:underline dark:text-indigo-400">
-                  View Chart of Accounts &rarr;
-                </Link>
+                  {t('finance.viewChartOfAccounts')} {t('finance.rarr')} </Link>
               </div>
 
               <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
-                <span className="text-xs font-medium text-gray-500">Financial Statements</span>
+                <span className="text-xs font-medium text-gray-500">{t('finance.financialStatements')}</span>
                 <div className="mt-2 flex flex-wrap gap-2 text-xs">
                   <Link href="/accountant/profit-loss" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
-                    P&amp;L
+                    {t('finance.pnlShort')}
                   </Link>
                   <span className="text-gray-300 dark:text-gray-600">|</span>
                   <Link href="/accountant/balance-sheet" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
-                    Balance Sheet
+                    {t('finance.balanceSheet')}
                   </Link>
                   <span className="text-gray-300 dark:text-gray-600">|</span>
                   <Link href="/accountant/journal" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
-                    Journals
+                    {t('finance.journals')}
                   </Link>
                   <span className="text-gray-300 dark:text-gray-600">|</span>
                   <Link href="/accountant/ledger" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
-                    Ledger
+                    {t('finance.ledger')}
                   </Link>
                 </div>
               </div>
@@ -264,10 +264,10 @@ export default function FinanceOverviewPage() {
               <div>
                 <h2 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white flex items-center gap-2">
                   <Scale className="w-6 h-6 text-blue-600" />
-                  Tax &amp; Payroll Intelligence
+                  {t('finance.taxPayrollIntelligence')}
                 </h2>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Reconciled breakdown of actual tax filings, progressive payroll withholdings, and inventory asset valuations.
+                  {t('finance.taxPayrollSubtitle')}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -275,13 +275,13 @@ export default function FinanceOverviewPage() {
                   href="/tax"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1.5 rounded-md border border-blue-200 dark:border-blue-800"
                 >
-                  Tax Dashboard <ExternalLink className="w-3.5 h-3.5" />
+                  {t('finance.taxDashboard')} <ExternalLink className="w-3.5 h-3.5" />
                 </Link>
                 <Link
                   href="/payroll"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-purple-600 hover:text-purple-700 bg-purple-50 dark:bg-purple-900/30 px-2.5 py-1.5 rounded-md border border-purple-200 dark:border-purple-800"
                 >
-                  Payroll Dashboard <ExternalLink className="w-3.5 h-3.5" />
+                  {t('finance.payrollDashboard')} <ExternalLink className="w-3.5 h-3.5" />
                 </Link>
               </div>
             </div>
@@ -294,40 +294,39 @@ export default function FinanceOverviewPage() {
                   <div className="flex items-center justify-between">
                     <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                       <ReceiptText className="w-4 h-4 text-amber-600" />
-                      Tax Summary
+                      {t('finance.taxSummary')}
                     </h3>
                     <Link href="/tax" className="text-xs text-amber-600 hover:underline">
-                      Drill-down &rarr;
-                    </Link>
+                      {t('finance.drillDown')} {t('finance.rarr')} </Link>
                   </div>
                 </CardHeader>
                 <CardContent className="pt-4 space-y-3 text-sm">
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                    <span className="text-gray-500">Taxable Sales</span>
+                    <span className="text-gray-500">{t('finance.taxableSales')}</span>
                     <span className="font-semibold text-gray-900 dark:text-white">{etb(tax?.taxableSales)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                    <span className="text-gray-500">Output VAT (15%)</span>
+                    <span className="text-gray-500">{t('finance.outputVat15')}</span>
                     <span className="font-semibold text-blue-600">{etb(tax?.outputVat)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                    <span className="text-gray-500">Recoverable Input VAT</span>
+                    <span className="text-gray-500">{t('finance.recoverableInputVat')}</span>
                     <span className="font-semibold text-emerald-600">-{etb(tax?.recoverableInputVat)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800 bg-amber-50/50 dark:bg-amber-950/20 px-2 rounded">
-                    <span className="font-medium text-amber-900 dark:text-amber-200">Net VAT Payable</span>
+                    <span className="font-medium text-amber-900 dark:text-amber-200">{t('finance.netVatPayable')}</span>
                     <span className="font-bold text-amber-700 dark:text-amber-400">{etb(tax?.netVatPayableOrCredit)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                    <span className="text-gray-500">Tax Payments Recorded</span>
+                    <span className="text-gray-500">{t('finance.taxPaymentsRecorded')}</span>
                     <span className="font-semibold text-emerald-700">{etb(tax?.taxPaymentsMade)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                    <span className="text-gray-500">Outstanding Tax Liabilities</span>
+                    <span className="text-gray-500">{t('finance.outstandingTaxLiabilities')}</span>
                     <span className="font-semibold text-red-600">{etb(tax?.outstandingTaxLiabilities)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1">
-                    <span className="text-gray-500">Estimated Income Tax</span>
+                    <span className="text-gray-500">{t('finance.estimatedIncomeTax')}</span>
                     <span className="font-medium text-gray-700 dark:text-gray-300">{etb(tax?.estimatedIncomeTax)}</span>
                   </div>
                 </CardContent>
@@ -339,53 +338,51 @@ export default function FinanceOverviewPage() {
                   <div className="flex items-center justify-between">
                     <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                       <Users className="w-4 h-4 text-purple-600" />
-                      Payroll Summary
+                      {t('finance.payrollSummary')}
                     </h3>
                     <Link href="/payroll" className="text-xs text-purple-600 hover:underline">
-                      Drill-down &rarr;
-                    </Link>
+                      {t('finance.drillDown')} {t('finance.rarr')} </Link>
                   </div>
                 </CardHeader>
                 <CardContent className="pt-4 space-y-3 text-sm">
                   {!payroll?.hasPayrollData ? (
                     <div className="py-8 text-center">
                       <Users className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                      <p className="text-xs text-gray-500">No payroll records have been processed yet.</p>
+                      <p className="text-xs text-gray-500">{t('finance.noPayrollRecordsYet')}</p>
                       <Link
                         href="/payroll"
                         className="mt-3 inline-block text-xs text-purple-600 font-semibold hover:underline"
                       >
-                        Configure Profiles &amp; Generate Period &rarr;
-                      </Link>
+                        {t('finance.configureProfilesGeneratePeriod')} {t('finance.rarr')} </Link>
                     </div>
                   ) : (
                     <>
                       <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                        <span className="text-gray-500">Gross Payroll</span>
+                        <span className="text-gray-500">{t('finance.grossPayroll')}</span>
                         <span className="font-semibold text-gray-900 dark:text-white">{etb(payroll.grossPayroll)}</span>
                       </div>
                       <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                        <span className="text-gray-500">Employment Tax Withheld (Proc 1395)</span>
+                        <span className="text-gray-500">{t('finance.employmentTaxWithheld')}</span>
                         <span className="font-medium text-amber-600">-{etb(payroll.employmentTaxWithheld)}</span>
                       </div>
                       <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                        <span className="text-gray-500">Employee Pension (7%)</span>
+                        <span className="text-gray-500">{t('finance.employeePension7')}</span>
                         <span className="font-medium text-blue-600">-{etb(payroll.employeePension)}</span>
                       </div>
                       <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                        <span className="text-gray-500">Total Deductions</span>
+                        <span className="text-gray-500">{t('finance.totalDeductions')}</span>
                         <span className="font-medium text-red-500">-{etb(payroll.totalDeductions)}</span>
                       </div>
                       <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800 bg-purple-50/50 dark:bg-purple-950/20 px-2 rounded">
-                        <span className="font-medium text-purple-900 dark:text-purple-200">Net Payroll Payable</span>
+                        <span className="font-medium text-purple-900 dark:text-purple-200">{t('finance.netPayrollPayable')}</span>
                         <span className="font-bold text-purple-700 dark:text-purple-400">{etb(payroll.netPayrollPayable)}</span>
                       </div>
                       <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                        <span className="text-gray-500">Employer Pension (11%)</span>
+                        <span className="text-gray-500">{t('finance.employerPension11')}</span>
                         <span className="font-medium text-indigo-600">+{etb(payroll.employerPension)}</span>
                       </div>
                       <div className="flex justify-between items-center py-1">
-                        <span className="text-gray-500 font-medium">Total Employer Cost</span>
+                        <span className="text-gray-500 font-medium">{t('finance.totalEmployerCost')}</span>
                         <span className="font-bold text-gray-900 dark:text-white">{etb(payroll.totalEmployerPayrollCost)}</span>
                       </div>
                     </>
@@ -399,38 +396,38 @@ export default function FinanceOverviewPage() {
                   <div className="flex items-center justify-between">
                     <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                       <Package className="w-4 h-4 text-emerald-600" />
-                      Inventory &amp; Business Summary
+                      {t('finance.inventoryBusinessSummary')}
                     </h3>
-                    <span className="text-xs text-gray-500">Ledger Metrics</span>
+                    <span className="text-xs text-gray-500">{t('finance.ledgerMetrics')}</span>
                   </div>
                 </CardHeader>
                 <CardContent className="pt-4 space-y-3 text-sm">
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                    <span className="text-gray-500">Inventory Valuation</span>
+                    <span className="text-gray-500">{t('finance.inventoryValuation')}</span>
                     <span className="font-semibold text-emerald-600">{etb(inventory?.inventoryValuation)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                    <span className="text-gray-500">Cost of Goods Sold (COGS)</span>
+                    <span className="text-gray-500">{t('finance.costOfGoodsSoldCogs')}</span>
                     <span className="font-semibold text-gray-700 dark:text-gray-300">{etb(inventory?.costOfGoodsSold)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                    <span className="text-gray-500">Net Sales</span>
+                    <span className="text-gray-500">{t('finance.netSales')}</span>
                     <span className="font-semibold text-gray-900 dark:text-white">{etb(inventory?.netSales)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                    <span className="text-gray-500">Sales Returns</span>
+                    <span className="text-gray-500">{t('finance.salesReturns')}</span>
                     <span className="font-medium text-red-500">-{etb(inventory?.salesReturns)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                    <span className="text-gray-500">Purchase Totals</span>
+                    <span className="text-gray-500">{t('finance.purchaseTotals')}</span>
                     <span className="font-medium text-gray-700 dark:text-gray-300">{etb(inventory?.purchaseTotals)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-100 dark:border-gray-800">
-                    <span className="text-gray-500">Recorded Operating Expenses</span>
+                    <span className="text-gray-500">{t('finance.recordedOperatingExpenses')}</span>
                     <span className="font-medium text-gray-700 dark:text-gray-300">{etb(inventory?.recordedExpenses)}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 bg-emerald-50/50 dark:bg-emerald-950/20 px-2 rounded">
-                    <span className="font-bold text-emerald-900 dark:text-emerald-200">Net Profit</span>
+                    <span className="font-bold text-emerald-900 dark:text-emerald-200">{t('finance.netProfit')}</span>
                     <span className="font-bold text-emerald-700 dark:text-emerald-400">{etb(inventory?.netProfit)}</span>
                   </div>
                 </CardContent>
@@ -441,7 +438,7 @@ export default function FinanceOverviewPage() {
             <div className="pt-4">
               <h3 className="text-lg font-bold tracking-tight text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                 <Layers className="w-5 h-5 text-indigo-600" />
-                Financial Analytics &amp; Statutory Trends (8 Numerical Series)
+                {t('finance.financialAnalyticsTitle')}
               </h3>
 
               <div className="grid gap-6 md:grid-cols-2">
@@ -449,9 +446,9 @@ export default function FinanceOverviewPage() {
                 <Card className="shadow-xs">
                   <CardHeader className="pb-2">
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                      1. Monthly Output VAT vs. Recoverable Input VAT
+                      {t('finance.chartMonthlyVatTitle')}
                     </h4>
-                    <p className="text-xs text-gray-500">Comparison of 15% VAT on supplies vs. eligible purchase input tax.</p>
+                    <p className="text-xs text-gray-500">{t('finance.chartMonthlyVatSubtitle')}</p>
                   </CardHeader>
                   <CardContent className="h-64 pt-2">
                     <ResponsiveContainer width="100%" height="100%">
@@ -461,8 +458,8 @@ export default function FinanceOverviewPage() {
                         <YAxis tickFormatter={etbCompact} fontSize={11} />
                         <Tooltip formatter={(val: any) => [etb(Number(val)), '']} />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
-                        <Bar dataKey="outputVat" name="Output VAT (15%)" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="inputVat" name="Recoverable Input VAT" fill="#10b981" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="outputVat" name={t('finance.outputVat15')} fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="inputVat" name={t('finance.recoverableInputVat')} fill="#10b981" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </CardContent>
@@ -472,9 +469,9 @@ export default function FinanceOverviewPage() {
                 <Card className="shadow-xs">
                   <CardHeader className="pb-2">
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                      2. Tax Liabilities vs. Recorded Tax Payments
+                      {t('finance.chartTaxLiabilitiesTitle')}
                     </h4>
-                    <p className="text-xs text-gray-500">Calculated statutory obligations vs. payments remitted to tax authority.</p>
+                    <p className="text-xs text-gray-500">{t('finance.chartTaxLiabilitiesSubtitle')}</p>
                   </CardHeader>
                   <CardContent className="h-64 pt-2">
                     <ResponsiveContainer width="100%" height="100%">
@@ -484,8 +481,8 @@ export default function FinanceOverviewPage() {
                         <YAxis tickFormatter={etbCompact} fontSize={11} />
                         <Tooltip formatter={(val: any) => [etb(Number(val)), '']} />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
-                        <Bar dataKey="liability" name="Tax Liability" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="payment" name="Tax Payments" fill="#059669" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="liability" name={t('finance.taxLiability')} fill="#ef4444" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="payment" name={t('finance.taxPayments')} fill="#059669" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </CardContent>
@@ -495,9 +492,9 @@ export default function FinanceOverviewPage() {
                 <Card className="shadow-xs">
                   <CardHeader className="pb-2">
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                      3. Gross Payroll vs. Net Payroll Over Time
+                      {t('finance.chartPayrollGrossVsNetTitle')}
                     </h4>
-                    <p className="text-xs text-gray-500">Total contractual employee earnings vs. net disbursed compensation.</p>
+                    <p className="text-xs text-gray-500">{t('finance.chartPayrollGrossVsNetSubtitle')}</p>
                   </CardHeader>
                   <CardContent className="h-64 pt-2">
                     <ResponsiveContainer width="100%" height="100%">
@@ -507,9 +504,9 @@ export default function FinanceOverviewPage() {
                         <YAxis tickFormatter={etbCompact} fontSize={11} />
                         <Tooltip formatter={(val: any) => [etb(Number(val)), '']} />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
-                        <Bar dataKey="grossPayroll" name="Gross Payroll" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="netPayroll" name="Net Payroll" fill="#06b6d4" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="deductions" name="Total Deductions" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="grossPayroll" name={t('finance.grossPayroll')} fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="netPayroll" name={t('finance.netPayroll')} fill="#06b6d4" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="deductions" name={t('finance.totalDeductions')} fill="#f59e0b" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </CardContent>
@@ -519,9 +516,9 @@ export default function FinanceOverviewPage() {
                 <Card className="shadow-xs">
                   <CardHeader className="pb-2">
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                      4. Employee Income Tax &amp; Pension Trends
+                      {t('finance.chartEmployeeTaxPensionTitle')}
                     </h4>
-                    <p className="text-xs text-gray-500">Statutory progressive employment tax vs. 7% employee and 11% employer pension.</p>
+                    <p className="text-xs text-gray-500">{t('finance.chartEmployeeTaxPensionSubtitle')}</p>
                   </CardHeader>
                   <CardContent className="h-64 pt-2">
                     <ResponsiveContainer width="100%" height="100%">
@@ -531,9 +528,9 @@ export default function FinanceOverviewPage() {
                         <YAxis tickFormatter={etbCompact} fontSize={11} />
                         <Tooltip formatter={(val: any) => [etb(Number(val)), '']} />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
-                        <Line type="monotone" dataKey="incomeTax" name="Income Tax" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
-                        <Line type="monotone" dataKey="employeePension" name="Emp Pension (7%)" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
-                        <Line type="monotone" dataKey="employerPension" name="Co. Pension (11%)" stroke="#8b5cf6" strokeWidth={2} dot={{ r: 3 }} />
+                        <Line type="monotone" dataKey="incomeTax" name={t('finance.incomeTax')} stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
+                        <Line type="monotone" dataKey="employeePension" name={t('finance.empPension7')} stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
+                        <Line type="monotone" dataKey="employerPension" name={t('finance.coPension11')} stroke="#8b5cf6" strokeWidth={2} dot={{ r: 3 }} />
                       </LineChart>
                     </ResponsiveContainer>
                   </CardContent>
@@ -543,9 +540,9 @@ export default function FinanceOverviewPage() {
                 <Card className="shadow-xs">
                   <CardHeader className="pb-2">
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                      5. Employer Payroll Costs Over Time
+                      {t('finance.chartEmployerCostTitle')}
                     </h4>
-                    <p className="text-xs text-gray-500">Total company expenditure: Gross salary + 11% mandatory employer pension contribution.</p>
+                    <p className="text-xs text-gray-500">{t('finance.chartEmployerCostSubtitle')}</p>
                   </CardHeader>
                   <CardContent className="h-64 pt-2">
                     <ResponsiveContainer width="100%" height="100%">
@@ -555,8 +552,8 @@ export default function FinanceOverviewPage() {
                         <YAxis tickFormatter={etbCompact} fontSize={11} />
                         <Tooltip formatter={(val: any) => [etb(Number(val)), '']} />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
-                        <Area type="monotone" dataKey="totalEmployerCost" name="Total Employer Cost" stroke="#4f46e5" fill="#e0e7ff" fillOpacity={0.6} />
-                        <Area type="monotone" dataKey="grossSalary" name="Gross Salary" stroke="#8b5cf6" fill="#ede9fe" fillOpacity={0.6} />
+                        <Area type="monotone" dataKey="totalEmployerCost" name={t('finance.totalEmployerCost')} stroke="#4f46e5" fill="#e0e7ff" fillOpacity={0.6} />
+                        <Area type="monotone" dataKey="grossSalary" name={t('finance.grossSalary')} stroke="#8b5cf6" fill="#ede9fe" fillOpacity={0.6} />
                       </AreaChart>
                     </ResponsiveContainer>
                   </CardContent>
@@ -566,9 +563,9 @@ export default function FinanceOverviewPage() {
                 <Card className="shadow-xs">
                   <CardHeader className="pb-2">
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                      6. Monthly Sales, COGS &amp; Gross Profit
+                      {t('finance.chartSalesCogsProfitTitle')}
                     </h4>
-                    <p className="text-xs text-gray-500">Inventory sales revenue vs. procurement cost and remaining gross margin.</p>
+                    <p className="text-xs text-gray-500">{t('finance.chartSalesCogsProfitSubtitle')}</p>
                   </CardHeader>
                   <CardContent className="h-64 pt-2">
                     <ResponsiveContainer width="100%" height="100%">
@@ -578,9 +575,9 @@ export default function FinanceOverviewPage() {
                         <YAxis tickFormatter={etbCompact} fontSize={11} />
                         <Tooltip formatter={(val: any) => [etb(Number(val)), '']} />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
-                        <Bar dataKey="sales" name="Sales" fill="#10b981" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="cogs" name="COGS" fill="#f43f5e" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="grossProfit" name="Gross Profit" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="sales" name={t('finance.sales')} fill="#10b981" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="cogs" name={t('finance.cogsShort')} fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="grossProfit" name={t('finance.grossProfit')} fill="#3b82f6" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </CardContent>
@@ -590,9 +587,9 @@ export default function FinanceOverviewPage() {
                 <Card className="shadow-xs">
                   <CardHeader className="pb-2">
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                      7. Tax &amp; Payroll Liabilities by Status
+                      {t('finance.chartLiabilitiesByStatusTitle')}
                     </h4>
-                    <p className="text-xs text-gray-500">Distribution of liabilities across Draft, Approved, Paid, and Outstanding states.</p>
+                    <p className="text-xs text-gray-500">{t('finance.chartLiabilitiesByStatusSubtitle')}</p>
                   </CardHeader>
                   <CardContent className="h-64 pt-2">
                     <ResponsiveContainer width="100%" height="100%">
@@ -602,10 +599,10 @@ export default function FinanceOverviewPage() {
                         <YAxis type="category" dataKey="category" fontSize={11} width={80} />
                         <Tooltip formatter={(val: any) => [etb(Number(val)), '']} />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
-                        <Bar dataKey="paid" name="Paid" fill="#10b981" stackId="a" />
-                        <Bar dataKey="approved" name="Approved" fill="#3b82f6" stackId="a" />
-                        <Bar dataKey="draft" name="Draft" fill="#9ca3af" stackId="a" />
-                        <Bar dataKey="outstanding" name="Outstanding" fill="#ef4444" stackId="a" />
+                        <Bar dataKey="paid" name={t('common.paid')} fill="#10b981" stackId="a" />
+                        <Bar dataKey="approved" name={t('common.approved')} fill="#3b82f6" stackId="a" />
+                        <Bar dataKey="draft" name={t('common.draft')} fill="#9ca3af" stackId="a" />
+                        <Bar dataKey="outstanding" name={t('finance.outstanding')} fill="#ef4444" stackId="a" />
                       </BarChart>
                     </ResponsiveContainer>
                   </CardContent>
@@ -615,9 +612,9 @@ export default function FinanceOverviewPage() {
                 <Card className="shadow-xs">
                   <CardHeader className="pb-2">
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                      8. Inventory Capital vs. Sales &amp; COGS
+                      {t('finance.chartInventoryVsSalesTitle')}
                     </h4>
-                    <p className="text-xs text-gray-500">Warehouse stock valuation vs. commercial outflow and turnover velocity.</p>
+                    <p className="text-xs text-gray-500">{t('finance.chartInventoryVsSalesSubtitle')}</p>
                   </CardHeader>
                   <CardContent className="h-64 pt-2">
                     <ResponsiveContainer width="100%" height="100%">
@@ -627,9 +624,9 @@ export default function FinanceOverviewPage() {
                         <YAxis tickFormatter={etbCompact} fontSize={11} />
                         <Tooltip formatter={(val: any) => [etb(Number(val)), '']} />
                         <Legend wrapperStyle={{ fontSize: '12px' }} />
-                        <Line type="monotone" dataKey="inventoryValue" name="Inventory Value" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
-                        <Line type="monotone" dataKey="sales" name="Sales" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
-                        <Line type="monotone" dataKey="cogs" name="COGS" stroke="#f43f5e" strokeWidth={2} dot={{ r: 3 }} />
+                        <Line type="monotone" dataKey="inventoryValue" name={t('finance.inventoryValue')} stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
+                        <Line type="monotone" dataKey="sales" name={t('finance.sales')} stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
+                        <Line type="monotone" dataKey="cogs" name={t('finance.cogsShort')} stroke="#f43f5e" strokeWidth={2} dot={{ r: 3 }} />
                       </LineChart>
                     </ResponsiveContainer>
                   </CardContent>
@@ -643,10 +640,10 @@ export default function FinanceOverviewPage() {
             <CardHeader>
               <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                 <FileUp className="w-5 h-5 text-gray-600" />
-                Receipt Tax Calculator &amp; Verification
+                {t('finance.receiptTaxCalculatorTitle')}
               </h3>
               <p className="text-xs text-gray-500">
-                Verify receipt tax inclusive/exclusive breakdowns before submitting for input tax recovery under Proclamation 1341/2024.
+                {t('finance.receiptTaxCalculatorSubtitle')}
               </p>
             </CardHeader>
             <CardContent>
@@ -664,7 +661,7 @@ export default function FinanceOverviewPage() {
               >
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Receipt Attachment (Local)
+                    {t('finance.receiptAttachmentLocal')}
                   </label>
                   <input
                     className="block w-full text-xs text-gray-500 border rounded-lg p-2"
@@ -676,7 +673,7 @@ export default function FinanceOverviewPage() {
                 <div>
                   <Input
                     required
-                    label="Receipt amount (ETB)"
+                    label={t('finance.receiptAmountEtb')}
                     type="number"
                     min="0"
                     step="0.01"
@@ -686,11 +683,11 @@ export default function FinanceOverviewPage() {
                 </div>
                 <div>
                   <Select
-                    label="Tax treatment"
+                    label={t('finance.taxTreatment')}
                     options={[
-                      { value: 'STANDARD', label: 'Standard-rated (15% VAT)' },
-                      { value: 'ZERO_RATED', label: 'Zero-rated (0% VAT)' },
-                      { value: 'EXEMPT', label: 'Exempt supply' },
+                      { value: 'STANDARD', label: t('finance.standardRated15') },
+                      { value: 'ZERO_RATED', label: t('finance.zeroRated0') },
+                      { value: 'EXEMPT', label: t('finance.exemptSupply') },
                     ]}
                     value={treatment}
                     onChange={(e) => setTreatment(e.target.value)}
@@ -704,10 +701,10 @@ export default function FinanceOverviewPage() {
                       onChange={(e) => setInclusive(e.target.checked)}
                       className="rounded text-blue-600"
                     />
-                    VAT Inclusive
+                    {t('finance.vatInclusive')}
                   </label>
                   <Button type="submit" loading={calculate.isPending} size="sm">
-                    Calculate
+                    {t('finance.calculate')}
                   </Button>
                 </div>
               </form>
@@ -716,21 +713,21 @@ export default function FinanceOverviewPage() {
                 <div className="mt-4 rounded-lg bg-blue-50 p-4 text-xs dark:bg-blue-900/20 border border-blue-200">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div>
-                      <span className="text-gray-500 block">Taxable Base</span>
+                      <span className="text-gray-500 block">{t('finance.taxableBase')}</span>
                       <b className="text-sm font-semibold">{etb(calculate.data.taxableAmount)}</b>
                     </div>
                     <div>
-                      <span className="text-gray-500 block">VAT (15%)</span>
+                      <span className="text-gray-500 block">{t('finance.vat15')}</span>
                       <b className="text-sm font-semibold text-blue-600">{etb(calculate.data.taxAmount)}</b>
                     </div>
                     <div>
-                      <span className="text-gray-500 block">Total Amount</span>
+                      <span className="text-gray-500 block">{t('finance.totalAmount')}</span>
                       <b className="text-sm font-semibold text-gray-900 dark:text-white">
                         {etb(calculate.data.totalAmount)}
                       </b>
                     </div>
                     <div>
-                      <span className="text-gray-500 block">Notice</span>
+                      <span className="text-gray-500 block">{t('finance.notice')}</span>
                       <span className="text-amber-700 dark:text-amber-400 font-medium">
                         {calculate.data.notice}
                       </span>

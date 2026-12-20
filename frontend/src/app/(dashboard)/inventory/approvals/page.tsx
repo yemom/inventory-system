@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 /**
  * ============================================================
  * STOCK ADJUSTMENT / COUNT APPROVALS
@@ -42,6 +43,7 @@ interface PendingMovement {
 }
 
 export default function StockApprovalsPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
   const [movements, setMovements] = useState<PendingMovement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,7 +86,7 @@ export default function StockApprovalsPage() {
   const columns: Column<PendingMovement>[] = [
     {
       key: 'productName',
-      label: 'Product',
+      label: t('CRM.product'),
       render: (_: unknown, row) => (
         <div>
           <p className="font-medium text-gray-900 dark:text-gray-100">{row.productName ?? '—'}</p>
@@ -94,7 +96,7 @@ export default function StockApprovalsPage() {
     },
     {
       key: 'type',
-      label: 'Request',
+      label: t('inventory.request'),
       render: (v: unknown) => (
         <Badge variant={String(v) === 'STOCK_COUNT' ? 'info' : 'default'}>
           {String(v) === 'STOCK_COUNT' ? 'Stock count' : 'Adjustment'}
@@ -103,7 +105,7 @@ export default function StockApprovalsPage() {
     },
     {
       key: 'quantity',
-      label: 'Change',
+      label: t('inventory.change'),
       render: (v: unknown) => {
         const qty = Number(v ?? 0);
         return (
@@ -113,10 +115,10 @@ export default function StockApprovalsPage() {
         );
       },
     },
-    { key: 'warehouseName', label: 'Warehouse', render: (v: unknown) => (v ? String(v) : '—') },
+    { key: 'warehouseName', label: t('inventory.warehouse'), render: (v: unknown) => (v ? String(v) : '—') },
     {
       key: 'createdBy',
-      label: 'Submitted by',
+      label: t('inventory.submittedBy'),
       render: (v: unknown, row) => (
         <div>
           <p className="text-sm">{row.createdBy ?? '—'}</p>
@@ -126,7 +128,7 @@ export default function StockApprovalsPage() {
     },
     {
       key: 'notes',
-      label: 'Note',
+      label: t('inventory.note'),
       render: (v: unknown) => (v ? String(v) : <span className="text-gray-500">—</span>),
     },
   ];
@@ -134,8 +136,8 @@ export default function StockApprovalsPage() {
   return (
     <div>
       <PageHeader
-        title="Stock Approvals"
-        subtitle="Adjustments and stock counts waiting for sign-off. Stock does not move until approved."
+        title={t('inventory.stockApprovals')}
+        subtitle={t('inventory.adjustmentsAndStockCountsWaiting')}
       />
 
       {error ? (
@@ -163,7 +165,7 @@ export default function StockApprovalsPage() {
                   variant="ghost"
                   size="sm"
                   disabled={workingId === row.id}
-                  title="Approve and apply to stock"
+                  title={t('inventory.approveAndApplyToStock')}
                   onClick={() => review(row, 'approve')}
                 >
                   <Check size={15} className="text-emerald-600" />
@@ -172,7 +174,7 @@ export default function StockApprovalsPage() {
                   variant="ghost"
                   size="sm"
                   disabled={workingId === row.id}
-                  title="Reject and leave stock unchanged"
+                  title={t('inventory.rejectAndLeaveStockUnchanged')}
                   onClick={() => review(row, 'reject')}
                 >
                   <X size={15} className="text-red-500" />
