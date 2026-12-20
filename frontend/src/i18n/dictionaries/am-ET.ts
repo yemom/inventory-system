@@ -683,7 +683,7 @@ export const amET: Dictionary = {
     outOfStock: "ክምችት አልቋል",
     lowStock: "ዝቅተኛ ክምችት",
     searchProducts: "ምርቶችን ፈልግ...",
-    productsInCatalogue_one: "አንድ ምርት በዝርዝር ውስጥ",
+    productsInCatalogue_one: "{{count}} ምርት በዝርዝር ውስጥ",
     productsInCatalogue_other: "{{count}} ምርቶች በዝርዝር ውስጥ",
     categoriesLoadFailed: "የምድብ ዝርዝር መጫን አልተቻለም። ገጹን እንደገና ይጫኑ እና እንደገና ይሞክሩ።",
     selectCategoryRequired: "እባክዎ ምድብ ይምረጡ",

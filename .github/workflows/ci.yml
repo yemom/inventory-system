@@ -125,6 +125,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Check i18n parity
+        run: npm run i18n:check
+
       - name: Unit tests
         run: npx jest --ci
 
