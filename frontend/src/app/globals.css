@@ -39,6 +39,20 @@
     @apply bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-50 min-h-screen;
     font-family: "Noto Sans Ethiopic", "Segoe UI", "Abyssinica SIL", system-ui, sans-serif;
   }
+
+  /* Improve Ethiopic glyph readability and prevent vertical clipping */
+  html[lang="am-ET"] body,
+  html[lang="am"] body {
+    font-family: "Noto Sans Ethiopic", "Abyssinica SIL", "Nyala", "Ebrima", "Segoe UI", system-ui, sans-serif;
+    line-height: 1.6;
+  }
+
+  html[lang="am-ET"] button,
+  html[lang="am"] button,
+  html[lang="am-ET"] th,
+  html[lang="am"] th {
+    line-height: 1.35;
+  }
 }
 
 @layer utilities {

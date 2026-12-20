@@ -68,6 +68,8 @@ public class ExportService {
     public byte[] toCsv(String reportName, LocalDateTime generatedAt,
                         List<String> columns, List<Map<String, Object>> rows) {
         StringBuilder csv = new StringBuilder();
+        // UTF-8 BOM so Excel detects UTF-8 and renders Ethiopic/Amharic text correctly.
+        csv.append('\uFEFF');
         csv.append(escape(reportName)).append('\r');
         csv.append("Generated ").append(escape(generatedAt.format(STAMP))).append('\r');
         csv.append('\r');
