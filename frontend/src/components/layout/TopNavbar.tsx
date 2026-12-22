@@ -1,12 +1,13 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import { Bell, Moon, Sun, LogOut, ChevronDown } from 'lucide-react';
+import { Moon, Sun, LogOut, ChevronDown } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { usePathname } from 'next/navigation';
 import apiClient, { BRANCH_CHANGED_EVENT } from '@/lib/api/apiClient';
 import { useLocale } from '@/i18n';
 import { getDisplayLabel } from '@/i18n';
 import LanguageSelector from '@/components/layout/LanguageSelector';
+import NotificationsMenu from '@/components/layout/NotificationsMenu';
 
 interface BranchOption {
   id: string;
@@ -189,18 +190,8 @@ export default function TopNavbar() {
           {dark ? <Sun size={17} /> : <Moon size={17} />}
         </button>
 
-        {/* Notifications. There is no notification service yet, so this is shown
-            disabled rather than live-looking: a red badge on a button that does
-            nothing reads as "you have alerts" when the truth is "not built". */}
-        <button
-          disabled
-          aria-label={t('notifications.unavailable')}
-          title={t('notifications.unavailable')}
-          className="relative p-2 rounded-lg text-gray-500 dark:text-gray-500 cursor-not-allowed"
-        >
-          <Bell size={17} />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-gray-300 rounded-full ring-2 ring-white dark:ring-gray-800 dark:bg-gray-600" />
-        </button>
+        {/* Role-scoped live notifications */}
+        <NotificationsMenu />
 
         <div className="h-6 w-px bg-gray-200 dark:bg-gray-700 mx-1" />
 
