@@ -149,8 +149,8 @@ p("A Manager can sign in, create eligible staff, add categories and products, an
 p("The current checked-out RolePermissionCatalog contains HR and MANUFACTURING and grants "
   "ACCOUNTANT assignment to SUPER_ADMIN. Older docs/comments say the Accountant is not "
   "assignable and omit the two newer roles. This document distinguishes current enforcement "
-  data from stale commentary. The working tree includes uncommitted changes to that catalogue "
-  and its tests.")
+  "data from stale commentary. The working tree includes uncommitted changes to that catalogue "
+  "and its tests.")
 
 h("At a glance")
 table(["Question", "Answer from the repository"], [

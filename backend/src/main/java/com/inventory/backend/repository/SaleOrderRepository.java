@@ -187,6 +187,8 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
             LEFT JOIN FETCH i.product
             LEFT JOIN FETCH s.customer
             LEFT JOIN FETCH s.createdBy
+            LEFT JOIN FETCH s.warehouse
+            LEFT JOIN FETCH s.branch
             WHERE s.createdBy.id = :sellerId
               AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
             ORDER BY s.createdAt DESC
@@ -258,6 +260,8 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
             LEFT JOIN FETCH i.product
             LEFT JOIN FETCH s.customer
             LEFT JOIN FETCH s.createdBy
+            LEFT JOIN FETCH s.warehouse
+            LEFT JOIN FETCH s.branch
             WHERE s.createdBy.id = :sellerId
               AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
               AND (CAST(:search AS string) IS NULL
