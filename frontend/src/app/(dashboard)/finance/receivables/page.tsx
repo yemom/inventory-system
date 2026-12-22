@@ -16,7 +16,7 @@ import Select from '@/components/ui/Select';
 import ErrorState from '@/components/ui/ErrorState';
 import { Card, CardContent } from '@/components/ui/Card';
 
-import { formatCurrency } from '@/lib/utils';
+import { useLocale } from '@/i18n';
 import { reportsApi } from '@/lib/api/aiApi';
 import { useSales } from '@/hooks/useSales';
 import { useCreatePayment } from '@/hooks/useFinance';
@@ -70,6 +70,7 @@ function suggestedReference(prefix: string): string {
 }
 
 export default function ReceivablesPage() {
+  const { t, formatCurrency, formatNumber, formatDate } = useLocale();
   const { toast } = useToast();
   const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
 
@@ -119,11 +120,14 @@ export default function ReceivablesPage() {
       })
       .map((sale) => ({
         id: String(sale.id),
-        label: `${sale.orderNumber ?? sale.reference ?? sale.id} — ${formatCurrency(
-          Number(sale.finalAmount ?? sale.total ?? 0) - Number(sale.amountPaid ?? sale.paidAmount ?? 0),
-        )} outstanding`,
+        label: t('finance.orderOutstandingLabel', {
+          order: String(sale.orderNumber ?? sale.reference ?? sale.id),
+          amount: formatCurrency(
+            Number(sale.finalAmount ?? sale.total ?? 0) - Number(sale.amountPaid ?? sale.paidAmount ?? 0),
+          ),
+        }),
       }));
-  }, [selectedRow, sales]);
+  }, [selectedRow, sales, t, formatCurrency]);
 
   const openOrder = openOrders.find((o) => o.id === selectedOrderId);
   const outstandingOnOrder = useMemo(() => {
@@ -157,27 +161,27 @@ export default function ReceivablesPage() {
 
     const value = Number.parseFloat(amount);
     if (!Number.isFinite(value) || value <= 0) {
-      toast('warning', 'Invalid amount', 'Enter an amount greater than zero.');
+      toast('warning', t('finance.invalidAmountTitle'), t('finance.invalidAmountMessage'));
       return;
     }
     if (!selectedOrderId) {
       toast(
         'warning',
-        'Choose an invoice',
-        'A payment must be recorded against a specific sale order.',
+        t('finance.chooseInvoiceTitle'),
+        t('finance.chooseInvoiceMessage'),
       );
       return;
     }
     if (value > outstandingOnOrder + 0.01) {
       toast(
         'warning',
-        'Amount too large',
-        `That invoice has ${formatCurrency(outstandingOnOrder)} outstanding.`,
+        t('finance.amountTooLargeTitle'),
+        t('finance.invoiceOutstandingMessage', { amount: formatCurrency(outstandingOnOrder) }),
       );
       return;
     }
     if (!reference.trim()) {
-      toast('warning', 'Reference required', 'Enter a receipt or transaction reference.');
+      toast('warning', t('finance.referenceRequiredTitle'), t('finance.referenceRequiredMessage'));
       return;
     }
 
@@ -191,8 +195,8 @@ export default function ReceivablesPage() {
       });
       toast(
         'success',
-        'Payment recorded',
-        `${formatCurrency(value)} received from ${selectedRow.customer}.`,
+        t('finance.paymentRecordedTitle'),
+        t('finance.paymentReceivedFrom', { amount: formatCurrency(value), customer: selectedRow.customer }),
       );
       close();
       await refetch();
@@ -201,31 +205,31 @@ export default function ReceivablesPage() {
         (err as any)?.response?.data?.message ??
         (err as any)?.response?.data?.error ??
         (err as any)?.message ??
-        'Failed to record the payment.';
-      toast('error', 'Payment failed', message);
+        t('finance.failedRecordPayment');
+      toast('error', t('finance.paymentFailedTitle'), message);
     }
   };
 
   const columns: Column<ReceivableRow>[] = [
     {
       key: 'customer',
-      label: 'Customer',
+      label: t('finance.customer'),
       render: (_, row) => (
         <span className="font-semibold text-gray-900 dark:text-gray-100">
           {row.customer}
         </span>
       ),
     },
-    { key: 'invoiceCount', label: 'Invoices', render: (v) => Number(v ?? 0).toString() },
+    { key: 'invoiceCount', label: t('finance.invoices'), render: (v) => formatNumber(Number(v ?? 0)) },
     {
       key: 'invoiceTotal',
-      label: 'Invoiced',
+      label: t('finance.invoiced'),
       render: (v) => formatCurrency(Number(v ?? 0)),
     },
-    { key: 'paid', label: 'Paid', render: (v) => formatCurrency(Number(v ?? 0)) },
+    { key: 'paid', label: t('common.paid'), render: (v) => formatCurrency(Number(v ?? 0)) },
     {
       key: 'outstanding',
-      label: 'Outstanding',
+      label: t('finance.outstanding'),
       render: (_, row) => (
         <span className="font-bold text-amber-600 dark:text-amber-400">
           {formatCurrency(row.outstanding)}
@@ -234,12 +238,12 @@ export default function ReceivablesPage() {
     },
     {
       key: 'oldestDays',
-      label: 'Oldest',
-      render: (v) => `${Number(v ?? 0)} days`,
+      label: t('finance.oldest'),
+      render: (v) => t('finance.daysCount', { count: formatNumber(Number(v ?? 0)) }),
     },
     {
       key: 'ageing',
-      label: 'Ageing',
+      label: t('finance.ageing'),
       render: (_, row) => (
         <Badge variant={row.overdue ? 'danger' : 'warning'}>{row.ageing}</Badge>
       ),
@@ -260,13 +264,13 @@ export default function ReceivablesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Receivables"
-        subtitle="Every outstanding invoice, computed server-side from the sales ledger"
+        title={t('finance.receivables')}
+        subtitle={t('finance.receivablesSubtitle')}
       />
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <label htmlFor="receivables-asof" className="text-gray-500 dark:text-gray-500">
-          Balances as at
+          {t('finance.balancesAsAt')}
         </label>
         <input
           id="receivables-asof"
@@ -279,28 +283,28 @@ export default function ReceivablesPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Total Outstanding"
+          title={t('finance.totalOutstanding')}
           value={formatCurrency(Number(totals.totalOutstanding ?? 0))}
-          changeLabel="across all customers"
+          changeLabel={t('finance.acrossAllCustomers')}
           color="amber"
           icon={<DollarSign size={20} />}
         />
         <StatCard
-          title="Overdue"
+          title={t('common.overdue')}
           value={formatCurrency(Number(totals.overdueAmount ?? 0))}
-          changeLabel="older than 30 days"
+          changeLabel={t('finance.olderThan30Days')}
           color="red"
           icon={<AlertTriangle size={20} />}
         />
         <StatCard
-          title="Customers Owing"
-          value={String(rows.length)}
-          changeLabel="with a balance over zero"
+          title={t('finance.customersOwing')}
+          value={formatNumber(rows.length)}
+          changeLabel={t('finance.withBalanceOverZero')}
           color="blue"
           icon={<Clock size={20} />}
         />
         <StatCard
-          title="Collection Rate"
+          title={t('finance.collectionRate')}
           value={
             Number(totals.totalOutstanding ?? 0) + Number(rows.reduce(
               (s, r) => s + r.paid,
@@ -314,7 +318,7 @@ export default function ReceivablesPage() {
                   100
                 ).toFixed(1)}%`
           }
-          changeLabel="of invoiced value collected"
+          changeLabel={t('finance.ofInvoicedValueCollected')}
           color="emerald"
           icon={<DollarSign size={20} />}
         />
@@ -325,10 +329,10 @@ export default function ReceivablesPage() {
         data={rows}
         loading={isLoading}
         searchable
-        searchPlaceholder="Search customers..."
+        searchPlaceholder={t('finance.searchCustomersPlaceholder')}
         actions={(row) => (
           <Button size="sm" variant="outline" onClick={() => startCollection(row)}>
-            Record payment
+            {t('finance.recordPayment')}
           </Button>
         )}
       />
@@ -336,9 +340,7 @@ export default function ReceivablesPage() {
       {rows.length === 0 && !isLoading && (
         <Card>
           <CardContent className="py-6 text-center text-xs text-gray-500">
-            Nobody owes anything as at {asOf}. That is an empty answer, not a
-            missing one — every outstanding invoice was walked, not just those on
-            the first page of a list.
+            {t('finance.noReceivablesAsOf', { date: formatDate(asOf) })}
           </CardContent>
         </Card>
       )}
@@ -346,12 +348,12 @@ export default function ReceivablesPage() {
       <Modal
         open={open}
         onClose={close}
-        title={`Record a payment — ${selectedRow?.customer ?? ''}`}
+        title={t('finance.recordPaymentFor', { customer: selectedRow?.customer ?? '' })}
       >
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-1 rounded-lg bg-gray-50 p-3 text-xs dark:bg-gray-800">
             <div className="flex justify-between">
-              <span className="text-gray-500">Total outstanding:</span>
+              <span className="text-gray-500">{t('finance.totalOutstandingColon')}</span>
               <strong className="text-amber-600 dark:text-amber-400">
                 {formatCurrency(selectedRow?.outstanding ?? 0)}
               </strong>
@@ -359,12 +361,12 @@ export default function ReceivablesPage() {
           </div>
 
           <Select
-            label="Against which invoice"
-            placeholder="Choose an invoice to settle"
+            label={t('finance.againstWhichInvoice')}
+            placeholder={t('finance.chooseInvoicePlaceholder')}
             options={
               openOrders.length > 0
                 ? openOrders.map((o) => ({ value: o.id, label: o.label }))
-                : [{ value: '', label: 'No unpaid invoice loaded' }]
+                : [{ value: '', label: t('finance.noUnpaidInvoiceLoaded') }]
             }
             value={selectedOrderId}
             onChange={(event) => {
@@ -385,25 +387,23 @@ export default function ReceivablesPage() {
 
           {openOrders.length === 0 && (
             <p className="text-xs text-amber-600 dark:text-amber-400">
-              The unpaid invoices for this customer are not on the pages of the
-              sales list that have loaded. Open the sale order from the sales
-              screen to record a payment against it.
+              {t('finance.unpaidInvoicesNotLoaded')}
             </p>
           )}
 
           <Input
-            label="Payment reference / receipt number"
+            label={t('finance.paymentReferenceReceipt')}
             value={reference}
             onChange={(event) => setReference(event.target.value)}
             required
           />
 
           <Input
-            label={`Amount collected (ETB)${
+            label={
               selectedOrderId
-                ? ` — this invoice has ${formatCurrency(outstandingOnOrder)} outstanding`
-                : ''
-            }`}
+                ? t('finance.amountCollectedEtbWithOutstanding', { amount: formatCurrency(outstandingOnOrder) })
+                : t('finance.amountCollectedEtb')
+            }
             type="number"
             min={0.01}
             step="0.01"
@@ -413,11 +413,11 @@ export default function ReceivablesPage() {
           />
 
           <Select
-            label="Payment channel"
+            label={t('finance.paymentChannel')}
             options={[
-              { value: 'CASH', label: 'Cash in register' },
-              { value: 'BANK', label: 'Bank transfer' },
-              { value: 'MOBILE', label: 'Mobile money' },
+              { value: 'CASH', label: t('finance.cashInRegister') },
+              { value: 'BANK', label: t('finance.bankTransfer') },
+              { value: 'MOBILE', label: t('finance.mobileMoney') },
             ]}
             value={method}
             onChange={(event) => setMethod(event.target.value)}
@@ -434,14 +434,14 @@ export default function ReceivablesPage() {
               onClick={close}
               disabled={createPayment.isPending}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               loading={createPayment.isPending}
               disabled={createPayment.isPending || !selectedOrderId}
             >
-              Record payment
+              {t('finance.recordPayment')}
             </Button>
           </div>
         </form>

@@ -119,6 +119,7 @@ function LocaleContextProvider({ children }: { children: React.ReactNode }) {
   const setLocale = useCallback((next: SupportedLocale) => {
     if (!SUPPORTED_LOCALES.includes(next)) return;
     localStorage.setItem(LOCALE_STORAGE_KEY, next);
+    document.cookie = `${LOCALE_STORAGE_KEY}=${next}; path=/; max-age=31536000; SameSite=Lax`;
     void i18next.changeLanguage(next);
   }, []);
 

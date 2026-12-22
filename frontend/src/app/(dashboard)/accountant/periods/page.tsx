@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useCallback, useEffect, useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
@@ -12,6 +13,7 @@ import { accountingApi, AccountingPeriodRow } from '@/lib/api/accountingApi';
 import { formatDate } from '@/lib/utils';
 
 export default function AccountingPeriodsPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
   const { hasPermission } = useAuth();
   const canClose = hasPermission('ACCOUNTING_PERIOD_CLOSE');
@@ -77,8 +79,8 @@ export default function AccountingPeriodsPage() {
         entryDate: obDate,
         description: `Opening balance ${debitCode} / ${creditCode}`,
         lines: [
-          { accountCode: debitCode, debit: amount, credit: 0, description: 'Opening debit' },
-          { accountCode: creditCode, debit: 0, credit: amount, description: 'Opening credit' },
+          { accountCode: debitCode, debit: amount, credit: 0, description: t('accounting.openingDebit') },
+          { accountCode: creditCode, debit: 0, credit: amount, description: t('accounting.openingCredit') },
         ],
       });
       setObAmount('');
@@ -95,8 +97,8 @@ export default function AccountingPeriodsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Fiscal Periods & Opening Balances"
-        subtitle="Manage open/closed monthly periods and post verified opening GL balances"
+        title={t('accounting.fiscalPeriodsOpeningBalances')}
+        subtitle={t('accounting.manageOpenClosedMonthlyPeriods')}
         actions={
           canClose ? (
             <div className="flex items-center gap-2">
@@ -107,7 +109,7 @@ export default function AccountingPeriodsPage() {
                 className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm"
               />
               <Button onClick={() => void handleClose(newPeriodCode)}>
-                Close {newPeriodCode}
+                {t('common.close')} {newPeriodCode}
               </Button>
             </div>
           ) : null
@@ -116,29 +118,29 @@ export default function AccountingPeriodsPage() {
 
       <Card>
         <CardHeader>
-          <h3 className="font-semibold text-gray-800 dark:text-gray-200">Fiscal Periods</h3>
+          <h3 className="font-semibold text-gray-800 dark:text-gray-200">{t('navigation.fiscalPeriods')}</h3>
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-gray-500">Loading fiscal periods...</p>
+            <p className="text-sm text-gray-500">{t('accounting.loadingFiscalPeriods')}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead>
                   <tr className="border-b border-gray-200 dark:border-gray-700 text-xs uppercase text-gray-500">
-                    <th className="py-2 pr-4">Period</th>
-                    <th className="py-2 pr-4">Window</th>
-                    <th className="py-2 pr-4">Status</th>
-                    <th className="py-2 pr-4">Closed / Reopened</th>
-                    <th className="py-2 pr-4">Notes</th>
-                    <th className="py-2 text-right">Actions</th>
+                    <th className="py-2 pr-4">{t('accounting.period')}</th>
+                    <th className="py-2 pr-4">{t('accounting.window')}</th>
+                    <th className="py-2 pr-4">{t('common.status')}</th>
+                    <th className="py-2 pr-4">{t('accounting.closedReopened')}</th>
+                    <th className="py-2 pr-4">{t('accounting.notes')}</th>
+                    <th className="py-2 text-right">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                   {periods.map((p) => (
                     <tr key={p.id}>
                       <td className="py-3 pr-4 font-mono font-semibold">{p.periodCode}</td>
-                      <td className="py-3 pr-4 text-xs text-gray-500">{p.startDate} to {p.endDate}</td>
+                      <td className="py-3 pr-4 text-xs text-gray-500">{p.startDate} {t('common.to')} {p.endDate}</td>
                       <td className="py-3 pr-4">
                         <Badge variant={p.status === 'CLOSED' ? 'danger' : 'success'}>{p.status}</Badge>
                       </td>
@@ -150,12 +152,10 @@ export default function AccountingPeriodsPage() {
                         {canClose && (
                           p.status === 'CLOSED' ? (
                             <Button size="sm" variant="secondary" onClick={() => void handleReopen(p.periodCode)}>
-                              Reopen
-                            </Button>
+                              {t('accounting.reopen')} </Button>
                           ) : (
                             <Button size="sm" variant="danger" onClick={() => void handleClose(p.periodCode)}>
-                              Close Period
-                            </Button>
+                              {t('accounting.closePeriod')} </Button>
                           )
                         )}
                       </td>
@@ -171,15 +171,15 @@ export default function AccountingPeriodsPage() {
       {canPost && (
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-800 dark:text-gray-200">Post Balanced Opening Balances</h3>
+            <h3 className="font-semibold text-gray-800 dark:text-gray-200">{t('accounting.postBalancedOpeningBalances')}</h3>
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => void handleOpeningBalance(e)} className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-              <Input label="Effective Date" type="date" value={obDate} onChange={(e) => setObDate(e.target.value)} required />
-              <Input label="Debit Account Code" value={debitCode} onChange={(e) => setDebitCode(e.target.value)} required />
-              <Input label="Credit Account Code" value={creditCode} onChange={(e) => setCreditCode(e.target.value)} required />
-              <Input label="Amount (ETB)" type="number" step="0.01" min="0.01" value={obAmount} onChange={(e) => setObAmount(e.target.value)} required />
-              <Button type="submit">Post Opening Entry</Button>
+              <Input label={t('accounting.effectiveDate')} type="date" value={obDate} onChange={(e) => setObDate(e.target.value)} required />
+              <Input label={t('accounting.debitAccountCode')} value={debitCode} onChange={(e) => setDebitCode(e.target.value)} required />
+              <Input label={t('accounting.creditAccountCode')} value={creditCode} onChange={(e) => setCreditCode(e.target.value)} required />
+              <Input label={t('accounting.amountEtb')} type="number" step="0.01" min="0.01" value={obAmount} onChange={(e) => setObAmount(e.target.value)} required />
+              <Button type="submit">{t('accounting.postOpeningEntry')}</Button>
             </form>
           </CardContent>
         </Card>

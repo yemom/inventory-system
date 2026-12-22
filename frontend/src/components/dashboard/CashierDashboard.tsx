@@ -47,13 +47,14 @@ import { StatCardSkeleton } from '@/components/ui/Skeleton';
 import SalesOrderTable from '@/components/dashboard/SalesOrderTable';
 import { useSalesSummary, useOperationalForecast } from '@/hooks/useAiDashboard';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { formatCurrency } from '@/lib/utils';
+import { useLocale } from '@/i18n';
 import type { SalesSummary, OperationalSalesForecast } from '@/lib/api/aiApi';
 
 const PAYMENT_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#6366f1'];
 
 export default function CashierDashboard() {
   const { user } = useAuth();
+  const { t, formatCurrency, formatDate, formatNumber } = useLocale();
   const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const todayRange = useMemo(() => ({ from: todayStr, to: todayStr }), [todayStr]);
 
@@ -119,19 +120,19 @@ export default function CashierDashboard() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
-                Cashier Station: {user?.fullName || 'Shift Active'}
+                {t('dashboard.cashierStation', { name: user?.fullName || t('dashboard.shiftActive') })}
               </h1>
               <Badge variant="info">
-                {summary?.scope === 'ALL_SALES' ? 'Branch Scope' : 'Personal Scope'}
+                {summary?.scope === 'ALL_SALES' ? t('dashboard.branchScope') : t('dashboard.personalScope')}
               </Badge>
               {summary?.branch && (
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-500">
-                  Branch: {summary.branch}
+                  {t('dashboard.branchLabel', { branch: summary.branch })}
                 </span>
               )}
             </div>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-500">
-              Real-time shift summary and sales orders for today ({todayStr}). All metrics reflect verified persisted records.
+              {t('dashboard.cashierSubtitle', { date: formatDate(todayStr) })}
             </p>
           </div>
         </div>
@@ -145,7 +146,7 @@ export default function CashierDashboard() {
             className="flex items-center gap-1.5"
           >
             <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh Shift'}</span>
+            <span>{isRefreshing ? t('dashboard.refreshing') : t('dashboard.refreshShift')}</span>
           </Button>
         </div>
       </div>
@@ -155,12 +156,12 @@ export default function CashierDashboard() {
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900/40 dark:bg-red-950/20 dark:text-red-300">
           <div className="flex items-center gap-2 font-medium">
             <AlertCircle size={16} />
-            Today&apos;s shift summary could not be retrieved
+            {t('dashboard.shiftSummaryErrorTitle')}
           </div>
           <p className="mt-1 text-xs">
             {salesSummaryQuery.error instanceof Error
               ? salesSummaryQuery.error.message
-              : 'Please check connection or contact supervisor.'}
+              : t('dashboard.shiftSummaryErrorFallback')}
           </p>
         </div>
       )}
@@ -169,7 +170,7 @@ export default function CashierDashboard() {
       <div>
         <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-500 mb-3 flex items-center gap-2">
           <Receipt size={16} className="text-blue-500" />
-          Today&apos;s Shift Metrics (Persisted Records)
+          {t('dashboard.todaysShiftMetrics')}
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -179,39 +180,42 @@ export default function CashierDashboard() {
             <>
               {/* Card 1: Completed Sales & Orders Created */}
               <StatCard
-                title="Completed Sales"
-                value={summary.completedSales}
-                changeLabel={`${summary.ordersCreated} orders created today`}
+                title={t('dashboard.completedSales')}
+                value={formatNumber(summary.completedSales)}
+                changeLabel={t('dashboard.ordersCreatedToday', { count: formatNumber(summary.ordersCreated) })}
                 icon={<CheckCircle2 size={22} />}
                 color="blue"
               />
 
               {/* Card 2: Gross Sales */}
               <StatCard
-                title="Gross Sales"
+                title={t('dashboard.grossSales')}
                 value={formatCurrency(summary.grossSales)}
-                changeLabel={`Excludes deductions`}
+                changeLabel={t('dashboard.excludesDeductions')}
                 icon={<DollarSign size={22} />}
                 color="emerald"
               />
 
               {/* Card 3: Net Sales */}
               <StatCard
-                title="Net Sales"
+                title={t('dashboard.netSales')}
                 value={formatCurrency(summary.netSales)}
-                changeLabel={`Gross - Disc (${formatCurrency(summary.discounts)}) - Ret (${formatCurrency(summary.returns)})`}
+                changeLabel={t('dashboard.netSalesFormula', {
+                  discounts: formatCurrency(summary.discounts),
+                  returns: formatCurrency(summary.returns),
+                })}
                 icon={<TrendingUp size={22} />}
                 color="purple"
               />
 
               {/* Card 4: Amount Collected */}
               <StatCard
-                title="Amount Collected"
+                title={t('dashboard.amountCollected')}
                 value={formatCurrency(summary.amountCollected)}
                 changeLabel={
                   summary.outstanding > 0
-                    ? `Outstanding credit: ${formatCurrency(summary.outstanding)}`
-                    : 'Fully settled'
+                    ? t('dashboard.outstandingCredit', { amount: formatCurrency(summary.outstanding) })
+                    : t('dashboard.fullySettled')
                 }
                 icon={<Banknote size={22} />}
                 color={summary.outstanding > 0 ? 'amber' : 'emerald'}
@@ -219,36 +223,43 @@ export default function CashierDashboard() {
 
               {/* Card 5: Average Order Value */}
               <StatCard
-                title="Average Order Value"
+                title={t('dashboard.averageOrderValue')}
                 value={formatCurrency(summary.averageOrderValue)}
-                changeLabel={`${summary.unitsSold} total units rung up`}
+                changeLabel={t('dashboard.totalUnitsRungUp', { count: formatNumber(summary.unitsSold) })}
                 icon={<ShoppingCart size={22} />}
                 color="blue"
               />
 
               {/* Card 6: Discounts & Tax */}
               <StatCard
-                title="Discounts Given"
+                title={t('dashboard.discountsGiven')}
                 value={formatCurrency(summary.discounts)}
-                changeLabel={summary.tax ? `Taxes collected: ${formatCurrency(summary.tax)}` : 'Reported separately'}
+                changeLabel={
+                  summary.tax
+                    ? t('dashboard.taxesCollected', { amount: formatCurrency(summary.tax) })
+                    : t('dashboard.reportedSeparately')
+                }
                 icon={<CreditCard size={22} />}
                 color="amber"
               />
 
               {/* Card 7: Returns & Refunds */}
               <StatCard
-                title="Sales Returns"
+                title={t('dashboard.salesReturns')}
                 value={formatCurrency(summary.returns)}
-                changeLabel="Subtracted from net sales"
+                changeLabel={t('dashboard.subtractedFromNetSales')}
                 icon={<TrendingDown size={22} />}
                 color={summary.returns > 0 ? 'red' : 'blue'}
               />
 
               {/* Card 8: Pending / Voided / Cancelled */}
               <StatCard
-                title="Pending & Voids"
-                value={`${summary.pendingOrders ?? 0} pend / ${summary.voidedOrders + summary.cancelledOrders} void`}
-                changeLabel="Pending not counted in completed"
+                title={t('dashboard.pendingAndVoids')}
+                value={t('dashboard.pendingVoidCount', {
+                  pending: formatNumber(summary.pendingOrders ?? 0),
+                  voided: formatNumber(summary.voidedOrders + summary.cancelledOrders),
+                })}
+                changeLabel={t('dashboard.pendingNotCounted')}
                 icon={<Clock size={22} />}
                 color={summary.pendingOrders ? 'amber' : 'blue'}
               />
@@ -262,12 +273,15 @@ export default function CashierDashboard() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-500 flex items-center gap-2">
             <Sparkles size={16} className="text-purple-600" />
-            AI-Assisted Sales Forecasting & Performance Insights
+            {t('dashboard.aiSalesForecastingTitle')}
           </h2>
           {forecast && (
             <span className="text-xs text-gray-500">
-              Model: {forecast.algorithm ?? 'none'} • Historical:{' '}
-              {forecast.historyDays} days ({forecast.observationCount} orders)
+              {t('dashboard.forecastModelMeta', {
+                model: forecast.algorithm ?? t('dashboard.none'),
+                days: formatNumber(forecast.historyDays),
+                orders: formatNumber(forecast.observationCount),
+              })}
             </span>
           )}
         </div>
@@ -285,13 +299,13 @@ export default function CashierDashboard() {
               <Card className="border-l-4 border-l-blue-500">
                 <CardContent className="p-4">
                   <p className="text-xs font-medium text-gray-500 dark:text-gray-500">
-                    Expected Remaining Today
+                    {t('dashboard.expectedRemainingToday')}
                   </p>
                   <p className="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100 font-mono">
                     {formatCurrency(forecast.expectedRemainderToday)}
                   </p>
                   <p className="mt-1 text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1">
-                    <Clock size={12} /> ~{forecast.expectedRemainderTodayOrders} more orders expected
+                    <Clock size={12} /> {t('dashboard.moreOrdersExpected', { count: formatNumber(forecast.expectedRemainderTodayOrders) })}
                   </p>
                 </CardContent>
               </Card>
@@ -299,13 +313,13 @@ export default function CashierDashboard() {
               <Card className="border-l-4 border-l-indigo-500">
                 <CardContent className="p-4">
                   <p className="text-xs font-medium text-gray-500 dark:text-gray-500">
-                    Projected Full Day Total
+                    {t('dashboard.projectedFullDayTotal')}
                   </p>
                   <p className="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100 font-mono">
                     {formatCurrency(forecast.expectedTodayTotal)}
                   </p>
                   <p className="mt-1 text-xs text-gray-500">
-                    Observed so far: {formatCurrency(forecast.todaySalesSoFar)}
+                    {t('dashboard.observedSoFar', { amount: formatCurrency(forecast.todaySalesSoFar) })}
                   </p>
                 </CardContent>
               </Card>
@@ -313,13 +327,13 @@ export default function CashierDashboard() {
               <Card className="border-l-4 border-l-emerald-500">
                 <CardContent className="p-4">
                   <p className="text-xs font-medium text-gray-500 dark:text-gray-500">
-                    Next Business Day Forecast
+                    {t('dashboard.nextBusinessDayForecast')}
                   </p>
                   <p className="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100 font-mono">
                     {formatCurrency(forecast.expectedNextDaySales)}
                   </p>
                   <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
-                    Target: ~{forecast.expectedNextDayOrders} completed orders
+                    {t('dashboard.targetCompletedOrders', { count: formatNumber(forecast.expectedNextDayOrders) })}
                   </p>
                 </CardContent>
               </Card>
@@ -327,13 +341,13 @@ export default function CashierDashboard() {
               <Card className="border-l-4 border-l-purple-500">
                 <CardContent className="p-4">
                   <p className="text-xs font-medium text-gray-500 dark:text-gray-500">
-                    AOV Benchmark
+                    {t('dashboard.aovBenchmark')}
                   </p>
                   <p className="mt-1 text-xl font-bold text-gray-900 dark:text-gray-100 font-mono">
-                    {formatCurrency(forecast.currentAov)}
+                    {formatCurrency(forecast.currentAov ?? 0)}
                   </p>
                   <p className="mt-1 text-xs text-gray-500">
-                    Historical baseline: {formatCurrency(forecast.expectedAov)}
+                    {t('dashboard.historicalBaseline', { amount: formatCurrency(forecast.expectedAov ?? 0) })}
                   </p>
                 </CardContent>
               </Card>
@@ -345,7 +359,7 @@ export default function CashierDashboard() {
                 <CardHeader>
                   <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
                     <Sparkles size={16} className="text-purple-600" />
-                    AI Shift Analysis & Trends
+                    {t('dashboard.aiShiftAnalysisTitle')}
                   </h3>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
@@ -359,15 +373,13 @@ export default function CashierDashboard() {
                   */}
                   {!forecast.aiInsights ? (
                     <p className="text-xs text-gray-500 dark:text-gray-500">
-                      No written analysis is available for this period. The
-                      figures above are still calculated from your recorded
-                      sales.
+                      {t('dashboard.noWrittenAnalysis')}
                     </p>
                   ) : (
                     <>
                   <div className="rounded-lg bg-blue-50/70 p-3 dark:bg-blue-950/20">
                     <p className="font-medium text-blue-900 dark:text-blue-300 text-xs">
-                      Baseline Performance
+                      {t('dashboard.baselinePerformance')}
                     </p>
                     <p className="mt-0.5 text-xs text-blue-800 dark:text-blue-200">
                       {forecast.aiInsights.baselineComparison}
@@ -376,7 +388,7 @@ export default function CashierDashboard() {
 
                   <div className="rounded-lg bg-purple-50/70 p-3 dark:bg-purple-950/20">
                     <p className="font-medium text-purple-900 dark:text-purple-300 text-xs">
-                      Peak Rush Hours
+                      {t('dashboard.peakRushHours')}
                     </p>
                     <p className="mt-0.5 text-xs text-purple-800 dark:text-purple-200">
                       {forecast.aiInsights.peakHoursExplanation}
@@ -385,7 +397,7 @@ export default function CashierDashboard() {
 
                   <div className="rounded-lg bg-emerald-50/70 p-3 dark:bg-emerald-950/20">
                     <p className="font-medium text-emerald-900 dark:text-emerald-300 text-xs">
-                      High-Velocity Product Demand
+                      {t('dashboard.highVelocityDemand')}
                     </p>
                     <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-200">
                       {forecast.aiInsights.productDemandExplanation}
@@ -394,7 +406,7 @@ export default function CashierDashboard() {
 
                   <div className="rounded-lg bg-amber-50/70 p-3 dark:bg-amber-950/20">
                     <p className="font-medium text-amber-900 dark:text-amber-300 text-xs">
-                      Actionable Cashier Recommendation
+                      {t('dashboard.actionableCashierRec')}
                     </p>
                     <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-200">
                       {forecast.aiInsights.operationalRecommendation}
@@ -402,9 +414,8 @@ export default function CashierDashboard() {
                   </div>
 
                   <p className="text-[11px] text-gray-500 italic">
-                    Reliability: {forecast.aiInsights.decisionReadiness}
-                    {forecast.aiInsights.aiEnriched === false &&
-                      ' (deterministic — no AI provider configured)'}
+                    {t('dashboard.reliabilityLabel', { status: forecast.aiInsights.decisionReadiness ?? '' })}
+                    {forecast.aiInsights.aiEnriched === false && ` ${t('dashboard.deterministicNote')}`}
                   </p>
                     </>
                   )}
@@ -417,15 +428,15 @@ export default function CashierDashboard() {
                   <div className="flex items-center justify-between">
                     <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
                       <TrendingUp size={16} className="text-emerald-600" />
-                      Trending Items (Velocity Shift)
+                      {t('dashboard.trendingItemsTitle')}
                     </h3>
-                    <span className="text-xs text-gray-500">14-Day Velocity</span>
+                    <span className="text-xs text-gray-500">{t('dashboard.velocity14Day')}</span>
                   </div>
                 </CardHeader>
                 <CardContent>
                   {(!forecast.productTrends || forecast.productTrends.length === 0) ? (
                     <p className="py-6 text-center text-xs text-gray-500">
-                      Product trend history requires at least 14 days of logged line items.
+                      {t('dashboard.productTrendHistoryEmpty')}
                     </p>
                   ) : (
                     <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
@@ -439,7 +450,11 @@ export default function CashierDashboard() {
                               {p.name}
                             </p>
                             <p className="text-[11px] font-mono text-gray-500">
-                              SKU: {p.sku} • {p.unitsSoldRecent} units recently (vs {p.unitsSoldPrior} prior)
+                              {t('dashboard.skuVelocityLine', {
+                                sku: p.sku,
+                                recent: formatNumber(p.unitsSoldRecent),
+                                prior: formatNumber(p.unitsSoldPrior),
+                              })}
                             </p>
                           </div>
                           <Badge
@@ -451,8 +466,16 @@ export default function CashierDashboard() {
                                 : 'default'
                             }
                           >
-                            {p.direction === 'INCREASING' ? '▲ High Demand' : p.direction === 'DECREASING' ? '▼ Slowing' : '● Steady'}
-                            {p.trendPercent ? ` (${p.trendPercent > 0 ? '+' : ''}${p.trendPercent.toFixed(0)}%)` : ''}
+                            {p.direction === 'INCREASING'
+                              ? t('dashboard.highDemandBadge')
+                              : p.direction === 'DECREASING'
+                                ? t('dashboard.slowingBadge')
+                                : t('dashboard.steadyBadge')}
+                            {p.trendPercent
+                              ? ` (${p.trendPercent > 0 ? '+' : ''}${formatNumber(p.trendPercent, {
+                                  maximumFractionDigits: 0,
+                                })}%)`
+                              : ''}
                           </Badge>
                         </div>
                       ))}
@@ -473,11 +496,11 @@ export default function CashierDashboard() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
                 <Clock size={16} className="text-blue-500" />
-                Hourly Sales: Today vs Historical Shift Average
+                {t('dashboard.hourlySalesTitle')}
               </h3>
               {forecast?.peakHours && forecast.peakHours.length > 0 && (
                 <span className="text-xs text-purple-600 dark:text-purple-400 font-medium">
-                  Peak times: {forecast.peakHours.join(', ')}
+                  {t('dashboard.peakTimes', { hours: forecast.peakHours.join(', ') })}
                 </span>
               )}
             </div>
@@ -492,13 +515,13 @@ export default function CashierDashboard() {
                   <Tooltip
                     formatter={(val: any, name: any) => [
                       formatCurrency(Number(val)),
-                      name === 'actualSales' ? "Today's Sales" : 'Historical Hourly Average',
+                      name === 'actualSales' ? t('dashboard.todaysSalesSeries') : t('dashboard.historicalHourlyAvg'),
                     ]}
                   />
                   <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
                   <Bar
                     dataKey="actualSales"
-                    name="Today's Sales"
+                    name={t('dashboard.todaysSalesSeries')}
                     fill="#3b82f6"
                     radius={[4, 4, 0, 0]}
                   />
@@ -513,13 +536,13 @@ export default function CashierDashboard() {
           <CardHeader>
             <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
               <CreditCard size={16} className="text-emerald-500" />
-              Payment Methods
+              {t('dashboard.paymentMethods')}
             </h3>
           </CardHeader>
           <CardContent>
             {paymentData.length === 0 ? (
               <p className="py-16 text-center text-xs text-gray-500">
-                No payment transactions recorded today yet.
+                {t('dashboard.noPaymentTransactionsToday')}
               </p>
             ) : (
               <div className="space-y-4">
@@ -540,7 +563,7 @@ export default function CashierDashboard() {
                           <Cell key={`cell-${index}`} fill={entry.color} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(val: any) => [formatCurrency(Number(val)), 'Total']} />
+                      <Tooltip formatter={(val: any) => [formatCurrency(Number(val)), t('POS.total')]} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -573,9 +596,9 @@ export default function CashierDashboard() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
                 <Calendar size={16} className="text-blue-600" />
-                7-Day Operational Sales Trajectory (With 80% Prediction Confidence Bounds)
+                {t('dashboard.sevenDayTrajectoryTitle')}
               </h3>
-              <span className="text-xs text-gray-500">Deterministic Holt-Winters / Daily Pattern</span>
+              <span className="text-xs text-gray-500">{t('dashboard.deterministicHoltWinters')}</span>
             </div>
           </CardHeader>
           <CardContent>
@@ -592,17 +615,17 @@ export default function CashierDashboard() {
                     formatter={(val: any, name: any) => [
                       formatCurrency(Number(val)),
                       name === 'expectedSales'
-                        ? 'Expected Sales'
+                        ? t('dashboard.expectedSalesSeries')
                         : name === 'upperBound'
-                        ? 'Upper Bound'
-                        : 'Lower Bound',
+                        ? t('dashboard.upperBoundSeries')
+                        : t('dashboard.lowerBoundSeries'),
                     ]}
                   />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Line
                     type="monotone"
                     dataKey="upperBound"
-                    name="Upper Bound"
+                    name={t('dashboard.upperBoundSeries')}
                     stroke="#93c5fd"
                     strokeDasharray="3 3"
                     dot={false}
@@ -610,7 +633,7 @@ export default function CashierDashboard() {
                   <Line
                     type="monotone"
                     dataKey="expectedSales"
-                    name="Expected Sales"
+                    name={t('dashboard.expectedSalesSeries')}
                     stroke="#2563eb"
                     strokeWidth={2}
                     dot={{ r: 3 }}
@@ -618,7 +641,7 @@ export default function CashierDashboard() {
                   <Line
                     type="monotone"
                     dataKey="lowerBound"
-                    name="Lower Bound"
+                    name={t('dashboard.lowerBoundSeries')}
                     stroke="#93c5fd"
                     strokeDasharray="3 3"
                     dot={false}
@@ -636,7 +659,7 @@ export default function CashierDashboard() {
           limit={10}
           defaultFromDate={todayStr}
           defaultToDate={todayStr}
-          title="Today's Shift Sales Orders"
+          title={t('dashboard.todaysShiftSalesOrders')}
         />
       </div>
     </div>

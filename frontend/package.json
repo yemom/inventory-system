@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "i18n:check": "node ../scripts/check-i18n.js",
     "type-check": "tsc --noEmit",
     "test": "jest",
     "test:e2e": "playwright test",

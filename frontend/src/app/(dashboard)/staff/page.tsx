@@ -31,6 +31,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { usersApi } from '@/lib/api/usersApi';
 import apiClient from '@/lib/api/apiClient';
+import { useLocale, getDisplayLabel } from '@/i18n';
 
 interface BranchOption {
   id: string;
@@ -79,15 +80,15 @@ interface StaffMember {
  * The backend enforces the real rule (`RoleGrantPolicy`): this is presentation
  * only. Filtering here is for usability, not security.
  */
-const ALL_ROLES = [
-  { label: 'Manager', value: 'MANAGER' },
-  { label: 'Supervisor', value: 'SUPERVISOR' },
-  { label: 'Cashier', value: 'CASHIER' },
-  { label: 'Inventory Staff', value: 'INVENTORY_STAFF' },
-  { label: 'Accountant', value: 'ACCOUNTANT' },
-  { label: 'Human Resources', value: 'HR' },
-  { label: 'Manufacturing', value: 'MANUFACTURING' },
-];
+const ALL_ROLE_VALUES = [
+  'MANAGER',
+  'SUPERVISOR',
+  'CASHIER',
+  'INVENTORY_STAFF',
+  'ACCOUNTANT',
+  'HR',
+  'MANUFACTURING',
+] as const;
 
 /** Roles the given role may hand out, mirroring the backend's assignable set. */
 const ASSIGNABLE_BY_ROLE: Record<string, string[]> = {
@@ -100,14 +101,6 @@ function assignableRolesFor(role: string | undefined): string[] {
   // role is the right key here because assignment is a role-level decision.
   return ASSIGNABLE_BY_ROLE[role ?? ''] ?? [];
 }
-
-
-const sortOptions = [
-  { label: 'Name', value: 'firstName,asc' },
-  { label: 'Date Joined', value: 'dateJoined,desc' },
-  { label: 'Last Login', value: 'lastLoginAt,desc' },
-  { label: 'Status', value: 'status,asc' },
-];
 
 const emptyForm = {
   firstName: '',
@@ -131,13 +124,27 @@ const emptyForm = {
   status: 'ACTIVE',
 };
 
-const formatDate = (value?: string) => value ? new Date(value).toLocaleDateString() : '-';
-const formatDateTime = (value?: string) => value ? new Date(value).toLocaleString() : 'Never';
 const labelize = (value?: string) => value ? value.replaceAll('_', ' ') : '-';
 
 export default function StaffManagementPage() {
   const { hasPermission, user } = useAuth();
   const { toast } = useToast();
+  const { t, formatDate: formatLocaleDate, formatNumber } = useLocale();
+  const formatDate = (value?: string) => value ? formatLocaleDate(value) : '-';
+  const formatDateTime = (value?: string) => value ? formatLocaleDate(value, { dateStyle: 'medium', timeStyle: 'short' }) : t('humanResources.never');
+  const allRoles = useMemo(
+    () => ALL_ROLE_VALUES.map(value => ({ label: getDisplayLabel(value, t), value })),
+    [t],
+  );
+  const sortOptions = useMemo(
+    () => [
+      { label: t('humanResources.sortName'), value: 'firstName,asc' },
+      { label: t('humanResources.sortDateJoined'), value: 'dateJoined,desc' },
+      { label: t('humanResources.sortLastLogin'), value: 'lastLoginAt,desc' },
+      { label: t('common.status'), value: 'status,asc' },
+    ],
+    [t],
+  );
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [branchOptions, setBranchOptions] = useState<BranchOption[]>([]);
   const [stats, setStats] = useState<Record<string, number>>({});
@@ -183,13 +190,13 @@ export default function StaffManagementPage() {
 
   // Options for the create form: only what this user may assign.
   const assignableRoles = assignableRolesFor(user?.role);
-  const assignableOptions = ALL_ROLES.filter(r => assignableRoles.includes(r.value));
+  const assignableOptions = allRoles.filter(r => assignableRoles.includes(r.value));
 
   // When editing, the row's existing role must appear even if it is above this
   // user's level — otherwise the select renders blank for a Super Admin and
   // saving would silently try to demote them.
   const roleOptions = editing
-    ? ALL_ROLES
+    ? allRoles
     : assignableOptions;
 
   const departments = useMemo(() => [...new Set(staff.map(item => item.department).filter(Boolean))] as string[], [staff]);
@@ -337,9 +344,9 @@ export default function StaffManagementPage() {
 
   const removeAction = (member: StaffMember) => {
     setConfirm({
-      title: 'Remove Staff Member',
+      title: t('humanResources.removeStaffMember'),
       message: `Are you sure you want to remove ${member.fullName}? This soft-removes the staff account but keeps historical transactions and audit records.`,
-      label: 'Remove',
+      label: t('manufacturing.remove'),
       action: async () => {
         await usersApi.remove(member.id);
         toast('success', 'Staff member removed successfully.');
@@ -444,52 +451,50 @@ export default function StaffManagementPage() {
   };
 
   if (!hasPermission('USER_READ') && !hasPermission('STAFF_VIEW')) {
-    return <div className="p-8 text-red-500 font-medium">Access denied. Staff Management requires staff view permission.</div>;
+    return <div className="p-8 text-red-500 font-medium">{t('humanResources.accessDeniedStaffManagementRequires')}</div>;
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Staff"
-        subtitle="Manage staff members, roles, access permissions, and account status."
+        title={t('humanResources.staff')}
+        subtitle={t('humanResources.manageStaffMembersRolesAccess')}
         actions={
           <>
             <Button variant="outline" size="sm" onClick={loadStaff}>
-              <RefreshCw size={14} /> Refresh
-            </Button>
+              <RefreshCw size={14} /> {t('accounting.refresh')} </Button>
             {canManage && (
               <Button onClick={openCreate}>
-                <Plus size={16} /> Add Staff Member
-              </Button>
+                <Plus size={16} /> {t('humanResources.addStaffMember')} </Button>
             )}
           </>
         }
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-7 gap-4">
-        <StatCard title="Total Staff" value={stats.totalStaff || 0} icon={<Users size={18} />} />
-        <StatCard title="Active Staff" value={stats.activeStaff || 0} icon={<UserCheck size={18} />} color="emerald" />
-        <StatCard title="Inactive Staff" value={stats.inactiveStaff || 0} icon={<UserX size={18} />} color="red" />
-        <StatCard title="Managers" value={stats.managers || 0} icon={<ShieldCheck size={18} />} color="amber" />
-        <StatCard title="Supervisors" value={stats.supervisors || 0} icon={<ShieldCheck size={18} />} color="blue" />
-        <StatCard title="Cashiers" value={stats.cashiers || 0} icon={<Users size={18} />} color="purple" />
-        <StatCard title="Inventory Staff" value={stats.inventoryStaff || 0} icon={<Users size={18} />} color="emerald" />
+        <StatCard title={t('humanResources.totalStaff')} value={stats.totalStaff || 0} icon={<Users size={18} />} />
+        <StatCard title={t('humanResources.activeStaff')} value={stats.activeStaff || 0} icon={<UserCheck size={18} />} color="emerald" />
+        <StatCard title={t('humanResources.inactiveStaff')} value={stats.inactiveStaff || 0} icon={<UserX size={18} />} color="red" />
+        <StatCard title={t('humanResources.managers')} value={stats.managers || 0} icon={<ShieldCheck size={18} />} color="amber" />
+        <StatCard title={t('humanResources.supervisors')} value={stats.supervisors || 0} icon={<ShieldCheck size={18} />} color="blue" />
+        <StatCard title={t('humanResources.cashiers')} value={stats.cashiers || 0} icon={<Users size={18} />} color="purple" />
+        <StatCard title={t('common.roleInventoryStaff')} value={stats.inventoryStaff || 0} icon={<Users size={18} />} color="emerald" />
       </div>
 
       <Card>
         <CardContent className="p-5 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3">
-            <Input placeholder="Search name, ID, email, phone" value={filters.search} onChange={e => updateFilter('search', e.target.value)} leftIcon={<Search size={16} />} />
-            <Select placeholder="All roles" value={filters.role} onChange={e => updateFilter('role', e.target.value)} options={roleOptions} />
-            <Select placeholder="All departments" value={filters.department} onChange={e => updateFilter('department', e.target.value)} options={departments.map(value => ({ label: value, value }))} />
-            <Select placeholder="All branches" value={filters.branch} onChange={e => updateFilter('branch', e.target.value)} options={branches.map(value => ({ label: value, value }))} />
-            <Select placeholder="All warehouses" value={filters.warehouse} onChange={e => updateFilter('warehouse', e.target.value)} options={warehouses.map(value => ({ label: value, value }))} />
+            <Input placeholder={t('humanResources.searchNameIdEmailPhone')} value={filters.search} onChange={e => updateFilter('search', e.target.value)} leftIcon={<Search size={16} />} />
+            <Select placeholder={t('humanResources.allRoles')} value={filters.role} onChange={e => updateFilter('role', e.target.value)} options={roleOptions} />
+            <Select placeholder={t('humanResources.allDepartments')} value={filters.department} onChange={e => updateFilter('department', e.target.value)} options={departments.map(value => ({ label: value, value }))} />
+            <Select placeholder={t('humanResources.allBranches')} value={filters.branch} onChange={e => updateFilter('branch', e.target.value)} options={branches.map(value => ({ label: value, value }))} />
+            <Select placeholder={t('inventory.allWarehouses')} value={filters.warehouse} onChange={e => updateFilter('warehouse', e.target.value)} options={warehouses.map(value => ({ label: value, value }))} />
             <Select value={filters.sort} onChange={e => updateFilter('sort', e.target.value)} options={sortOptions} />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant={filters.status === '' ? 'primary' : 'outline'} size="sm" onClick={() => updateFilter('status', '')}>All</Button>
-            <Button variant={filters.status === 'ACTIVE' ? 'primary' : 'outline'} size="sm" onClick={() => updateFilter('status', 'ACTIVE')}>Active</Button>
-            <Button variant={filters.status === 'INACTIVE' ? 'primary' : 'outline'} size="sm" onClick={() => updateFilter('status', 'INACTIVE')}>Inactive</Button>
+            <Button variant={filters.status === '' ? 'primary' : 'outline'} size="sm" onClick={() => updateFilter('status', '')}>{t('common.all')}</Button>
+            <Button variant={filters.status === 'ACTIVE' ? 'primary' : 'outline'} size="sm" onClick={() => updateFilter('status', 'ACTIVE')}>{t('common.active')}</Button>
+            <Button variant={filters.status === 'INACTIVE' ? 'primary' : 'outline'} size="sm" onClick={() => updateFilter('status', 'INACTIVE')}>{t('common.inactive')}</Button>
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
@@ -503,9 +508,9 @@ export default function StaffManagementPage() {
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
                 {loading ? (
-                  <tr><td className="px-4 py-8 text-center text-gray-500" colSpan={10}>Loading staff members...</td></tr>
+                  <tr><td className="px-4 py-8 text-center text-gray-500" colSpan={10}>{t('humanResources.loadingStaffMembers')}</td></tr>
                 ) : staff.length === 0 ? (
-                  <tr><td className="px-4 py-8 text-center text-gray-500" colSpan={10}>No staff members found.</td></tr>
+                  <tr><td className="px-4 py-8 text-center text-gray-500" colSpan={10}>{t('humanResources.noStaffMembersFound')}</td></tr>
                 ) : staff.map(member => (
                   <tr key={member.id} className="bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/40">
                     <td className="px-4 py-3 whitespace-nowrap">
@@ -522,11 +527,11 @@ export default function StaffManagementPage() {
                     <td className="px-4 py-3 whitespace-nowrap text-gray-700 dark:text-gray-300">{formatDateTime(member.lastLoginAt)}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => setViewing(member)} title="View staff details"><Eye size={15} /></Button>
-                        {canUpdate && mayTouch(member) && <Button variant="ghost" size="sm" onClick={() => openEdit(member)} title="Edit staff"><Pencil size={15} /></Button>}
-                        {canUpdate && mayTouch(member) && <Button variant="ghost" size="sm" onClick={() => statusAction(member)} title="Activate or deactivate">{member.status === 'ACTIVE' ? <UserX size={15} /> : <UserCheck size={15} />}</Button>}
-                        {canUpdate && <Button variant="ghost" size="sm" onClick={() => setResetting(member)} title="Reset password"><KeyRound size={15} /></Button>}
-                        {canRemove && mayTouch(member) && member.id !== user?.id && <Button variant="ghost" size="sm" onClick={() => removeAction(member)} title="Remove staff"><Trash2 size={15} className="text-red-500" /></Button>}
+                        <Button variant="ghost" size="sm" onClick={() => setViewing(member)} title={t('humanResources.viewStaffDetails')}><Eye size={15} /></Button>
+                        {canUpdate && mayTouch(member) && <Button variant="ghost" size="sm" onClick={() => openEdit(member)} title={t('humanResources.editStaff')}><Pencil size={15} /></Button>}
+                        {canUpdate && mayTouch(member) && <Button variant="ghost" size="sm" onClick={() => statusAction(member)} title={t('humanResources.activateOrDeactivate')}>{member.status === 'ACTIVE' ? <UserX size={15} /> : <UserCheck size={15} />}</Button>}
+                        {canUpdate && <Button variant="ghost" size="sm" onClick={() => setResetting(member)} title={t('humanResources.resetPassword')}><KeyRound size={15} /></Button>}
+                        {canRemove && mayTouch(member) && member.id !== user?.id && <Button variant="ghost" size="sm" onClick={() => removeAction(member)} title={t('humanResources.removeStaff')}><Trash2 size={15} className="text-red-500" /></Button>}
                       </div>
                     </td>
                   </tr>
@@ -536,10 +541,10 @@ export default function StaffManagementPage() {
           </div>
 
           <div className="flex items-center justify-between text-sm text-gray-500">
-            <span>Page {page + 1} of {totalPages}</span>
+            <span>{t('intelligence.page')} {page + 1} {t('purchases.of')} {totalPages}</span>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(prev => Math.max(0, prev - 1))}>Previous</Button>
-              <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage(prev => prev + 1)}>Next</Button>
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(prev => Math.max(0, prev - 1))}>{t('intelligence.previous')}</Button>
+              <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage(prev => prev + 1)}>{t('intelligence.next')}</Button>
             </div>
           </div>
         </CardContent>
@@ -548,36 +553,36 @@ export default function StaffManagementPage() {
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Staff Member' : 'Add Staff Member'} size="xl" className="max-h-[90vh] overflow-y-auto">
         <form onSubmit={submitForm} className="space-y-6">
           <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Personal Information</h3>
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('humanResources.personalInformation')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Input label="First Name *" value={form.firstName} onChange={e => setForm({ ...form, firstName: e.target.value })} />
-              <Input label="Last Name *" value={form.lastName} onChange={e => setForm({ ...form, lastName: e.target.value })} />
-              <Select label="Gender" placeholder="Select gender" value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })} options={[{ label: 'Female', value: 'Female' }, { label: 'Male', value: 'Male' }]} />
-              <Input label="Date of Birth" type="date" value={form.dateOfBirth} onChange={e => setForm({ ...form, dateOfBirth: e.target.value })} />
-              <Input label="Phone Number *" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
-              <Input label="Email *" type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
-              <Input label="Profile Photo URL" value={form.profilePhotoUrl} onChange={e => setForm({ ...form, profilePhotoUrl: e.target.value })} />
-              <Textarea label="Address" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} />
+              <Input label={t('humanResources.firstName')} value={form.firstName} onChange={e => setForm({ ...form, firstName: e.target.value })} />
+              <Input label={t('humanResources.lastName')} value={form.lastName} onChange={e => setForm({ ...form, lastName: e.target.value })} />
+              <Select label={t('humanResources.gender')} placeholder={t('humanResources.selectGender')} value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })} options={[{ label: t('humanResources.female'), value: 'Female' }, { label: t('humanResources.male'), value: 'Male' }]} />
+              <Input label={t('humanResources.dateOfBirth')} type="date" value={form.dateOfBirth} onChange={e => setForm({ ...form, dateOfBirth: e.target.value })} />
+              <Input label={t('humanResources.phoneNumber')} value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
+              <Input label={t('humanResources.email')} type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
+              <Input label={t('humanResources.profilePhotoUrl')} value={form.profilePhotoUrl} onChange={e => setForm({ ...form, profilePhotoUrl: e.target.value })} />
+              <Textarea label={t('CRM.address')} value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} />
             </div>
           </section>
 
           <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Employment Information</h3>
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('humanResources.employmentInformation')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Input label="Employee ID *" value={form.employeeId} onChange={e => setForm({ ...form, employeeId: e.target.value })} />
-              <Input label="Job Title" value={form.jobTitle} onChange={e => setForm({ ...form, jobTitle: e.target.value })} />
-              <Input label="Department" value={form.department} onChange={e => setForm({ ...form, department: e.target.value })} />
+              <Input label={t('humanResources.employeeId2')} value={form.employeeId} onChange={e => setForm({ ...form, employeeId: e.target.value })} />
+              <Input label={t('humanResources.jobTitle')} value={form.jobTitle} onChange={e => setForm({ ...form, jobTitle: e.target.value })} />
+              <Input label={t('payroll.department')} value={form.department} onChange={e => setForm({ ...form, department: e.target.value })} />
               <Select
-              label="Role *"
+              label={t('humanResources.role')}
               value={form.roleName}
               onChange={e => setForm({ ...form, roleName: e.target.value })}
               options={roleOptions}
             />
-              <Input label="Date Joined *" type="date" value={form.dateJoined} onChange={e => setForm({ ...form, dateJoined: e.target.value })} />
+              <Input label={t('humanResources.dateJoined')} type="date" value={form.dateJoined} onChange={e => setForm({ ...form, dateJoined: e.target.value })} />
               {branchOptions.length > 0 ? (
                 <Select
-                  label="Branch"
-                  placeholder="Select branch"
+                  label={t('navigation.branch')}
+                  placeholder={t('humanResources.selectBranch')}
                   value={form.branchId}
                   onChange={e => {
                     const selected = branchOptions.find(b => b.id === e.target.value);
@@ -586,29 +591,29 @@ export default function StaffManagementPage() {
                   options={branchOptions.map(b => ({ label: `${b.name} (${b.code})`, value: b.id }))}
                 />
               ) : (
-                <Input label="Branch" value={form.branch} onChange={e => setForm({ ...form, branch: e.target.value })} />
+                <Input label={t('navigation.branch')} value={form.branch} onChange={e => setForm({ ...form, branch: e.target.value })} />
               )}
-              <Input label="Warehouse" value={form.warehouse} onChange={e => setForm({ ...form, warehouse: e.target.value })} />
+              <Input label={t('inventory.warehouse')} value={form.warehouse} onChange={e => setForm({ ...form, warehouse: e.target.value })} />
             </div>
           </section>
 
           <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Account Information</h3>
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('humanResources.accountInformation')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Input label="Username or Email" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} />
-              {!editing && <Input label="Temporary Password *" type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} />}
-              <Select label="Account Status" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })} options={[{ label: 'Active', value: 'ACTIVE' }, { label: 'Inactive', value: 'INACTIVE' }]} />
+              <Input label={t('humanResources.usernameOrEmail')} value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} />
+              {!editing && <Input label={t('humanResources.temporaryPassword')} type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} />}
+              <Select label={t('humanResources.accountStatus')} value={form.status} onChange={e => setForm({ ...form, status: e.target.value })} options={[{ label: t('common.active'), value: 'ACTIVE' }, { label: t('common.inactive'), value: 'INACTIVE' }]} />
             </div>
           </section>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-700">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>{t('common.cancel')}</Button>
             <Button type="submit" loading={submitting}>{editing ? 'Save Staff Member' : 'Create Staff Member'}</Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={!!viewing} onClose={() => setViewing(null)} title="Staff Details" size="xl">
+      <Modal open={!!viewing} onClose={() => setViewing(null)} title={t('humanResources.staffDetails')} size="xl">
         {viewing && (
           <div className="space-y-5 text-sm">
             <div className="flex items-center gap-4">
@@ -619,14 +624,14 @@ export default function StaffManagementPage() {
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Detail title="Personal Information" items={[['Phone', viewing.phone], ['Email', viewing.email], ['Gender', viewing.gender], ['Address', viewing.address]]} />
-              <Detail title="Employment" items={[['Job Title', viewing.jobTitle], ['Department', viewing.department], ['Branch', viewing.branch], ['Warehouse', viewing.warehouse], ['Date Joined', formatDate(viewing.dateJoined || '')]]} />
-              <Detail title="Account" items={[['Status', viewing.status], ['Username', viewing.username], ['Last Login', formatDateTime(viewing.lastLoginAt)], ['Created', formatDateTime(viewing.createdAt)]]} />
+              <Detail title={t('humanResources.personalInformation')} items={[['Phone', viewing.phone], ['Email', viewing.email], ['Gender', viewing.gender], ['Address', viewing.address]]} />
+              <Detail title={t('humanResources.employment')} items={[['Job Title', viewing.jobTitle], ['Department', viewing.department], ['Branch', viewing.branch], ['Warehouse', viewing.warehouse], ['Date Joined', formatDate(viewing.dateJoined || '')]]} />
+              <Detail title={t('humanResources.account')} items={[['Status', viewing.status], ['Username', viewing.username], ['Last Login', formatDateTime(viewing.lastLoginAt)], ['Created', formatDateTime(viewing.createdAt)]]} />
             </div>
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <h4 className="font-semibold text-gray-900 dark:text-gray-100">
-                  Access Permissions ({(viewing.permissions || []).length})
+                  {t('humanResources.accessPermissions')}{(viewing.permissions || []).length})
                 </h4>
                 {canUpdate && mayTouch(viewing) && (
                   <div className="flex items-center gap-2">
@@ -642,16 +647,14 @@ export default function StaffManagementPage() {
                             setEditingPermissions(true);
                           }}
                         >
-                          <Pencil size={13} /> Edit Permissions
-                        </Button>
+                          <Pencil size={13} /> {t('humanResources.editPermissions')} </Button>
                         <Button
                           variant="outline"
                           size="sm"
                           disabled={permSaving}
                           onClick={handleResetPermissions}
                         >
-                          <RotateCcw size={13} /> Reset to Role Defaults
-                        </Button>
+                          <RotateCcw size={13} /> {t('humanResources.resetToRoleDefaults')} </Button>
                       </>
                     ) : (
                       <>
@@ -661,15 +664,13 @@ export default function StaffManagementPage() {
                           disabled={permSaving}
                           onClick={() => setEditingPermissions(false)}
                         >
-                          Cancel
-                        </Button>
+                          {t('common.cancel')} </Button>
                         <Button
                           size="sm"
                           loading={permSaving}
                           onClick={handleSavePermissions}
                         >
-                          <Check size={13} /> Save Permissions
-                        </Button>
+                          <Check size={13} /> {t('humanResources.savePermissions')} </Button>
                       </>
                     )}
                   </div>
@@ -686,7 +687,7 @@ export default function StaffManagementPage() {
                         disabled={permSaving}
                         className="flex-1 min-w-[220px] rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-gray-900 dark:text-gray-100"
                       >
-                        <option value="">Select permission to add...</option>
+                        <option value="">{t('humanResources.selectPermissionToAdd')}</option>
                         {allPermissions
                           .filter(p => !(viewing.permissions || []).includes(p))
                           .map(p => (
@@ -699,14 +700,13 @@ export default function StaffManagementPage() {
                         loading={permSaving}
                         onClick={handleAddPermission}
                       >
-                        <Plus size={14} /> Add Permission
-                      </Button>
+                        <Plus size={14} /> {t('humanResources.addPermission')} </Button>
                     </div>
                   )}
 
                   <div className="flex flex-wrap gap-2">
                     {(viewing.permissions || []).length === 0 ? (
-                      <span className="text-xs text-gray-500">No permissions assigned to this account.</span>
+                      <span className="text-xs text-gray-500">{t('humanResources.noPermissionsAssignedToThis')}</span>
                     ) : (
                       (viewing.permissions || []).map(permission => (
                         <span
@@ -737,7 +737,7 @@ export default function StaffManagementPage() {
                       <Search size={14} className="absolute left-3 top-2.5 text-gray-500" />
                       <input
                         type="text"
-                        placeholder="Filter permissions (e.g. ACCOUNTING, SALE, TAX)..."
+                        placeholder={t('humanResources.filterPermissionsEGAccounting')}
                         value={permSearch}
                         onChange={e => setPermSearch(e.target.value)}
                         className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 py-1.5 pl-8 pr-3 text-sm text-gray-900 dark:text-gray-100"
@@ -752,16 +752,14 @@ export default function StaffManagementPage() {
                         setDraftPermissions(Array.from(new Set([...draftPermissions, ...visible])));
                       }}
                     >
-                      Select Visible
-                    </Button>
+                      {t('humanResources.selectVisible')} </Button>
                     <Button
                       variant="outline"
                       size="sm"
                       type="button"
                       onClick={() => setDraftPermissions([])}
                     >
-                      Clear All
-                    </Button>
+                      {t('humanResources.clearAll')} </Button>
                   </div>
 
                   <div className="max-h-60 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pr-1">
@@ -796,26 +794,25 @@ export default function StaffManagementPage() {
                       })}
                   </div>
                   <p className="text-xs text-gray-500">
-                    {draftPermissions.length} permission(s) selected. Click &ldquo;Save Permissions&rdquo; to apply.
-                  </p>
+                    {draftPermissions.length} {t('humanResources.permissionSSelectedClickLdquo')} </p>
                 </div>
               )}
             </div>
             <div>
-              <h4 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">Activity</h4>
-              <p className="text-gray-500">Relevant sales, inventory operations, stock transfers, stock adjustments, and login activity remain preserved through the existing transaction and audit history.</p>
+              <h4 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">{t('humanResources.activity')}</h4>
+              <p className="text-gray-500">{t('humanResources.relevantSalesInventoryOperationsStock')}</p>
             </div>
           </div>
         )}
       </Modal>
 
-      <Modal open={!!resetting} onClose={() => setResetting(null)} title="Reset Staff Password" size="sm">
+      <Modal open={!!resetting} onClose={() => setResetting(null)} title={t('humanResources.resetStaffPassword')} size="sm">
         <div className="space-y-4">
-          <p className="text-sm text-gray-500">Generate or enter a temporary password for {resetting?.fullName}. Existing passwords are never displayed.</p>
-          <Input label="Temporary Password" type="password" value={temporaryPassword} onChange={e => setTemporaryPassword(e.target.value)} />
+          <p className="text-sm text-gray-500">{t('humanResources.generateOrEnterATemporary')} {resetting?.fullName}{t('humanResources.existingPasswordsAreNeverDisplayed')}</p>
+          <Input label={t('humanResources.temporaryPassword2')} type="password" value={temporaryPassword} onChange={e => setTemporaryPassword(e.target.value)} />
           <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={() => setTemporaryPassword(Math.random().toString(36).slice(2, 10) + 'A1!')}>Generate</Button>
-            <Button loading={submitting} onClick={resetPassword}>Reset Password</Button>
+            <Button variant="outline" onClick={() => setTemporaryPassword(Math.random().toString(36).slice(2, 10) + 'A1!')}>{t('humanResources.generate')}</Button>
+            <Button loading={submitting} onClick={resetPassword}>{t('humanResources.resetPassword2')}</Button>
           </div>
         </div>
       </Modal>

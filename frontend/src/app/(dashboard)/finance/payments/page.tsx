@@ -8,7 +8,7 @@ import Badge from "@/components/ui/Badge";
 import ErrorState from "@/components/ui/ErrorState";
 import StatCard from "@/components/ui/StatCard";
 
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { useLocale, getDisplayLabel } from "@/i18n";
 import { usePayments } from "@/hooks/useFinance";
 import type { Payment as ApiPayment } from "@/lib/api/paymentsApi";
 
@@ -93,6 +93,7 @@ function normalizePayment(payment: ApiPayment): Payment {
 }
 
 export default function PaymentsPage() {
+  const { t, formatCurrency, formatDate } = useLocale();
   /**
    * This used to be `useMemo(() => [], [])` — a hardcoded empty array. The
    * endpoint existed and `usePayments` existed and both went unused, so the page
@@ -132,54 +133,54 @@ export default function PaymentsPage() {
     () => [
       {
         key: "date",
-        label: "Date",
+        label: t("finance.date"),
         render: (value) =>
-          formatDate(value as string | null | undefined),
+          value ? formatDate(String(value)) : "—",
       },
       {
         key: "reference",
-        label: "Reference",
+        label: t("common.reference"),
         // The counterparty is not repeated here. When it falls back to the order
         // reference — which it does for every row the API produces, since a
         // payment carries no customer name — the same string appeared under both
         // Reference and Party.
         render: (value, row) => (
-          <div><span className="font-mono text-xs">{String(value ?? "�")}</span>{row.externalReference && (<p className="text-[10px] text-gray-500 font-mono">ext: {row.externalReference}</p>)}</div>
+          <div><span className="font-mono text-xs">{String(value ?? "�")}</span>{row.externalReference && (<p className="text-[10px] text-gray-500 font-mono">{t('finance.ext')} {row.externalReference}</p>)}</div>
         ),
       },
       {
         key: "type",
-        label: "Type",
+        label: t("finance.type"),
         render: (value, row) => (
           <Badge variant={isReceived(value as string | null) ? "success" : "danger"}>
-            {isReceived(value as string | null) ? "Received (In)" : "Made (Out)"}
+            {isReceived(value as string | null) ? t("finance.receivedIn") : t("finance.madeOut")}
           </Badge>
         ),
       },
       {
         key: "party",
-        label: "Party",
+        label: t("finance.party"),
         render: (_value, row) => (
           <div>
             {/* Falls back to the order the payment settles, so the column is
                 never blank for a payment that clearly has a counterparty. */}
             <p className="font-medium">{row.party ?? "—"}</p>
             {row.status && (
-              <p className="text-xs capitalize text-gray-500">{row.status}</p>
+              <p className="text-xs capitalize text-gray-500">{getDisplayLabel(row.status, t)}</p>
             )}
           </div>
         ),
       },
       {
         key: "method",
-        label: "Method",
+        label: t("finance.method"),
         render: (value, row) => (
           <span className="capitalize">{String(value ?? "—")}</span>
         ),
       },
       {
         key: "amount",
-        label: "Amount",
+        label: t("common.amount"),
         render: (value, row) => (
           <span
             className={
@@ -193,7 +194,7 @@ export default function PaymentsPage() {
         ),
       },
     ],
-    [],
+    [t, formatCurrency, formatDate],
   );
 
   if (error) return <ErrorState error={error} retry={refetch} />;
@@ -201,17 +202,17 @@ export default function PaymentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Payments"
-        subtitle="Track money received from customers and payments made to suppliers"
+        title={t("finance.payments")}
+        subtitle={t("finance.paymentsSubtitle")}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <StatCard title="Total Received" value={formatCurrency(received)} />
-        <StatCard title="Total Paid Out" value={formatCurrency(paid)} />
-        <StatCard title="Net Movement" value={formatCurrency(received - paid)} />
+        <StatCard title={t("finance.totalReceived")} value={formatCurrency(received)} />
+        <StatCard title={t("finance.totalPaidOut")} value={formatCurrency(paid)} />
+        <StatCard title={t("finance.netMovement")} value={formatCurrency(received - paid)} />
         {/* Outstanding, not received — shown separately so the cash total is
             never inflated by money that has not arrived. */}
-        <StatCard title="Pending Collection" value={formatCurrency(pending)} />
+        <StatCard title={t("finance.pendingCollection")} value={formatCurrency(pending)} />
       </div>
 
       <DataTable<Payment>
@@ -219,7 +220,7 @@ export default function PaymentsPage() {
         data={payments}
         loading={isLoading}
         searchable
-        searchPlaceholder="Search by reference or party..."
+        searchPlaceholder={t("finance.searchPaymentsPlaceholder")}
       />
     </div>
   );

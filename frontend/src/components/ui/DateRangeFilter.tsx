@@ -2,6 +2,7 @@
 import React, { useMemo } from 'react';
 import { Calendar, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLocale } from '@/i18n';
 
 /**
  * The date filter every financial screen shares.
@@ -65,16 +66,16 @@ export const lastCalendarYear = (): DateRange => {
 };
 
 export interface Preset {
-  label: string;
+  key: string;
   range: () => DateRange;
 }
 
 export const RANGE_PRESETS: Preset[] = [
-  { label: 'Last 30 days', range: () => lastNDays(30) },
-  { label: 'Last 90 days', range: () => lastNDays(90) },
-  { label: 'This month', range: thisCalendarMonth },
-  { label: 'Last month', range: lastCalendarMonth },
-  { label: 'Last year', range: lastCalendarYear },
+  { key: 'common.last30Days', range: () => lastNDays(30) },
+  { key: 'common.last90Days', range: () => lastNDays(90) },
+  { key: 'common.thisMonth', range: thisCalendarMonth },
+  { key: 'common.lastMonth', range: lastCalendarMonth },
+  { key: 'common.lastYear', range: lastCalendarYear },
 ];
 
 interface DateRangeFilterProps {
@@ -89,14 +90,16 @@ export function DateRangeFilter({
   value,
   onChange,
   className,
-  label = 'Date range',
+  label,
 }: DateRangeFilterProps) {
+  const { t } = useLocale();
+  const resolvedLabel = label ?? t('common.dateRange');
   const activePreset = useMemo(
     () =>
       RANGE_PRESETS.find((preset) => {
         const range = preset.range();
         return range.from === value.from && range.to === value.to;
-      })?.label ?? null,
+      })?.key ?? null,
     [value.from, value.to],
   );
 
@@ -114,12 +117,12 @@ export function DateRangeFilter({
     >
       <Calendar size={15} className="text-gray-500 shrink-0" />
       <span className="text-xs text-gray-500 dark:text-gray-500 shrink-0">
-        {label}
+        {resolvedLabel}
       </span>
 
       <div className="flex items-center gap-1">
         <label htmlFor="range-from" className="sr-only">
-          From date
+          {t('common.fromDate')}
         </label>
         <input
           id="range-from"
@@ -131,9 +134,9 @@ export function DateRangeFilter({
           }
           className="rounded-md border border-gray-200 dark:border-gray-600 bg-transparent px-2 py-1 text-xs text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
-        <span className="text-xs text-gray-500">to</span>
+        <span className="text-xs text-gray-500">{t('common.to')}</span>
         <label htmlFor="range-to" className="sr-only">
-          To date
+          {t('common.toDate')}
         </label>
         <input
           id="range-to"
@@ -147,18 +150,18 @@ export function DateRangeFilter({
 
       {RANGE_PRESETS.map((preset) => (
         <button
-          key={preset.label}
+          key={preset.key}
           type="button"
           onClick={() => onChange(preset.range())}
-          aria-pressed={activePreset === preset.label}
+          aria-pressed={activePreset === preset.key}
           className={cn(
             'rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
-            activePreset === preset.label
+            activePreset === preset.key
               ? 'bg-blue-600 text-white'
               : 'text-gray-600 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700',
           )}
         >
-          {preset.label}
+          {t(preset.key)}
         </button>
       ))}
 
@@ -167,7 +170,7 @@ export function DateRangeFilter({
           role="alert"
           className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400"
         >
-          <X size={12} /> Start date is after the end date
+          <X size={12} /> {t('validation.startDateAfterEndDate')}
         </span>
       )}
     </div>

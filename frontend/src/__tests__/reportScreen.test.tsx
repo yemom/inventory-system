@@ -161,7 +161,7 @@ describe('states', () => {
     await waitFor(() => {
       expect(screen.getByText('This report could not be loaded')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /Try again/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Try again/i })).toBeInTheDocument();
     expect(container.querySelector('tfoot')).toBeNull();
   });
 

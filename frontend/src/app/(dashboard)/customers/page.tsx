@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState, useEffect } from 'react';
 import { Plus } from 'lucide-react';
@@ -15,6 +16,7 @@ import { customersApi } from '@/lib/api/customersApi';
 import { useToast } from '@/components/ui/ToastProvider';
 
 export default function CustomersPage() {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const { toast } = useToast();
   const [customers, setCustomers] = useState<any[]>([]);
@@ -63,23 +65,22 @@ export default function CustomersPage() {
 
   const columns: Column<any>[] = [
     { label: 'ID', key: 'customerNumber' },
-    { label: 'Name', key: 'name' },
-    { label: 'Phone', key: 'phone' },
-    { label: 'Type', key: 'customerType' },
-    { label: 'Status', key: 'status', render: (val) => (
+    { label: t('CRM.name'), key: 'name' },
+    { label: t('CRM.phone'), key: 'phone' },
+    { label: t('accounting.type'), key: 'customerType' },
+    { label: t('common.status'), key: 'status', render: (val) => (
       <Badge variant={(val as string) === 'ACTIVE' ? 'success' : 'default'}>{val as string}</Badge>
     )}
   ];
 
-  if (!hasPermission('CUSTOMER_READ')) return <div className="p-8">Access Denied</div>;
+  if (!hasPermission('CUSTOMER_READ')) return <div className="p-8">{t('CRM.accessDenied')}</div>;
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Customers" subtitle="Manage clients" actions={
+      <PageHeader title={t('navigation.customers')} subtitle={t('CRM.manageClients')} actions={
         hasPermission('CUSTOMER_CREATE') && (
           <Button onClick={() => setIsModalOpen(true)}>
-            <Plus size={16} className="mr-2" /> New Customer
-          </Button>
+            <Plus size={16} className="mr-2" /> {t('CRM.newCustomer')} </Button>
         )
       } />
       
@@ -89,22 +90,22 @@ export default function CustomersPage() {
         </CardContent>
       </Card>
 
-      <Modal open={isModalOpen} onClose={() => setIsModalOpen(false)} title="Create New Customer">
+      <Modal open={isModalOpen} onClose={() => setIsModalOpen(false)} title={t('CRM.createNewCustomer')}>
         <form onSubmit={handleCreate} className="space-y-4">
-          <Input label="Name" required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
-          <Input label="Phone" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
-          <Input label="Email" type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
-          <Input label="Address" value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} />
-          <Select label="Type" value={formData.customerType} onChange={e => setFormData({...formData, customerType: e.target.value})}
+          <Input label={t('CRM.name')} required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+          <Input label={t('CRM.phone')} value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+          <Input label={t('CRM.email')} type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+          <Input label={t('CRM.address')} value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} />
+          <Select label={t('accounting.type')} value={formData.customerType} onChange={e => setFormData({...formData, customerType: e.target.value})}
             options={[
-              {label: 'Retail', value: 'RETAIL'},
-              {label: 'Wholesale', value: 'WHOLESALE'},
-              {label: 'Business', value: 'BUSINESS'},
-              {label: 'Walk-in', value: 'WALK_IN'}
+              {label: t('CRM.retail'), value: 'RETAIL'},
+              {label: t('CRM.wholesale'), value: 'WHOLESALE'},
+              {label: t('CRM.business'), value: 'BUSINESS'},
+              {label: t('CRM.walkIn'), value: 'WALK_IN'}
             ]}
           />
           <div className="flex justify-end gap-3 mt-6">
-            <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+            <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>{t('common.cancel')}</Button>
             <Button type="submit" disabled={creating}>{creating ? 'Creating…' : 'Create Customer'}</Button>
           </div>
         </form>

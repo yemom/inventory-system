@@ -27,10 +27,11 @@ import { StatCardSkeleton } from '@/components/ui/Skeleton';
 import { useProducts } from '@/hooks/useProducts';
 import { useStockoutRisks, useReorderRecommendations } from '@/hooks/useAiDashboard';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { formatCurrency } from '@/lib/utils';
+import { useLocale } from '@/i18n';
 
 export default function InventoryStaffDashboard() {
   const { user } = useAuth();
+  const { t, formatNumber } = useLocale();
   const { data: products = [], isLoading: loadingProducts, refetch: refetchProducts } = useProducts();
   const stockoutQuery = useStockoutRisks(30);
   const reorderQuery = useReorderRecommendations(20);
@@ -75,12 +76,14 @@ export default function InventoryStaffDashboard() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
-                Warehouse Inventory: {user?.fullName || 'Stock Controller'}
+                {t('dashboard.warehouseInventoryHeader', {
+                  name: user?.fullName || t('dashboard.stockController'),
+                })}
               </h1>
-              <Badge variant="success">Inventory Operations</Badge>
+              <Badge variant="success">{t('dashboard.inventoryOperations')}</Badge>
             </div>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-500">
-              Real-time stock on hand, replenishment advice, out-of-stock items, and AI stockout risk projections.
+              {t('dashboard.inventoryStaffSubtitle')}
             </p>
           </div>
         </div>
@@ -93,7 +96,7 @@ export default function InventoryStaffDashboard() {
             disabled={isRefreshing}
           >
             <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
-            <span className="ml-1">Refresh Stock</span>
+            <span className="ml-1">{t('dashboard.refreshStock')}</span>
           </Button>
           {/*
             Points at the adjustments list, which owns the "New Adjustment"
@@ -103,7 +106,7 @@ export default function InventoryStaffDashboard() {
           */}
           <Link href="/inventory/adjustments">
             <Button size="sm">
-              <PackagePlus size={14} className="mr-1" /> New Adjustment
+              <PackagePlus size={14} className="mr-1" /> {t('dashboard.newAdjustment')}
             </Button>
           </Link>
         </div>
@@ -116,30 +119,30 @@ export default function InventoryStaffDashboard() {
         ) : (
           <>
             <StatCard
-              title="Catalog Items"
-              value={stockStats.totalItems}
-              changeLabel={`${stockStats.totalUnits.toLocaleString()} total units in stock`}
+              title={t('dashboard.catalogItems')}
+              value={formatNumber(stockStats.totalItems)}
+              changeLabel={t('dashboard.totalUnitsInStock', { count: formatNumber(stockStats.totalUnits) })}
               icon={<Boxes size={22} />}
               color="blue"
             />
             <StatCard
-              title="Healthy Stock Items"
-              value={stockStats.totalItems - stockStats.lowStock.length - stockStats.outOfStock.length}
-              changeLabel="Above reorder thresholds"
+              title={t('dashboard.healthyStockItems')}
+              value={formatNumber(stockStats.totalItems - stockStats.lowStock.length - stockStats.outOfStock.length)}
+              changeLabel={t('dashboard.aboveReorderThresholds')}
               icon={<CheckCircle2 size={22} />}
               color="emerald"
             />
             <StatCard
-              title="Low Stock Items"
-              value={stockStats.lowStock.length}
-              changeLabel="At or below reorder level"
+              title={t('dashboard.lowStockItems')}
+              value={formatNumber(stockStats.lowStock.length)}
+              changeLabel={t('dashboard.atOrBelowReorderLevel')}
               icon={<AlertTriangle size={22} />}
               color="amber"
             />
             <StatCard
-              title="Out of Stock"
-              value={stockStats.outOfStock.length}
-              changeLabel="Requires immediate replenishment"
+              title={t('dashboard.outOfStock')}
+              value={formatNumber(stockStats.outOfStock.length)}
+              changeLabel={t('dashboard.requiresImmediateReplenishment')}
               icon={<PackageX size={22} />}
               color="red"
             />
@@ -154,19 +157,19 @@ export default function InventoryStaffDashboard() {
             <div className="flex items-center justify-between">
               <h2 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
                 <TrendingDown size={16} className="text-red-500" />
-                AI Stockout Risk Projections (Next 30 Days)
+                {t('dashboard.aiStockoutRiskTitle')}
               </h2>
-              <span className="text-xs text-gray-500">Demand Velocity vs Stock</span>
+              <span className="text-xs text-gray-500">{t('dashboard.demandVelocityVsStock')}</span>
             </div>
           </CardHeader>
           <CardContent>
             {stockoutQuery.isLoading ? (
-              <p className="py-8 text-center text-xs text-gray-500">Calculating burn rates...</p>
+              <p className="py-8 text-center text-xs text-gray-500">{t('dashboard.calculatingBurnRates')}</p>
             ) : stockouts.length === 0 ? (
               <div className="py-8 text-center text-sm text-gray-500">
                 <CheckCircle2 size={24} className="mx-auto text-emerald-500 mb-1" />
-                <p className="font-medium">No imminent stockout risks detected</p>
-                <p className="text-xs text-gray-500">Current stock levels cover forecasted 30-day demand.</p>
+                <p className="font-medium">{t('dashboard.noImminentStockoutRisks')}</p>
+                <p className="text-xs text-gray-500">{t('dashboard.currentStockCoversDemand')}</p>
               </div>
             ) : (
               <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
@@ -178,12 +181,21 @@ export default function InventoryStaffDashboard() {
                     <div>
                       <p className="font-medium text-red-900 dark:text-red-200">{risk.name}</p>
                       <p className="text-[11px] font-mono text-gray-500">
-                        SKU: {risk.sku} • On hand: {risk.stockOnHand} units • Daily burn: {risk.averageDailyUnits.toFixed(1)}/day
+                        {t('dashboard.stockoutRiskLine', {
+                          sku: risk.sku,
+                          onHand: formatNumber(risk.stockOnHand),
+                          dailyBurn: formatNumber(risk.averageDailyUnits, {
+                            minimumFractionDigits: 1,
+                            maximumFractionDigits: 1,
+                          }),
+                        })}
                       </p>
                     </div>
                     <div className="text-right">
                       <Badge variant={risk.daysOfStockRemaining !== null && risk.daysOfStockRemaining <= 7 ? 'danger' : 'warning'}>
-                        {risk.daysOfStockRemaining === 0 ? 'Empty' : `~${risk.daysOfStockRemaining ?? '?'} days left`}
+                        {risk.daysOfStockRemaining === 0
+                          ? t('dashboard.empty')
+                          : t('dashboard.daysLeft', { days: risk.daysOfStockRemaining ?? '?' })}
                       </Badge>
                       {risk.summary && (
                         <p className="text-[10px] text-gray-500 mt-0.5 max-w-[140px] truncate">
@@ -204,21 +216,21 @@ export default function InventoryStaffDashboard() {
             <div className="flex items-center justify-between">
               <h2 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
                 <Sparkles size={16} className="text-blue-500" />
-                Recommended Reorder Quantities
+                {t('dashboard.recommendedReorderQuantities')}
               </h2>
               <Link href="/purchases/new" className="text-xs text-blue-600 hover:underline">
-                Create PO
+                {t('dashboard.createPo')}
               </Link>
             </div>
           </CardHeader>
           <CardContent>
             {reorderQuery.isLoading ? (
-              <p className="py-8 text-center text-xs text-gray-500">Calculating safety stocks...</p>
+              <p className="py-8 text-center text-xs text-gray-500">{t('dashboard.calculatingSafetyStocks')}</p>
             ) : reorders.length === 0 ? (
               <div className="py-8 text-center text-sm text-gray-500">
                 <CheckCircle2 size={24} className="mx-auto text-emerald-500 mb-1" />
-                <p className="font-medium">Inventory is properly balanced</p>
-                <p className="text-xs text-gray-500">All items are above their calculated reorder points.</p>
+                <p className="font-medium">{t('dashboard.inventoryProperlyBalanced')}</p>
+                <p className="text-xs text-gray-500">{t('dashboard.allItemsAboveReorder')}</p>
               </div>
             ) : (
               <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
@@ -230,15 +242,22 @@ export default function InventoryStaffDashboard() {
                     <div>
                       <p className="font-medium text-gray-900 dark:text-gray-100">{rec.name}</p>
                       <p className="text-[11px] font-mono text-gray-500">
-                        SKU: {rec.sku} • Stock: {rec.stockOnHand} (Reorder point: {rec.reorderPoint})
+                        {t('dashboard.reorderStockLine', {
+                          sku: rec.sku,
+                          stock: formatNumber(rec.stockOnHand),
+                          reorderPoint: formatNumber(rec.reorderPoint),
+                        })}
                       </p>
                     </div>
                     <div className="text-right">
                       <span className="font-bold text-blue-600 dark:text-blue-400">
-                        +{rec.suggestedQuantity} units
+                        {t('dashboard.suggestedUnits', { count: formatNumber(rec.suggestedQuantity) })}
                       </span>
                       <p className="text-[10px] text-gray-500">
-                        Lead: {rec.leadTimeDays}d • Safety: {rec.safetyStock}
+                        {t('dashboard.leadAndSafety', {
+                          lead: formatNumber(rec.leadTimeDays),
+                          safety: formatNumber(rec.safetyStock),
+                        })}
                       </p>
                     </div>
                   </div>
@@ -258,8 +277,8 @@ export default function InventoryStaffDashboard() {
                 <Layers size={20} />
               </div>
               <div>
-                <p className="font-medium text-sm text-gray-900 dark:text-gray-100">Stock Catalog</p>
-                <p className="text-xs text-gray-500">Browse all SKU balances</p>
+                <p className="font-medium text-sm text-gray-900 dark:text-gray-100">{t('dashboard.stockCatalog')}</p>
+                <p className="text-xs text-gray-500">{t('dashboard.browseSkuBalances')}</p>
               </div>
             </CardContent>
           </Card>
@@ -272,8 +291,8 @@ export default function InventoryStaffDashboard() {
                 <PackageCheck size={20} />
               </div>
               <div>
-                <p className="font-medium text-sm text-gray-900 dark:text-gray-100">Adjustments</p>
-                <p className="text-xs text-gray-500">Damaged & recount logging</p>
+                <p className="font-medium text-sm text-gray-900 dark:text-gray-100">{t('navigation.adjustments')}</p>
+                <p className="text-xs text-gray-500">{t('dashboard.damagedRecountLogging')}</p>
               </div>
             </CardContent>
           </Card>
@@ -286,8 +305,8 @@ export default function InventoryStaffDashboard() {
                 <Warehouse size={20} />
               </div>
               <div>
-                <p className="font-medium text-sm text-gray-900 dark:text-gray-100">Transfers</p>
-                <p className="text-xs text-gray-500">Inter-warehouse stock</p>
+                <p className="font-medium text-sm text-gray-900 dark:text-gray-100">{t('navigation.transfers')}</p>
+                <p className="text-xs text-gray-500">{t('dashboard.interWarehouseStock')}</p>
               </div>
             </CardContent>
           </Card>
@@ -300,8 +319,8 @@ export default function InventoryStaffDashboard() {
                 <PackageMinus size={20} />
               </div>
               <div>
-                <p className="font-medium text-sm text-gray-900 dark:text-gray-100">Movements Report</p>
-                <p className="text-xs text-gray-500">Audit in/out ledger</p>
+                <p className="font-medium text-sm text-gray-900 dark:text-gray-100">{t('dashboard.movementsReport')}</p>
+                <p className="text-xs text-gray-500">{t('dashboard.auditInOutLedger')}</p>
               </div>
             </CardContent>
           </Card>

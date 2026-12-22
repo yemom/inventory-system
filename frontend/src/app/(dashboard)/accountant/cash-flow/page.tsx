@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useCallback, useEffect, useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
@@ -11,6 +12,7 @@ import { formatCurrency } from '@/lib/utils';
 import { ArrowDownLeft, ArrowUpRight, Landmark, Wallet } from 'lucide-react';
 
 export default function CashFlowStatementPage() {
+  const { t } = useLocale();
   const [from, setFrom] = useState(() => {
     const d = new Date();
     d.setDate(1);
@@ -42,13 +44,13 @@ export default function CashFlowStatementPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Cash Flow Statement"
-        subtitle="GL-backed Operating, Investing, and Financing cash movements"
+        title={t('accounting.cashFlowStatement')}
+        subtitle={t('accounting.glBackedOperatingInvestingAnd')}
         actions={
           <div className="flex items-center gap-2">
             <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border px-2.5 py-1.5 text-sm dark:bg-gray-900 dark:border-gray-700" />
             <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border px-2.5 py-1.5 text-sm dark:bg-gray-900 dark:border-gray-700" />
-            <Button variant="secondary" onClick={() => void load()}>Refresh</Button>
+            <Button variant="secondary" onClick={() => void load()}>{t('accounting.refresh')}</Button>
           </div>
         }
       />
@@ -56,34 +58,34 @@ export default function CashFlowStatementPage() {
       {report && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard title="Opening Cash & Bank" value={formatCurrency(report.openingCashBalance)} icon={<Wallet size={18} />} />
-            <StatCard title="Operating Cash Flow" value={formatCurrency(report.operatingCashFlow)} icon={<ArrowDownLeft size={18} />} />
-            <StatCard title="Investing & Financing" value={formatCurrency(report.investingCashFlow + report.financingCashFlow)} icon={<ArrowUpRight size={18} />} />
-            <StatCard title="Closing Cash & Bank" value={formatCurrency(report.closingCashBalance)} icon={<Landmark size={18} />} />
+            <StatCard title={t('accounting.openingCashBank')} value={formatCurrency(report.openingCashBalance)} icon={<Wallet size={18} />} />
+            <StatCard title={t('accounting.operatingCashFlow')} value={formatCurrency(report.operatingCashFlow)} icon={<ArrowDownLeft size={18} />} />
+            <StatCard title={t('accounting.investingFinancing')} value={formatCurrency(report.investingCashFlow + report.financingCashFlow)} icon={<ArrowUpRight size={18} />} />
+            <StatCard title={t('accounting.closingCashBank')} value={formatCurrency(report.closingCashBalance)} icon={<Landmark size={18} />} />
           </div>
 
           <Card>
             <CardHeader>
               <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-                Cash Movements ({report.details.length})
+                {t('accounting.cashMovements')}{report.details.length})
               </h3>
               <p className="text-xs text-gray-500">{report.basis}</p>
             </CardHeader>
             <CardContent>
               {loading ? (
-                <p className="text-sm text-gray-500">Loading cash flow lines...</p>
+                <p className="text-sm text-gray-500">{t('accounting.loadingCashFlowLines')}</p>
               ) : report.details.length === 0 ? (
-                <p className="text-sm text-gray-500">No posted cash/bank movements in the selected range.</p>
+                <p className="text-sm text-gray-500">{t('accounting.noPostedCashBankMovements')}</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm text-left">
                     <thead>
                       <tr className="border-b border-gray-200 dark:border-gray-700 text-xs uppercase text-gray-500">
-                        <th className="py-2 pr-4">Date</th>
-                        <th className="py-2 pr-4">Section</th>
-                        <th className="py-2 pr-4">Reference</th>
-                        <th className="py-2 pr-4">Description</th>
-                        <th className="py-2 text-right">Net Cash Impact</th>
+                        <th className="py-2 pr-4">{t('accounting.date')}</th>
+                        <th className="py-2 pr-4">{t('accounting.section')}</th>
+                        <th className="py-2 pr-4">{t('common.reference')}</th>
+                        <th className="py-2 pr-4">{t('accounting.description')}</th>
+                        <th className="py-2 text-right">{t('accounting.netCashImpact')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-gray-800">

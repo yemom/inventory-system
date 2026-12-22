@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -30,6 +31,7 @@ function KpiCard({
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
 export default function TaxReportPage() {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState(currentYear);
@@ -72,7 +74,7 @@ export default function TaxReportPage() {
     return (
       <div className="p-8 text-center text-gray-500">
         <AlertCircle className="mx-auto mb-2 text-amber-500" size={32} />
-        <p>You do not have permission to view Tax Reports.</p>
+        <p>{t('tax.youDoNotHavePermission')}</p>
       </div>
     );
   }
@@ -101,7 +103,7 @@ export default function TaxReportPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title="Annual & Monthly Tax Report"
+        title={t('tax.annualMonthlyTaxReport')}
         subtitle={`Real tax calculations from persisted transaction records — ${selectedYear}`}
         actions={
           <div className="flex items-center gap-3">
@@ -120,8 +122,7 @@ export default function TaxReportPage() {
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              Refresh
-            </button>
+              {t('accounting.refresh')} </button>
           </div>
         }
       />
@@ -144,22 +145,22 @@ export default function TaxReportPage() {
           <section>
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
               <FileText size={14} className="mr-1 inline" />
-              Annual Totals — {selectedYear}
+              {t('payroll.annualTotals')} {selectedYear}
             </h2>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              <KpiCard label="Total Sales" value={ETB(annualTotals.totalSales)} neutral />
-              <KpiCard label="Taxable Sales" value={ETB(annualTotals.taxableSales)} neutral />
-              <KpiCard label="Output VAT" value={ETB(annualTotals.outputVat)} positive={false} neutral={false} />
-              <KpiCard label="Input VAT (Recoverable)" value={ETB(annualTotals.eligibleInputVat)} positive />
+              <KpiCard label={t('tax.totalSales')} value={ETB(annualTotals.totalSales)} neutral />
+              <KpiCard label={t('tax.taxableSales')} value={ETB(annualTotals.taxableSales)} neutral />
+              <KpiCard label={t('tax.outputVat')} value={ETB(annualTotals.outputVat)} positive={false} neutral={false} />
+              <KpiCard label={t('tax.inputVatRecoverable')} value={ETB(annualTotals.eligibleInputVat)} positive />
               <KpiCard
-                label="Net VAT Liability"
+                label={t('accounting.netVatLiability')}
                 value={ETB(annualTotals.estimatedNetVat)}
                 sub={annualTotals.estimatedNetVat > 0 ? 'Payable to ERCA' : annualTotals.estimatedNetVat < 0 ? 'Credit position' : 'Nil'}
                 positive={annualTotals.estimatedNetVat <= 0}
               />
-              <KpiCard label="Tax Payments Made" value={ETB(annualTotals.taxPaymentsMade)} positive />
+              <KpiCard label={t('tax.taxPaymentsMade')} value={ETB(annualTotals.taxPaymentsMade)} positive />
               <KpiCard
-                label="Outstanding Liability"
+                label={t('tax.outstandingLiability')}
                 value={ETB(annualTotals.outstandingLiabilities)}
                 positive={annualTotals.outstandingLiabilities <= 0}
               />
@@ -169,8 +170,8 @@ export default function TaxReportPage() {
           {!error && !hasAnyData && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-center text-amber-800 dark:border-amber-700/40 dark:bg-amber-950/20 dark:text-amber-200">
               <AlertCircle className="mx-auto mb-2" size={24} />
-              <p className="font-medium">No tax data recorded for {selectedYear}</p>
-              <p className="mt-1 text-sm">Tax figures will appear here once sales and purchase transactions are recorded and the tax engine has processed them.</p>
+              <p className="font-medium">{t('tax.noTaxDataRecordedFor')} {selectedYear}</p>
+              <p className="mt-1 text-sm">{t('tax.taxFiguresWillAppearHere')}</p>
             </div>
           )}
 
@@ -180,8 +181,7 @@ export default function TaxReportPage() {
               <section>
                 <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
                   <TrendingUp size={14} className="mr-1 inline" />
-                  Monthly VAT Breakdown
-                </h2>
+                  {t('tax.monthlyVatBreakdown')} </h2>
                 <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                   <ResponsiveContainer width="100%" height={280}>
                     <BarChart data={monthlyData} margin={{ top: 10, right: 20, left: 10, bottom: 0 }}>
@@ -202,8 +202,7 @@ export default function TaxReportPage() {
               <section>
                 <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
                   <TrendingDown size={14} className="mr-1 inline" />
-                  Monthly Sales &amp; Taxable Sales
-                </h2>
+                  {t('tax.monthlySalesAmpTaxableSales')} </h2>
                 <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                   <ResponsiveContainer width="100%" height={220}>
                     <LineChart data={monthlyData} margin={{ top: 10, right: 20, left: 10, bottom: 0 }}>
@@ -225,8 +224,7 @@ export default function TaxReportPage() {
           <section>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-                Monthly Detail Table
-              </h2>
+                {t('tax.monthlyDetailTable')} </h2>
               <button
                 disabled={Boolean(error) || monthlyData.length === 0}
                 className="flex items-center gap-1 text-xs text-blue-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
@@ -243,8 +241,7 @@ export default function TaxReportPage() {
                   a.click();
                 }}
               >
-                <Download size={12} /> Export CSV
-              </button>
+                <Download size={12} /> {t('accounting.exportCsv')} </button>
             </div>
             <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
               <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
@@ -274,7 +271,7 @@ export default function TaxReportPage() {
                         </td>
                         <td className="px-4 py-2.5">
                           {noData ? (
-                            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 dark:bg-gray-700">No Data</span>
+                            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 dark:bg-gray-700">{t('tax.noData')}</span>
                           ) : (
                             <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
                               {row.calculationStatus ?? 'Calculated'}
@@ -286,7 +283,7 @@ export default function TaxReportPage() {
                   })}
                   {/* Annual totals row */}
                   <tr className="border-t-2 border-gray-300 bg-gray-50 font-bold dark:border-gray-600 dark:bg-gray-800">
-                    <td className="px-4 py-3">Annual Total</td>
+                    <td className="px-4 py-3">{t('payroll.annualTotal')}</td>
                     <td className="px-4 py-3 text-right">{ETB(annualTotals.totalSales)}</td>
                     <td className="px-4 py-3 text-right">{ETB(annualTotals.taxableSales)}</td>
                     <td className="px-4 py-3 text-right">{ETB(annualTotals.outputVat)}</td>
@@ -306,8 +303,7 @@ export default function TaxReportPage() {
           </section>
 
           <p className="text-xs text-gray-500 dark:text-gray-500">
-            All figures calculated from persisted transaction records using backend tax engine. VAT based on Ethiopian Proclamation No. 285/2002 and amendments. Verify with a certified tax professional before filing.
-          </p>
+            {t('tax.allFiguresCalculatedFromPersisted')} </p>
         </>
       )}
     </div>

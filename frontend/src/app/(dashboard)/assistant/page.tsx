@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -41,6 +42,7 @@ import {
  */
 
 export default function AssistantPage() {
+  const { t } = useLocale();
   const { hasPermission, user } = useAuth();
   const { toast } = useToast();
   const permitted = hasPermission('AI_ASSISTANT_USE');
@@ -188,12 +190,9 @@ export default function AssistantPage() {
       <div className="rounded-lg border border-gray-200 p-8 text-center dark:border-gray-700">
         <AlertTriangle className="mx-auto text-amber-500" size={24} />
         <h1 className="mt-3 text-lg font-semibold text-gray-800 dark:text-gray-200">
-          The assistant is not available to your role
-        </h1>
+          {t('intelligence.theAssistantIsNotAvailable')} </h1>
         <p className="mx-auto mt-1 max-w-md text-sm text-gray-500 dark:text-gray-500">
-          The AI Assistant needs the AI_ASSISTANT_USE permission. Ask a Super
-          Admin or Manager to grant it to your role.
-        </p>
+          {t('intelligence.theAiAssistantNeedsThe')} </p>
       </div>
     );
   }
@@ -203,12 +202,10 @@ export default function AssistantPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-            AI Assistant
-          </h1>
+            {t('intelligence.aiAssistant')} </h1>
           <p className="text-sm text-gray-500 dark:text-gray-500">
-            Answers from live records, for {user?.fullName ?? user?.username}
-            . Read-only: it cannot place orders, take payments or move stock.
-          </p>
+            {t('intelligence.answersFromLiveRecordsFor')} {user?.fullName ?? user?.username}
+            {t('intelligence.readOnlyItCannotPlace')} </p>
         </div>
         <div className="flex items-center gap-2">
           {/* The reporting window the answers cover. */}
@@ -234,17 +231,15 @@ export default function AssistantPage() {
             onClick={newConversation}
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-700"
           >
-            <Plus size={14} /> New chat
-          </button>
+            <Plus size={14} /> {t('intelligence.newChat')} </button>
           {/* Conversation list, on mobile behind a button. */}
           <button
             type="button"
             onClick={() => setListOpen((open) => !open)}
-            aria-label="Open conversation list"
+            aria-label={t('intelligence.openConversationList')}
             className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-500 dark:hover:bg-gray-700/50 sm:hidden"
           >
-            <MessageSquare size={14} /> History
-          </button>
+            <MessageSquare size={14} /> {t('compliance.history')} </button>
         </div>
       </div>
 
@@ -254,15 +249,13 @@ export default function AssistantPage() {
           className={`w-full shrink-0 flex-col gap-1.5 overflow-y-auto rounded-lg border border-gray-200 p-2 dark:border-gray-700 sm:flex sm:w-56 ${
             listOpen ? 'flex' : 'hidden'
           }`}
-          aria-label="Your conversations"
+          aria-label={t('intelligence.yourConversations')}
         >
           <p className="px-1.5 py-1 text-[10px] font-medium uppercase tracking-wide text-gray-500">
-            Conversations
-          </p>
+            {t('intelligence.conversations')} </p>
           {(conversations.data ?? []).length === 0 && (
             <p className="px-1.5 py-1 text-xs text-gray-500">
-              No conversations yet. Ask a question to start one.
-            </p>
+              {t('intelligence.noConversationsYetAskA')} </p>
           )}
           {(conversations.data ?? []).map(
             (conversation: ChatConversationSummary) => (
@@ -297,8 +290,7 @@ export default function AssistantPage() {
           {capabilities.data && (
             <details className="mt-2 text-xs">
               <summary className="cursor-pointer px-1.5 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
-                What this can answer
-              </summary>
+                {t('intelligence.whatThisCanAnswer')} </summary>
               <ul className="mt-1 space-y-1 px-1.5 text-gray-500 dark:text-gray-500">
                 {(capabilities.data as ChatCapability[]).map((capability) => (
                   <li key={capability.name} className="text-[11px]">
@@ -313,10 +305,10 @@ export default function AssistantPage() {
         {/* ── The chat ──────────────────────────────────────── */}
         <main className="min-w-0 flex-1 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
           <div className="mb-2 flex items-center gap-2">
-            <Badge variant="default">Read-only</Badge>
+            <Badge variant="default">{t('intelligence.readOnly')}</Badge>
             {Object.keys(range).length > 0 && (
               <span className="text-xs text-gray-500">
-                Answers cover {range.from} to {range.to}
+                {t('intelligence.answersCover')} {range.from} {t('common.to')} {range.to}
               </span>
             )}
           </div>
@@ -328,7 +320,7 @@ export default function AssistantPage() {
             showSuggestions
             onSend={(question) => void send(question)}
             onRetry={retry}
-            placeholder="Ask about sales, profit, stock, balances…"
+            placeholder={t('intelligence.askAboutSalesProfitStock')}
             ariaLabel="Staff assistant"
           />
         </main>

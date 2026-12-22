@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 /**
  * ============================================================
  * SALE VOID / REFUND APPROVALS
@@ -61,6 +62,7 @@ function reasonOf(row: AwaitingApproval): string {
 }
 
 export default function SaleApprovalsPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
   const [orders, setOrders] = useState<AwaitingApproval[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,7 +107,7 @@ export default function SaleApprovalsPage() {
   const columns: Column<AwaitingApproval>[] = [
     {
       key: 'orderNumber',
-      label: 'Sale',
+      label: t('CRM.sale'),
       render: (_: unknown, row) => (
         <div>
           <p className="font-mono text-sm text-gray-900 dark:text-gray-100">
@@ -119,33 +121,33 @@ export default function SaleApprovalsPage() {
     },
     {
       key: 'request',
-      label: 'Request',
+      label: t('inventory.request'),
       render: (_: unknown, row) => {
         const kind = requestOf(row);
         if (kind === 'void') {
-          return <Badge variant="warning">Void</Badge>;
+          return <Badge variant="warning">{t('sales.void')}</Badge>;
         }
         if (kind === 'refund') {
-          return <Badge variant="info">Refund</Badge>;
+          return <Badge variant="info">{t('sales.refund')}</Badge>;
         }
-        return <Badge variant="default">Settled</Badge>;
+        return <Badge variant="default">{t('sales.settled')}</Badge>;
       },
     },
     {
       key: 'reason',
-      label: 'Reason given',
+      label: t('sales.reasonGiven'),
       render: (_: unknown, row) => {
         const reason = reasonOf(row);
         return reason ? (
           <span className="text-sm">{reason}</span>
         ) : (
-          <span className="text-gray-500">No reason supplied</span>
+          <span className="text-gray-500">{t('sales.noReasonSupplied')}</span>
         );
       },
     },
     {
       key: 'amount',
-      label: 'Amount',
+      label: t('common.amount'),
       render: (_: unknown, row) => (
         <span className="font-semibold">
           {formatCurrency(Number(row.total ?? row.finalAmount ?? 0))}
@@ -154,12 +156,12 @@ export default function SaleApprovalsPage() {
     },
     {
       key: 'createdBy',
-      label: 'Raised by',
+      label: t('sales.raisedBy'),
       render: (v: unknown) => (v ? String(v) : <span className="text-gray-500">—</span>),
     },
     {
       key: 'state',
-      label: 'State',
+      label: t('sales.state'),
       render: (_: unknown, row) => (
         <div className="space-y-1">
           <Badge variant={row.status === 'CANCELLED' ? 'warning' : 'default'}>
@@ -174,8 +176,8 @@ export default function SaleApprovalsPage() {
   return (
     <div>
       <PageHeader
-        title="Sale Approvals"
-        subtitle="Void and refund requests waiting on a decision. Nothing changes until approved."
+        title={t('sales.saleApprovals')}
+        subtitle={t('sales.voidAndRefundRequestsWaiting')}
       />
 
       {error ? (
@@ -201,7 +203,7 @@ export default function SaleApprovalsPage() {
             actions={(row) => {
               const kind = requestOf(row);
               if (!kind) {
-                return <span className="text-xs text-gray-500">Already settled</span>;
+                return <span className="text-xs text-gray-500">{t('sales.alreadySettled')}</span>;
               }
               const Icon = kind === 'void' ? Ban : Undo2;
               return (

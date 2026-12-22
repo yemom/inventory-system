@@ -141,7 +141,7 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-4xl">
-      <PageHeader title={t('settings.title')} subtitle="Display preferences (local only — no settings API)" />
+      <PageHeader title={t('settings.title')} subtitle={t('settings.displayPreferencesLocalOnlyNo')} />
       <div className="space-y-6">
         <Card>
           <CardHeader>
@@ -151,56 +151,54 @@ export default function SettingsPage() {
         </Card>
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-800 dark:text-gray-200">Business Profile</h3>
+            <h3 className="font-semibold text-gray-800 dark:text-gray-200">{t('settings.businessProfile')}</h3>
             <p className="text-xs text-gray-500 mt-1">
-              Company name defaults from <code className="text-[11px]">NEXT_PUBLIC_APP_NAME</code>.
-              Changes are saved to localStorage for display on this device — they are not written to the database.
-            </p>
+              {t('settings.companyNameDefaultsFrom')} <code className="text-[11px]">{t('settings.nextPublicAppName')}</code>{t('settings.changesAreSavedToLocalstorage')} </p>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSave} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <Input
-                  label="Company Name"
+                  label={t('settings.companyName')}
                   value={form.companyName}
                   onChange={e => setForm(f => ({ ...f, companyName: e.target.value }))}
                   disabled={!loaded}
                 />
                 <Input
-                  label="Tax ID / TIN"
+                  label={t('settings.taxIdTin')}
                   value={form.taxId}
                   onChange={e => setForm(f => ({ ...f, taxId: e.target.value }))}
                   disabled={!loaded}
-                  placeholder="Optional"
+                  placeholder={t('accounting.optional')}
                 />
               </div>
               <Input
-                label="Address"
+                label={t('CRM.address')}
                 value={form.address}
                 onChange={e => setForm(f => ({ ...f, address: e.target.value }))}
                 disabled={!loaded}
-                placeholder="Optional"
+                placeholder={t('accounting.optional')}
               />
               <div className="grid grid-cols-2 gap-4">
                 <Input
-                  label="Phone"
+                  label={t('CRM.phone')}
                   value={form.phone}
                   onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
                   disabled={!loaded}
-                  placeholder="Optional"
+                  placeholder={t('accounting.optional')}
                 />
                 <Input
-                  label="Email"
+                  label={t('CRM.email')}
                   type="email"
                   value={form.email}
                   onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
                   disabled={!loaded}
-                  placeholder="Optional"
+                  placeholder={t('accounting.optional')}
                 />
               </div>
               <div className="pt-2 flex items-center gap-3">
-                <Button type="submit" disabled={!loaded}>Save to this browser</Button>
-                <span className="text-xs text-gray-500">Not persisted to the server</span>
+                <Button type="submit" disabled={!loaded}>{t('settings.saveToThisBrowser')}</Button>
+                <span className="text-xs text-gray-500">{t('settings.notPersistedToTheServer')}</span>
               </div>
             </form>
           </CardContent>
@@ -210,16 +208,13 @@ export default function SettingsPage() {
           <Card>
             <CardHeader>
               <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-                Branches &amp; POS Default Selling Warehouse
-              </h3>
+                {t('settings.branchesAmpPosDefaultSelling')} </h3>
               <p className="text-xs text-gray-500 mt-1">
-                Configure which active warehouse fulfills POS sales for each branch. Staff assigned to a branch
-                automatically sell from its configured default selling warehouse.
-              </p>
+                {t('settings.configureWhichActiveWarehouseFulfills')} </p>
             </CardHeader>
             <CardContent>
               {branches.length === 0 ? (
-                <p className="text-sm text-gray-500">No branches configured.</p>
+                <p className="text-sm text-gray-500">{t('settings.noBranchesConfigured')}</p>
               ) : (
                 <div className="space-y-4">
                   {branches.map((branch) => {
@@ -264,7 +259,7 @@ export default function SettingsPage() {
                         </div>
                         <div className="w-full sm:w-72">
                           <Select
-                            label="Default Selling Warehouse"
+                            label={t('settings.defaultSellingWarehouse')}
                             placeholder={candidates.length > 0 ? 'Select warehouse' : 'No eligible warehouses for branch'}
                             value={branch.defaultSellingWarehouseId ? String(branch.defaultSellingWarehouseId) : ''}
                             disabled={!canManageBranches || savingBranchId === branch.id || candidates.length === 0}
@@ -290,21 +285,17 @@ export default function SettingsPage() {
           <Card>
             <CardHeader>
               <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-                Organization Security &amp; Maker-Checker
-              </h3>
+                {t('settings.organizationSecurityAmpMakerChecker')} </h3>
               <p className="text-xs text-gray-500 mt-1">
-                When Strict Maker-Checker is enabled, even Super Admins cannot self-approve financial or
-                operational submissions they created.
-              </p>
+                {t('settings.whenStrictMakerCheckerIs')} </p>
             </CardHeader>
             <CardContent>
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                    Strict Maker-Checker Enforcement
-                  </p>
+                    {t('settings.strictMakerCheckerEnforcement')} </p>
                   <p className="text-xs text-gray-500">
-                    Current status: {strictMakerChecker ? 'Enabled' : 'Standard (non-Super Admin enforced)'}
+                    {t('settings.currentStatus')} {strictMakerChecker ? 'Enabled' : 'Standard (non-Super Admin enforced)'}
                   </p>
                 </div>
                 <Button

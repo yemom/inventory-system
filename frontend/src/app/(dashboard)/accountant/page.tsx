@@ -23,9 +23,7 @@ import {
   type AiAccountingInsight,
 } from '@/lib/api/accountingApi';
 import { useAuth } from '@/lib/auth/AuthProvider';
-
-const ETB = (n: number) =>
-  new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB', minimumFractionDigits: 2 }).format(n);
+import { useLocale } from '@/i18n';
 
 interface KpiCardProps {
   label: string;
@@ -74,6 +72,7 @@ function KpiCard({ label, value, sub, icon, color, href, badge }: KpiCardProps) 
 }
 
 function SectionHeader({ icon, title, href }: { icon: React.ReactNode; title: string; href?: string }) {
+  const { t } = useLocale();
   return (
     <div className="mb-3 flex items-center justify-between">
       <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-500">
@@ -81,7 +80,7 @@ function SectionHeader({ icon, title, href }: { icon: React.ReactNode; title: st
       </h2>
       {href && (
         <Link href={href} className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400">
-          View details <ChevronRight size={12} />
+          {t('accounting.viewDetails')} <ChevronRight size={12} />
         </Link>
       )}
     </div>
@@ -90,6 +89,7 @@ function SectionHeader({ icon, title, href }: { icon: React.ReactNode; title: st
 
 export default function AccountantDashboardPage() {
   const { hasPermission } = useAuth();
+  const { t, formatCurrency, formatNumber } = useLocale();
 
   const canViewAccounting = hasPermission('ACCOUNTING_VIEW') || hasPermission('ACCOUNTING_REPORTS_VIEW') || hasPermission('SUPER_ADMIN');
   const canViewTax = hasPermission('TAX_DASHBOARD_VIEW') || canViewAccounting;
@@ -139,12 +139,12 @@ export default function AccountantDashboardPage() {
       if (taxRes.status === 'fulfilled' && taxRes.value) setTaxSummary(taxRes.value);
       if (payRes.status === 'fulfilled' && payRes.value) setPayrollDash(payRes.value);
     } catch (e: unknown) {
-      const msg = (e as { message?: string })?.message ?? 'Failed to load dashboard data';
+      const msg = (e as { message?: string })?.message ?? t('errors.loadDashboardData');
       setError(msg);
     } finally {
       setLoading(false);
     }
-  }, [canViewTax, canViewPayroll]);
+  }, [canViewTax, canViewPayroll, t]);
 
   const fetchAiInsights = useCallback(async () => {
     setAiLoading(true);
@@ -167,8 +167,8 @@ export default function AccountantDashboardPage() {
       const res = await complianceApi.ask(aiQuestion);
       setAiAnswer(res.answer);
     } catch (err: unknown) {
-      const msg = (err as { message?: string })?.message ?? 'AI assistant is currently unavailable.';
-      setAiAnswer(`Unable to analyze question: ${msg}`);
+      const msg = (err as { message?: string })?.message ?? t('errors.aiAssistantUnavailable');
+      setAiAnswer(t('errors.unableToAnalyzeQuestion', { message: msg }));
     } finally {
       setAiAsking(false);
     }
@@ -190,8 +190,8 @@ export default function AccountantDashboardPage() {
   return (
     <div className="space-y-8 p-6">
       <PageHeader
-        title="Accountant Workspace & Financial Intelligence"
-        subtitle="Double-entry General Ledger, Ethiopian Tax, Payroll, and Audit-Verified Analytics"
+        title={t('accounting.workspaceTitle')}
+        subtitle={t('accounting.workspaceSubtitle')}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <select
@@ -207,14 +207,14 @@ export default function AccountantDashboardPage() {
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              Refresh
+              {t('common.refresh')}
             </button>
             <Link
               href="/accountant/journal"
               className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
             >
               <BookOpen size={14} />
-              Journal Entries
+              {t('accounting.journalEntries')}
             </Link>
           </div>
         }
@@ -237,10 +237,13 @@ export default function AccountantDashboardPage() {
             {trialBalance.balanced ? <CheckCircle2 size={24} className="text-emerald-600" /> : <AlertTriangle size={24} className="text-red-600" />}
             <div>
               <p className="font-semibold text-sm">
-                General Ledger Status: {trialBalance.balanced ? 'Trial Balance in Strict Equilibrium' : 'Ledger Out of Balance!'}
+                {t('accounting.generalLedgerStatus')}: {trialBalance.balanced ? t('accounting.trialBalanceEquilibrium') : t('accounting.ledgerOutOfBalance')}
               </p>
               <p className="text-xs opacity-90">
-                Total Debits: {ETB(trialBalance.totalDebit)} | Total Credits: {ETB(trialBalance.totalCredit)}
+                {t('accounting.totalDebitsCredits', {
+                  debits: formatCurrency(trialBalance.totalDebit),
+                  credits: formatCurrency(trialBalance.totalCredit),
+                })}
               </p>
             </div>
           </div>
@@ -248,7 +251,7 @@ export default function AccountantDashboardPage() {
             href="/accountant/trial-balance"
             className="inline-flex items-center gap-1 rounded-lg bg-white/80 px-3 py-1.5 text-xs font-semibold text-gray-800 shadow-sm hover:bg-white dark:bg-gray-800 dark:text-gray-200"
           >
-            Inspect Trial Balance <ChevronRight size={12} />
+            {t('accounting.inspectTrialBalance')} <ChevronRight size={12} />
           </Link>
         </div>
       )}
@@ -257,54 +260,54 @@ export default function AccountantDashboardPage() {
       <section>
         <SectionHeader
           icon={<DollarSign size={14} />}
-          title="Financial Performance & Profitability"
+          title={t('accounting.financialPerformanceTitle')}
           href="/accountant/profit-loss"
         />
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           <KpiCard
-            label="Net Sales"
-            value={ETB(pnl?.netSales ?? 0)}
-            sub={`Gross: ${ETB(pnl?.salesRevenue ?? 0)}`}
+            label={t('accounting.netSales')}
+            value={formatCurrency(pnl?.netSales ?? 0)}
+            sub={t('accounting.grossAmount', { amount: formatCurrency(pnl?.salesRevenue ?? 0) })}
             icon={<TrendingUp size={16} />}
             color="blue"
             href="/accountant/profit-loss"
           />
           <KpiCard
-            label="COGS"
-            value={ETB(pnl?.costOfGoodsSold ?? 0)}
-            sub="Cost of goods sold"
+            label={t('accounting.cogs')}
+            value={formatCurrency(pnl?.costOfGoodsSold ?? 0)}
+            sub={t('accounting.costOfGoodsSold')}
             icon={<TrendingDown size={16} />}
             color="amber"
             href="/accountant/profit-loss"
           />
           <KpiCard
-            label="Gross Profit"
-            value={ETB(pnl?.grossProfit ?? 0)}
-            sub={`${(pnl?.grossMarginPercent ?? 0).toFixed(1)}% gross margin`}
+            label={t('accounting.grossProfit')}
+            value={formatCurrency(pnl?.grossProfit ?? 0)}
+            sub={t('accounting.grossMarginPercent', { percent: formatNumber(pnl?.grossMarginPercent ?? 0, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
             icon={<DollarSign size={16} />}
             color="emerald"
             href="/accountant/profit-loss"
           />
           <KpiCard
-            label="Operating Expenses"
-            value={ETB(pnl?.totalOperatingExpenses ?? 0)}
-            sub="General & admin"
+            label={t('accounting.operatingExpenses')}
+            value={formatCurrency(pnl?.totalOperatingExpenses ?? 0)}
+            sub={t('accounting.generalAndAdmin')}
             icon={<TrendingDown size={16} />}
             color="red"
             href="/accountant/profit-loss"
           />
           <KpiCard
-            label="Payroll Expenses"
-            value={ETB(pnl?.payrollExpenses ?? 0)}
-            sub="Staff salaries & pension"
+            label={t('accounting.payrollExpenses')}
+            value={formatCurrency(pnl?.payrollExpenses ?? 0)}
+            sub={t('accounting.staffSalariesAndPension')}
             icon={<Users size={16} />}
             color="purple"
             href="/accountant/profit-loss"
           />
           <KpiCard
-            label="Net Profit / Loss"
-            value={ETB(pnl?.netProfitOrLoss ?? 0)}
-            sub={pnl && pnl.netProfitOrLoss >= 0 ? 'Profitable period' : 'Loss position'}
+            label={t('accounting.netProfitOrLoss')}
+            value={formatCurrency(pnl?.netProfitOrLoss ?? 0)}
+            sub={pnl && pnl.netProfitOrLoss >= 0 ? t('accounting.profitablePeriod') : t('accounting.lossPosition')}
             icon={<Scale size={16} />}
             color={(pnl?.netProfitOrLoss ?? 0) >= 0 ? 'green' : 'red'}
             href="/accountant/profit-loss"
@@ -316,46 +319,46 @@ export default function AccountantDashboardPage() {
       <section>
         <SectionHeader
           icon={<FileSpreadsheet size={14} />}
-          title="Balance Sheet & Working Capital"
+          title={t('accounting.balanceSheetAndWorkingCapital')}
           href="/accountant/balance-sheet"
         />
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           <KpiCard
-            label="Total Assets"
-            value={ETB(balanceSheet?.totalAssets ?? 0)}
-            sub="Current & fixed assets"
+            label={t('accounting.totalAssets')}
+            value={formatCurrency(balanceSheet?.totalAssets ?? 0)}
+            sub={t('accounting.currentAndFixedAssets')}
             icon={<DollarSign size={16} />}
             color="blue"
             href="/accountant/balance-sheet"
           />
           <KpiCard
-            label="Total Liabilities"
-            value={ETB(balanceSheet?.totalLiabilities ?? 0)}
-            sub="AP, VAT, Tax & Pension payables"
+            label={t('accounting.totalLiabilities')}
+            value={formatCurrency(balanceSheet?.totalLiabilities ?? 0)}
+            sub={t('accounting.apVatTaxPensionPayables')}
             icon={<TrendingDown size={16} />}
             color="amber"
             href="/accountant/balance-sheet"
           />
           <KpiCard
-            label="Total Equity"
-            value={ETB(balanceSheet?.totalEquity ?? 0)}
-            sub="Retained earnings & capital"
+            label={t('accounting.totalEquity')}
+            value={formatCurrency(balanceSheet?.totalEquity ?? 0)}
+            sub={t('accounting.retainedEarningsAndCapital')}
             icon={<Scale size={16} />}
             color="indigo"
             href="/accountant/balance-sheet"
           />
           <KpiCard
-            label="Balance Status"
-            value={balanceSheet?.balanced ? 'Balanced' : 'Discrepancy'}
-            sub={`Variance: ${ETB(balanceSheet?.discrepancy ?? 0)}`}
+            label={t('accounting.balanceStatus')}
+            value={balanceSheet?.balanced ? t('accounting.balanced') : t('accounting.discrepancy')}
+            sub={t('accounting.varianceAmount', { amount: formatCurrency(balanceSheet?.discrepancy ?? 0) })}
             icon={<CheckCircle2 size={16} />}
             color={balanceSheet?.balanced ? 'emerald' : 'red'}
             href="/accountant/balance-sheet"
           />
           <KpiCard
-            label="Ledger Reconciliation"
-            value="Active"
-            sub="Click to verify subledgers"
+            label={t('accounting.ledgerReconciliation')}
+            value={t('common.active')}
+            sub={t('accounting.clickToVerifySubledgers')}
             icon={<BookOpen size={16} />}
             color="teal"
             href="/accountant/reconciliation"
@@ -368,38 +371,38 @@ export default function AccountantDashboardPage() {
         <section>
           <SectionHeader
             icon={<TrendingUp size={14} />}
-            title="Tax & ERCA Statutory Obligations"
+            title={t('tax.ercaStatutoryObligations')}
             href="/accountant/tax-compliance"
           />
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <KpiCard
-              label="Output VAT"
-              value={ETB(taxSummary?.outputVat ?? 0)}
-              sub="15% collected on sales"
+              label={t('tax.outputVat')}
+              value={formatCurrency(taxSummary?.outputVat ?? 0)}
+              sub={t('tax.vatCollectedOnSales')}
               icon={<TrendingUp size={16} />}
               color="red"
               href="/accountant/tax-compliance"
             />
             <KpiCard
-              label="Input VAT Recoverable"
-              value={ETB(taxSummary?.eligibleInputVat ?? 0)}
-              sub="Deductible invoice tax"
+              label={t('tax.inputVatRecoverable')}
+              value={formatCurrency(taxSummary?.eligibleInputVat ?? 0)}
+              sub={t('tax.deductibleInvoiceTax')}
               icon={<TrendingDown size={16} />}
               color="green"
               href="/accountant/tax-compliance"
             />
             <KpiCard
-              label="Net VAT Liability"
-              value={ETB(taxSummary?.estimatedNetVat ?? 0)}
-              sub={(taxSummary?.estimatedNetVat ?? 0) > 0 ? 'Payable to ERCA' : 'VAT Credit balance'}
+              label={t('tax.netVatLiability')}
+              value={formatCurrency(taxSummary?.estimatedNetVat ?? 0)}
+              sub={(taxSummary?.estimatedNetVat ?? 0) > 0 ? t('tax.payableToErca') : t('tax.vatCreditBalance')}
               icon={<DollarSign size={16} />}
               color={(taxSummary?.estimatedNetVat ?? 0) > 0 ? 'amber' : 'teal'}
               href="/accountant/tax-compliance"
             />
             <KpiCard
-              label="Tax Payments Made"
-              value={ETB(taxSummary?.taxPaymentsMade ?? 0)}
-              sub={`Outstanding: ${ETB(taxSummary?.outstandingLiabilities ?? 0)}`}
+              label={t('tax.taxPaymentsMade')}
+              value={formatCurrency(taxSummary?.taxPaymentsMade ?? 0)}
+              sub={t('tax.outstandingAmount', { amount: formatCurrency(taxSummary?.outstandingLiabilities ?? 0) })}
               icon={<Shield size={16} />}
               color="blue"
               href="/accountant/tax-compliance"
@@ -413,38 +416,38 @@ export default function AccountantDashboardPage() {
         <section>
           <SectionHeader
             icon={<Users size={14} />}
-            title="Payroll & Employee Cost Accounting"
+            title={t('payroll.employeeCostAccounting')}
             href="/accountant/payroll"
           />
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <KpiCard
-              label="Gross Payroll"
-              value={ETB(payrollDash?.grossPayroll ?? 0)}
-              sub={`${payrollDash?.activeProfiles ?? 0} active employees`}
+              label={t('payroll.grossPayroll')}
+              value={formatCurrency(payrollDash?.grossPayroll ?? 0)}
+              sub={t('payroll.activeEmployeesCount', { count: payrollDash?.activeProfiles ?? 0 })}
               icon={<Users size={16} />}
               color="purple"
               href="/accountant/payroll"
             />
             <KpiCard
-              label="Income Tax Withheld"
-              value={ETB(payrollDash?.employmentTax ?? 0)}
-              sub="Schedule A progressive tax"
+              label={t('payroll.incomeTaxWithheld')}
+              value={formatCurrency(payrollDash?.employmentTax ?? 0)}
+              sub={t('payroll.scheduleAProgressiveTax')}
               icon={<TrendingDown size={16} />}
               color="red"
               href="/accountant/payroll"
             />
             <KpiCard
-              label="Pension Funds"
-              value={ETB((payrollDash?.employeePension ?? 0) + (payrollDash?.employerPension ?? 0))}
-              sub="Emp 7% + Org 11%"
+              label={t('payroll.pensionFunds')}
+              value={formatCurrency((payrollDash?.employeePension ?? 0) + (payrollDash?.employerPension ?? 0))}
+              sub={t('payroll.pensionContributionRates')}
               icon={<Shield size={16} />}
               color="amber"
               href="/accountant/payroll"
             />
             <KpiCard
-              label="Net Payroll"
-              value={ETB(payrollDash?.netPayroll ?? 0)}
-              sub={`Total employer cost: ${ETB(payrollDash?.employerCost ?? 0)}`}
+              label={t('payroll.netPayroll')}
+              value={formatCurrency(payrollDash?.netPayroll ?? 0)}
+              sub={t('payroll.totalEmployerCost', { amount: formatCurrency(payrollDash?.employerCost ?? 0) })}
               icon={<DollarSign size={16} />}
               color="green"
               href="/accountant/payroll"
@@ -459,23 +462,23 @@ export default function AccountantDashboardPage() {
         {pnl && (
           <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
             <h3 className="mb-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
-              Profit & Loss Summary Breakdown (ETB)
+              {t('accounting.pnlSummaryBreakdownTitle')}
             </h3>
             <ResponsiveContainer width="100%" height={240}>
               <BarChart
                 data={[
-                  { name: 'Net Sales', value: pnl.netSales, fill: '#3b82f6' },
-                  { name: 'COGS', value: pnl.costOfGoodsSold, fill: '#f59e0b' },
-                  { name: 'Gross Profit', value: pnl.grossProfit, fill: '#10b981' },
-                  { name: 'Op. Expenses', value: pnl.totalOperatingExpenses, fill: '#ef4444' },
-                  { name: 'Net Profit', value: pnl.netProfitOrLoss, fill: '#8b5cf6' },
+                  { name: t('accounting.netSales'), value: pnl.netSales, fill: '#3b82f6' },
+                  { name: t('accounting.cogs'), value: pnl.costOfGoodsSold, fill: '#f59e0b' },
+                  { name: t('accounting.grossProfit'), value: pnl.grossProfit, fill: '#10b981' },
+                  { name: t('accounting.opExpensesShort'), value: pnl.totalOperatingExpenses, fill: '#ef4444' },
+                  { name: t('accounting.netProfit'), value: pnl.netProfitOrLoss, fill: '#8b5cf6' },
                 ]}
                 margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
               >
                 <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-700" />
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis tickFormatter={v => `${(v / 1000).toFixed(0)}k`} tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(v: number) => ETB(v)} />
+                <YAxis tickFormatter={v => `${formatNumber(v / 1000, { maximumFractionDigits: 0 })}k`} tick={{ fontSize: 11 }} />
+                <Tooltip formatter={(v: number) => formatCurrency(v)} />
                 <Bar dataKey="value" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -486,23 +489,23 @@ export default function AccountantDashboardPage() {
         {taxSummary && (
           <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
             <h3 className="mb-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
-              Monthly VAT Position & Settlements (ETB)
+              {t('tax.monthlyVatPositionTitle')}
             </h3>
             <ResponsiveContainer width="100%" height={240}>
               <BarChart
                 data={[
-                  { name: 'Output VAT', value: taxSummary.outputVat, fill: '#ef4444' },
-                  { name: 'Input VAT', value: taxSummary.eligibleInputVat, fill: '#10b981' },
-                  { name: 'Net VAT', value: taxSummary.estimatedNetVat, fill: '#f59e0b' },
-                  { name: 'Payments', value: taxSummary.taxPaymentsMade ?? 0, fill: '#3b82f6' },
-                  { name: 'Outstanding', value: taxSummary.outstandingLiabilities ?? 0, fill: '#ec4899' },
+                  { name: t('tax.outputVat'), value: taxSummary.outputVat, fill: '#ef4444' },
+                  { name: t('tax.inputVat'), value: taxSummary.eligibleInputVat, fill: '#10b981' },
+                  { name: t('tax.netVat'), value: taxSummary.estimatedNetVat, fill: '#f59e0b' },
+                  { name: t('finance.payments'), value: taxSummary.taxPaymentsMade ?? 0, fill: '#3b82f6' },
+                  { name: t('tax.outstanding'), value: taxSummary.outstandingLiabilities ?? 0, fill: '#ec4899' },
                 ]}
                 margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
               >
                 <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-700" />
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis tickFormatter={v => `${(v / 1000).toFixed(0)}k`} tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(v: number) => ETB(v)} />
+                <YAxis tickFormatter={v => `${formatNumber(v / 1000, { maximumFractionDigits: 0 })}k`} tick={{ fontSize: 11 }} />
+                <Tooltip formatter={(v: number) => formatCurrency(v)} />
                 <Bar dataKey="value" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -514,7 +517,7 @@ export default function AccountantDashboardPage() {
       <section className="space-y-4">
         <SectionHeader
           icon={<Sparkles size={14} className="text-purple-600" />}
-          title="AI Accounting Assistant & Compliance Insights"
+          title={t('accounting.aiAssistantTitle')}
         />
 
         {aiInsight && (
@@ -525,7 +528,7 @@ export default function AccountantDashboardPage() {
                 <h3 className="font-semibold text-sm">{aiInsight.title}</h3>
               </div>
               <span className="rounded-full bg-purple-200/80 px-2.5 py-0.5 text-xs font-semibold text-purple-800 dark:bg-purple-900/60 dark:text-purple-300">
-                Grounded Ledger Intelligence
+                {t('accounting.groundedLedgerIntelligence')}
               </span>
             </div>
             <p className="mt-2 text-sm text-purple-900/90 dark:text-purple-200/90">
@@ -535,12 +538,12 @@ export default function AccountantDashboardPage() {
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
               {aiInsight.keyTrends?.length > 0 && (
                 <div className="rounded-xl bg-white/70 p-3 shadow-xs dark:bg-gray-800/60">
-                  <p className="text-xs font-semibold text-purple-800 dark:text-purple-300 uppercase">Key Trends</p>
+                  <p className="text-xs font-semibold text-purple-800 dark:text-purple-300 uppercase">{t('accounting.keyTrends')}</p>
                   <ul className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-300">
-                    {aiInsight.keyTrends.map((t, idx) => (
+                    {aiInsight.keyTrends.map((trend, idx) => (
                       <li key={idx} className="flex gap-1.5">
                         <span className="text-purple-500">•</span>
-                        <span>{t}</span>
+                        <span>{trend}</span>
                       </li>
                     ))}
                   </ul>
@@ -549,7 +552,7 @@ export default function AccountantDashboardPage() {
 
               {aiInsight.anomalies?.length > 0 && (
                 <div className="rounded-xl bg-white/70 p-3 shadow-xs dark:bg-gray-800/60">
-                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 uppercase">Anomalies & Variances</p>
+                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 uppercase">{t('accounting.anomaliesAndVariances')}</p>
                   <ul className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-300">
                     {aiInsight.anomalies.map((a, idx) => (
                       <li key={idx} className="flex gap-1.5">
@@ -563,7 +566,7 @@ export default function AccountantDashboardPage() {
 
               {aiInsight.recommendations?.length > 0 && (
                 <div className="rounded-xl bg-white/70 p-3 shadow-xs dark:bg-gray-800/60">
-                  <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 uppercase">Recommendations</p>
+                  <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 uppercase">{t('accounting.recommendations')}</p>
                   <ul className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-300">
                     {aiInsight.recommendations.map((r, idx) => (
                       <li key={idx} className="flex gap-1.5">
@@ -585,7 +588,7 @@ export default function AccountantDashboardPage() {
               <MessageSquare size={16} className="absolute left-3 top-3 text-gray-500" />
               <input
                 type="text"
-                placeholder="Ask the AI Accounting Assistant (e.g. 'Explain our current VAT position' or 'Check inventory reconciliation')..."
+                placeholder={t('accounting.askAiPlaceholder')}
                 value={aiQuestion}
                 onChange={e => setAiQuestion(e.target.value)}
                 className="w-full rounded-lg border border-gray-300 bg-gray-50 py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:bg-white focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
@@ -597,14 +600,14 @@ export default function AccountantDashboardPage() {
               className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-700 disabled:opacity-50"
             >
               {aiAsking ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
-              Ask Assistant
+              {t('accounting.askAssistant')}
             </button>
           </form>
 
           {aiAnswer && (
             <div className="mt-4 rounded-lg border border-purple-100 bg-purple-50/50 p-4 text-sm text-gray-800 dark:border-purple-900/40 dark:bg-purple-950/20 dark:text-gray-200">
               <p className="font-semibold text-purple-900 dark:text-purple-300 mb-1 flex items-center gap-1.5">
-                <Sparkles size={14} /> AI Analysis:
+                <Sparkles size={14} /> {t('accounting.aiAnalysis')}
               </p>
               <div className="whitespace-pre-wrap leading-relaxed">{aiAnswer}</div>
             </div>
@@ -614,21 +617,21 @@ export default function AccountantDashboardPage() {
 
       {/* ── 7. Accounting Workspace Navigation ────────────────────────────── */}
       <section>
-        <SectionHeader icon={<ExternalLink size={14} />} title="Accounting Workspace Navigation" />
+        <SectionHeader icon={<ExternalLink size={14} />} title={t('accounting.workspaceNavigation')} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            { label: 'Chart of Accounts', href: '/accountant/chart-of-accounts' },
-            { label: 'Journal Entries', href: '/accountant/journal' },
-            { label: 'General Ledger', href: '/accountant/ledger' },
-            { label: 'Trial Balance', href: '/accountant/trial-balance' },
-            { label: 'Profit & Loss Statement', href: '/accountant/profit-loss' },
-            { label: 'Balance Sheet', href: '/accountant/balance-sheet' },
-            { label: 'Subledger Reconciliation', href: '/accountant/reconciliation' },
-            { label: 'Tax & Compliance Hub', href: '/accountant/tax-compliance' },
-            { label: 'Payroll Accounting', href: '/accountant/payroll' },
-            { label: 'Tax Management', href: '/tax' },
-            { label: 'Payroll Management', href: '/payroll' },
-            { label: 'Finance Overview', href: '/finance' },
+            { label: t('accounting.chartOfAccounts'), href: '/accountant/chart-of-accounts' },
+            { label: t('accounting.journalEntries'), href: '/accountant/journal' },
+            { label: t('accounting.generalLedger'), href: '/accountant/ledger' },
+            { label: t('accounting.trialBalance'), href: '/accountant/trial-balance' },
+            { label: t('accounting.profitLossStatement'), href: '/accountant/profit-loss' },
+            { label: t('accounting.balanceSheet'), href: '/accountant/balance-sheet' },
+            { label: t('accounting.subledgerReconciliation'), href: '/accountant/reconciliation' },
+            { label: t('accounting.taxComplianceHub'), href: '/accountant/tax-compliance' },
+            { label: t('accounting.payrollAccounting'), href: '/accountant/payroll' },
+            { label: t('tax.taxManagement'), href: '/tax' },
+            { label: t('payroll.payrollManagement'), href: '/payroll' },
+            { label: t('finance.financeOverview'), href: '/finance' },
           ].map(l => (
             <Link
               key={l.href}
@@ -642,7 +645,7 @@ export default function AccountantDashboardPage() {
       </section>
 
       <p className="text-xs text-gray-500 dark:text-gray-500">
-        All financial figures are derived from persisted double-entry journal transactions and verified subledgers. Adheres to Ethiopian Proclamation No. 285/2002 (VAT), No. 979/2016 (Income Tax), and No. 715/2011 (Pension). Total Debits strictly equals Total Credits.
+        {t('accounting.complianceFooterNote')}
       </p>
     </div>
   );

@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -55,6 +56,7 @@ export default function AssistantPanel({
   range,
   className,
 }: AssistantPanelProps) {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const permitted = hasPermission('AI_ASSISTANT_USE');
 
@@ -106,18 +108,14 @@ export default function AssistantPanel({
       <CardHeader>
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-            <Bot size={16} className="text-blue-500" /> Ask about the business
-          </h3>
-          <span className="text-xs text-gray-500">Read-only</span>
+            <Bot size={16} className="text-blue-500" /> {t('intelligence.askAboutTheBusiness')} </h3>
+          <span className="text-xs text-gray-500">{t('intelligence.readOnly')}</span>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-4">
         <p className="text-xs text-gray-500 dark:text-gray-500">
-          Answers are computed from your recorded transactions and always state the
-          period they cover. This assistant cannot change stock, approve a payment
-          or post an accounting entry.
-        </p>
+          {t('intelligence.answersAreComputedFromYour')} </p>
 
         {/* ── Transcript ─────────────────────────────────────────────────── */}
         <div
@@ -128,13 +126,10 @@ export default function AssistantPanel({
           {exchanges.length === 0 && (
             <div className="rounded-lg bg-gray-50 dark:bg-gray-700/30 p-4">
               <p className="text-sm text-gray-600 dark:text-gray-500">
-                Ask a question and the answer will show the figures it used.
-              </p>
+                {t('intelligence.askAQuestionAndThe')} </p>
               {range && (
                 <p className="mt-1 text-xs text-gray-500">
-                  Your dashboard filter ({range.from} to {range.to}) will be
-                  applied unless the question names a different period.
-                </p>
+                  {t('intelligence.yourDashboardFilter')}{range.from} {t('common.to')} {range.to}{t('intelligence.willBeAppliedUnlessThe')} </p>
               )}
             </div>
           )}
@@ -152,18 +147,15 @@ export default function AssistantPanel({
 
           {ask.isPending && (
             <div className="flex items-center gap-2 text-sm text-gray-500">
-              <Loader2 size={14} className="animate-spin" /> Looking…
-            </div>
+              <Loader2 size={14} className="animate-spin" /> {t('intelligence.looking')} </div>
           )}
 
           {ask.isError && (
             <div className="rounded-lg bg-red-50 dark:bg-red-900/20 p-3">
               <p className="text-sm text-red-700 dark:text-red-400 flex items-center gap-2">
-                <AlertTriangle size={14} /> That question could not be answered.
-              </p>
+                <AlertTriangle size={14} /> {t('intelligence.thatQuestionCouldNotBe')} </p>
               <p className="mt-1 text-xs text-red-600 dark:text-red-400">
-                If you do not have permission for this information, ask a manager.
-              </p>
+                {t('intelligence.ifYouDoNotHave')} </p>
             </div>
           )}
         </div>
@@ -194,20 +186,19 @@ export default function AssistantPanel({
           className="flex items-center gap-2"
         >
           <label htmlFor="assistant-question" className="sr-only">
-            Ask a question about the business
-          </label>
+            {t('intelligence.askAQuestionAboutThe')} </label>
           <input
             id="assistant-question"
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Ask about sales, profit, stock or balances…"
+            placeholder={t('intelligence.askAboutSalesProfitStock2')}
             disabled={ask.isPending}
             className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-800 dark:text-gray-200 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
           />
           <button
             type="submit"
             disabled={ask.isPending || input.trim().length === 0}
-            aria-label="Send question"
+            aria-label={t('intelligence.sendQuestion')}
             className="rounded-lg bg-blue-600 p-2 text-white hover:bg-blue-700 disabled:opacity-40"
           >
             <Send size={16} />
@@ -217,8 +208,7 @@ export default function AssistantPanel({
         {capabilities.data && capabilities.data.length > 0 && (
           <details className="text-xs">
             <summary className="cursor-pointer text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
-              What this can answer
-            </summary>
+              {t('intelligence.whatThisCanAnswer')} </summary>
             <ul className="mt-2 space-y-0.5 text-gray-500 dark:text-gray-500 list-disc pl-4">
               {capabilities.data.map((capability) => (
                 <li key={capability}>{capability}</li>
@@ -233,6 +223,7 @@ export default function AssistantPanel({
 
 /** One answer, with its period, figures, sources and assumptions. */
 function AnswerBlock({ answer }: { answer: AssistantAnswer }) {
+  const { t } = useLocale();
   const outcomeVariant =
     answer.outcome === 'ANSWERED'
       ? 'success'
@@ -272,7 +263,7 @@ function AnswerBlock({ answer }: { answer: AssistantAnswer }) {
 
       {answer.sources.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
-          <span className="text-gray-500">Verify:</span>
+          <span className="text-gray-500">{t('intelligence.verify')}</span>
           {answer.sources.map((source) => (
             <Link
               key={source}
@@ -289,8 +280,7 @@ function AnswerBlock({ answer }: { answer: AssistantAnswer }) {
       {answer.assumptions.length > 0 && (
         <details className="mt-2 text-xs">
           <summary className="cursor-pointer text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
-            What these figures assume
-          </summary>
+            {t('intelligence.whatTheseFiguresAssume')} </summary>
           <ul className="mt-1.5 space-y-1 text-gray-500 dark:text-gray-500 list-disc pl-4">
             {answer.assumptions.map((assumption) => (
               <li key={assumption}>{assumption}</li>

@@ -11,9 +11,7 @@ import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import { accountingApi, type JournalEntry, type Account, type CreateJournalLineRequest } from '@/lib/api/accountingApi';
 import { useAuth } from '@/lib/auth/AuthProvider';
-
-const ETB = (n: number) =>
-  new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB', minimumFractionDigits: 2 }).format(n);
+import { useLocale } from '@/i18n';
 
 const STATUS_BADGES: Record<string, string> = {
   DRAFT: 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300',
@@ -23,6 +21,7 @@ const STATUS_BADGES: Record<string, string> = {
 
 export default function JournalEntriesPage() {
   const { hasPermission } = useAuth();
+  const { t, formatCurrency, formatDate } = useLocale();
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(false);
@@ -62,11 +61,11 @@ export default function JournalEntriesPage() {
       setEntries(Array.isArray(entriesData) ? entriesData : []);
       setAccounts(Array.isArray(accountsData) ? accountsData : []);
     } catch (e: unknown) {
-      setError((e as { message?: string })?.message ?? 'Failed to load journal entries');
+      setError((e as { message?: string })?.message ?? t('errors.loadJournalEntries'));
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, t]);
 
   useEffect(() => {
     if (canView) fetchEntries();
@@ -76,21 +75,21 @@ export default function JournalEntriesPage() {
     setLoading(true);
     try {
       const count = await accountingApi.sync();
-      alert(`Synchronized ${count} operational transactions into the double-entry journal!`);
+      alert(t('accounting.syncOperationsSuccess', { count }));
       fetchEntries();
     } catch (e: unknown) {
-      alert((e as { message?: string })?.message ?? 'Failed to sync operational events');
+      alert((e as { message?: string })?.message ?? t('errors.syncOperationalEvents'));
       setLoading(false);
     }
   };
 
   const handlePost = async (id: number) => {
-    if (!confirm('Are you sure you want to post this journal entry to the general ledger? Once posted, it cannot be edited.')) return;
+    if (!confirm(t('accounting.confirmPostJournalEntry'))) return;
     try {
       await accountingApi.postJournalEntry(id);
       fetchEntries();
     } catch (err: unknown) {
-      alert((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Failed to post entry');
+      alert((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? t('errors.postJournalEntry'));
     }
   };
 
@@ -103,7 +102,7 @@ export default function JournalEntriesPage() {
       setReversalReason('');
       fetchEntries();
     } catch (err: unknown) {
-      alert((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Failed to reverse entry');
+      alert((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? t('errors.reverseJournalEntry'));
     } finally {
       setReversing(false);
     }
@@ -129,7 +128,7 @@ export default function JournalEntriesPage() {
   const handleCreateEntry = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isBalanced) {
-      alert('Total debits must equal total credits before creating a journal entry.');
+      alert(t('validation.debitsMustEqualCredits'));
       return;
     }
     setSubmitting(true);
@@ -155,17 +154,24 @@ export default function JournalEntriesPage() {
       ]);
       fetchEntries();
     } catch (err: unknown) {
-      alert((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Failed to create entry');
+      alert((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? t('errors.createJournalEntry'));
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const statusLabel = (status: string) => {
+    if (status === 'DRAFT') return t('common.draft');
+    if (status === 'POSTED') return t('accounting.statusPosted');
+    if (status === 'REVERSED') return t('accounting.statusReversed');
+    return status;
   };
 
   if (!canView) {
     return (
       <div className="p-8 text-center text-gray-500">
         <Shield className="mx-auto mb-2 text-amber-500" size={32} />
-        <p>You do not have permission to view Journal Entries.</p>
+        <p>{t('accounting.noPermissionJournalEntries')}</p>
       </div>
     );
   }
@@ -173,18 +179,18 @@ export default function JournalEntriesPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title="Journal Entries"
-        subtitle="Double-entry transaction register with immutable posting and audit controls"
+        title={t('accounting.journalEntries')}
+        subtitle={t('accounting.journalEntriesSubtitle')}
         actions={
           <div className="flex items-center gap-3">
             {canPost && (
               <Button variant="outline" onClick={handleSyncOperations} className="flex items-center gap-1.5">
-                <RotateCcw size={15} /> Sync Operations
+                <RotateCcw size={15} /> {t('accounting.syncOperations')}
               </Button>
             )}
             {canCreate && (
               <Button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5">
-                <Plus size={16} /> New Entry
+                <Plus size={16} /> {t('accounting.newEntry')}
               </Button>
             )}
             <button
@@ -193,7 +199,7 @@ export default function JournalEntriesPage() {
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              Refresh
+              {t('common.refresh')}
             </button>
           </div>
         }
@@ -208,7 +214,7 @@ export default function JournalEntriesPage() {
       {/* Filter toolbar */}
       <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-          Showing {entries.length} entries
+          {t('accounting.showingEntriesCount', { count: entries.length })}
         </span>
         <div className="flex items-center gap-2">
           <Filter size={14} className="text-gray-500" />
@@ -217,10 +223,10 @@ export default function JournalEntriesPage() {
             onChange={e => setStatusFilter(e.target.value)}
             className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
           >
-            <option value="ALL">All Statuses</option>
-            <option value="POSTED">Posted Only</option>
-            <option value="DRAFT">Drafts Only</option>
-            <option value="REVERSED">Reversed</option>
+            <option value="ALL">{t('accounting.allStatuses')}</option>
+            <option value="POSTED">{t('accounting.postedOnly')}</option>
+            <option value="DRAFT">{t('accounting.draftsOnly')}</option>
+            <option value="REVERSED">{t('accounting.statusReversed')}</option>
           </select>
         </div>
       </div>
@@ -234,9 +240,9 @@ export default function JournalEntriesPage() {
         ) : entries.length === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white p-12 text-center text-gray-500 dark:border-gray-700 dark:bg-gray-800">
             <FileSpreadsheet size={36} className="mx-auto mb-2 opacity-40" />
-            <p className="font-medium">No journal entries found</p>
+            <p className="font-medium">{t('accounting.noJournalEntriesFound')}</p>
             <p className="mt-1 text-sm text-gray-500">
-              Click &quot;Sync Operations&quot; to auto-generate journals from completed sales, expenses, and payroll, or create a manual entry.
+              {t('accounting.noJournalEntriesHint')}
             </p>
           </div>
         ) : (
@@ -260,28 +266,28 @@ export default function JournalEntriesPage() {
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-sm font-bold text-gray-900 dark:text-gray-100">{e.entryNumber}</span>
                         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_BADGES[e.status] || 'bg-gray-100'}`}>
-                          {e.status}
+                          {statusLabel(e.status)}
                         </span>
                         <span className="rounded bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600 dark:bg-gray-700 dark:text-gray-300">
                           {e.sourceType}
                         </span>
                       </div>
                       <p className="mt-0.5 text-xs text-gray-500">
-                        Date: {e.entryDate} {e.reference ? `· Ref: ${e.reference}` : ''}
+                        {t('accounting.dateLabel', { date: formatDate(e.entryDate) })} {e.reference ? `· ${t('accounting.refLabel', { reference: e.reference })}` : ''}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-6">
                     <div className="text-right">
-                      <p className="text-xs text-gray-500 uppercase tracking-wide">Amount</p>
-                      <p className="font-mono text-sm font-bold text-gray-900 dark:text-gray-100">{ETB(e.totalDebit)}</p>
+                      <p className="text-xs text-gray-500 uppercase tracking-wide">{t('common.amount')}</p>
+                      <p className="font-mono text-sm font-bold text-gray-900 dark:text-gray-100">{formatCurrency(e.totalDebit)}</p>
                     </div>
 
                     <div className="flex items-center gap-2" onClick={ev => ev.stopPropagation()}>
                       {e.status === 'DRAFT' && canPost && (
                         <Button size="sm" onClick={() => handlePost(e.id)} className="flex items-center gap-1 text-xs">
-                          <Check size={14} /> Post
+                          <Check size={14} /> {t('accounting.post')}
                         </Button>
                       )}
                       {e.status === 'POSTED' && canReverse && (
@@ -294,7 +300,7 @@ export default function JournalEntriesPage() {
                           }}
                           className="flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700"
                         >
-                          <RotateCcw size={14} /> Reverse
+                          <RotateCcw size={14} /> {t('accounting.reverse')}
                         </Button>
                       )}
                     </div>
@@ -305,10 +311,12 @@ export default function JournalEntriesPage() {
                 <div className="px-4 pb-2 text-xs text-gray-600 dark:text-gray-300">
                   {e.description}
                   {e.postedByName && (
-                    <span className="ml-3 text-gray-500">Posted by {e.postedByName} on {new Date(e.postedAt!).toLocaleDateString()}</span>
+                    <span className="ml-3 text-gray-500">
+                      {t('accounting.postedByOn', { name: e.postedByName, date: formatDate(e.postedAt!) })}
+                    </span>
                   )}
                   {e.reversalReason && (
-                    <span className="ml-3 text-rose-500">Reversal reason: {e.reversalReason}</span>
+                    <span className="ml-3 text-rose-500">{t('accounting.reversalReasonLabel', { reason: e.reversalReason })}</span>
                   )}
                 </div>
 
@@ -319,10 +327,10 @@ export default function JournalEntriesPage() {
                       <thead>
                         <tr className="text-gray-500 uppercase tracking-wide text-[11px] border-b border-gray-200 dark:border-gray-700">
                           <th className="py-2 text-left">#</th>
-                          <th className="py-2 text-left">Account</th>
-                          <th className="py-2 text-left">Description</th>
-                          <th className="py-2 text-right">Debit (ETB)</th>
-                          <th className="py-2 text-right">Credit (ETB)</th>
+                          <th className="py-2 text-left">{t('accounting.account')}</th>
+                          <th className="py-2 text-left">{t('common.description')}</th>
+                          <th className="py-2 text-right">{t('accounting.debitEtb')}</th>
+                          <th className="py-2 text-right">{t('accounting.creditEtb')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -335,17 +343,17 @@ export default function JournalEntriesPage() {
                             </td>
                             <td className="py-2 text-gray-500">{l.description || '—'}</td>
                             <td className="py-2 text-right font-mono font-medium text-gray-800 dark:text-gray-200">
-                              {l.debit > 0 ? ETB(l.debit) : '—'}
+                              {l.debit > 0 ? formatCurrency(l.debit) : '—'}
                             </td>
                             <td className="py-2 text-right font-mono font-medium text-gray-800 dark:text-gray-200">
-                              {l.credit > 0 ? ETB(l.credit) : '—'}
+                              {l.credit > 0 ? formatCurrency(l.credit) : '—'}
                             </td>
                           </tr>
                         ))}
                         <tr className="font-bold border-t border-gray-300 dark:border-gray-600">
-                          <td colSpan={3} className="py-2 text-right">Totals:</td>
-                          <td className="py-2 text-right font-mono text-gray-900 dark:text-gray-100">{ETB(e.totalDebit)}</td>
-                          <td className="py-2 text-right font-mono text-gray-900 dark:text-gray-100">{ETB(e.totalCredit)}</td>
+                          <td colSpan={3} className="py-2 text-right">{t('accounting.totals')}:</td>
+                          <td className="py-2 text-right font-mono text-gray-900 dark:text-gray-100">{formatCurrency(e.totalDebit)}</td>
+                          <td className="py-2 text-right font-mono text-gray-900 dark:text-gray-100">{formatCurrency(e.totalCredit)}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -358,27 +366,27 @@ export default function JournalEntriesPage() {
       </div>
 
       {/* New Journal Entry Modal */}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="New Double-Entry Journal">
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title={t('accounting.newDoubleEntryJournal')}>
         <form onSubmit={handleCreateEntry} className="space-y-4 max-w-2xl">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Transaction Date *</label>
+              <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">{t('accounting.transactionDateRequired')}</label>
               <Input type="date" value={entryDate} onChange={e => setEntryDate(e.target.value)} required />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Reference / Voucher</label>
-              <Input value={reference} onChange={e => setReference(e.target.value)} placeholder="e.g. INV-9021, EXP-44" />
+              <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">{t('accounting.referenceVoucher')}</label>
+              <Input value={reference} onChange={e => setReference(e.target.value)} placeholder={t('accounting.referenceVoucherPlaceholder')} />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Description *</label>
-            <Input value={description} onChange={e => setDescription(e.target.value)} placeholder="Business reason for entry" required />
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">{t('accounting.descriptionRequired')}</label>
+            <Input value={description} onChange={e => setDescription(e.target.value)} placeholder={t('accounting.descriptionPlaceholder')} required />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-500">Debit and Credit Lines</label>
-              <Button type="button" size="sm" variant="outline" onClick={addLine}>+ Add Line</Button>
+              <label className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-500">{t('accounting.debitAndCreditLines')}</label>
+              <Button type="button" size="sm" variant="outline" onClick={addLine}>{t('accounting.addLine')}</Button>
             </div>
 
             <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
@@ -390,7 +398,7 @@ export default function JournalEntriesPage() {
                     className="flex-1 rounded border border-gray-300 bg-white p-1.5 text-xs dark:border-gray-600 dark:bg-gray-700"
                     required
                   >
-                    <option value="">Select Account *</option>
+                    <option value="">{t('accounting.selectAccountRequired')}</option>
                     {accounts.map(a => (
                       <option key={a.id} value={a.id}>
                         {a.code} — {a.name} ({a.category})
@@ -401,7 +409,7 @@ export default function JournalEntriesPage() {
                     type="number"
                     step="0.01"
                     min="0"
-                    placeholder="Debit"
+                    placeholder={t('accounting.debit')}
                     value={l.debit || ''}
                     onChange={e => updateLine(idx, { debit: parseFloat(e.target.value) || 0, credit: 0 })}
                     className="w-24 rounded border border-gray-300 bg-white p-1.5 text-right font-mono text-xs dark:border-gray-600 dark:bg-gray-700"
@@ -410,7 +418,7 @@ export default function JournalEntriesPage() {
                     type="number"
                     step="0.01"
                     min="0"
-                    placeholder="Credit"
+                    placeholder={t('accounting.credit')}
                     value={l.credit || ''}
                     onChange={e => updateLine(idx, { credit: parseFloat(e.target.value) || 0, debit: 0 })}
                     className="w-24 rounded border border-gray-300 bg-white p-1.5 text-right font-mono text-xs dark:border-gray-600 dark:bg-gray-700"
@@ -424,17 +432,17 @@ export default function JournalEntriesPage() {
 
             <div className="mt-3 flex items-center justify-between rounded-lg bg-gray-100 p-3 text-xs dark:bg-gray-800">
               <div>
-                <span>Total Debits: <strong className="font-mono">{ETB(totalDebit)}</strong></span>
-                <span className="ml-4">Total Credits: <strong className="font-mono">{ETB(totalCredit)}</strong></span>
+                <span>{t('accounting.totalDebits')}: <strong className="font-mono">{formatCurrency(totalDebit)}</strong></span>
+                <span className="ml-4">{t('accounting.totalCredits')}: <strong className="font-mono">{formatCurrency(totalCredit)}</strong></span>
               </div>
               <div>
                 {isBalanced ? (
                   <span className="text-green-600 font-semibold flex items-center gap-1">
-                    <CheckCircle size={14} /> Invariant Balanced
+                    <CheckCircle size={14} /> {t('accounting.invariantBalanced')}
                   </span>
                 ) : (
                   <span className="text-red-600 font-medium">
-                    Out of balance by {ETB(Math.abs(totalDebit - totalCredit))}
+                    {t('accounting.outOfBalanceBy', { amount: formatCurrency(Math.abs(totalDebit - totalCredit)) })}
                   </span>
                 )}
               </div>
@@ -442,33 +450,33 @@ export default function JournalEntriesPage() {
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" type="button" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button variant="outline" type="button" onClick={() => setCreateOpen(false)}>{t('common.cancel')}</Button>
             <Button type="submit" disabled={!isBalanced || submitting}>
-              {submitting ? 'Creating…' : 'Save Draft Entry'}
+              {submitting ? t('common.creating') : t('accounting.saveDraftEntry')}
             </Button>
           </div>
         </form>
       </Modal>
 
       {/* Reverse Modal */}
-      <Modal open={reverseModalId !== null} onClose={() => setReverseModalId(null)} title="Reverse Posted Entry">
+      <Modal open={reverseModalId !== null} onClose={() => setReverseModalId(null)} title={t('accounting.reversePostedEntry')}>
         <div className="space-y-4">
           <p className="text-sm text-gray-600 dark:text-gray-300">
-            Reversing this entry will create an auditable reversing journal with inverted debit and credit lines and link it to the original entry.
+            {t('accounting.reversePostedEntryDescription')}
           </p>
           <div>
-            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Reason for Reversal *</label>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">{t('accounting.reasonForReversalRequired')}</label>
             <Input
               value={reversalReason}
               onChange={e => setReversalReason(e.target.value)}
-              placeholder="e.g. Erroneous account selection or transaction voided"
+              placeholder={t('accounting.reversalReasonPlaceholder')}
               required
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setReverseModalId(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setReverseModalId(null)}>{t('common.cancel')}</Button>
             <Button onClick={handleReverse} disabled={reversing || !reversalReason.trim()} className="bg-rose-600 hover:bg-rose-700">
-              {reversing ? 'Reversing…' : 'Confirm Reversal'}
+              {reversing ? t('accounting.reversing') : t('accounting.confirmReversal')}
             </Button>
           </div>
         </div>

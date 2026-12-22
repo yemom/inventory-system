@@ -3,6 +3,7 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import { useLocale } from '@/i18n';
 
 /**
  * A render-error boundary that degrades to a recoverable message.
@@ -75,35 +76,51 @@ export default class ErrorBoundary extends React.Component<
     if (!error) return children;
 
     return (
-      <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-        <AlertTriangle size={48} className="text-amber-400 mb-4" />
-
-        <h2 className="text-base font-semibold text-gray-700 dark:text-gray-300 mb-1">
-          {label
-            ? `${label} could not be displayed`
-            : 'This page could not be displayed'}
-        </h2>
-
-        <p className="text-sm text-gray-500 dark:text-gray-500 mb-2 max-w-md">
-          Something in the data this page received was not in the expected shape.
-          The rest of the application is unaffected.
-        </p>
-
-        {/* The message only. A stack trace is noise to a reader and can leak
-            internals; it is in the console for whoever is debugging. */}
-        <p className="text-xs text-gray-500 dark:text-gray-500 mb-6 font-mono max-w-lg break-words">
-          {error.message}
-        </p>
-
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={this.reset}>
-            <RefreshCw size={15} /> Try again
-          </Button>
-          <Button variant="ghost" onClick={() => window.location.reload()}>
-            Reload page
-          </Button>
-        </div>
-      </div>
+      <ErrorBoundaryFallback
+        label={label}
+        message={error.message}
+        onReset={this.reset}
+      />
     );
   }
+}
+
+function ErrorBoundaryFallback({
+  label,
+  message,
+  onReset,
+}: {
+  label?: string;
+  message: string;
+  onReset: () => void;
+}) {
+  const { t } = useLocale();
+  return (
+    <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+      <AlertTriangle size={48} className="text-amber-400 mb-4" />
+
+      <h2 className="text-base font-semibold text-gray-700 dark:text-gray-300 mb-1">
+        {label
+          ? t('errors.sectionCouldNotBeDisplayed', { label })
+          : t('errors.pageCouldNotBeDisplayed')}
+      </h2>
+
+      <p className="text-sm text-gray-500 dark:text-gray-500 mb-2 max-w-md">
+        {t('errors.unexpectedDataShape')}
+      </p>
+
+      <p className="text-xs text-gray-500 dark:text-gray-500 mb-6 font-mono max-w-lg break-words">
+        {message}
+      </p>
+
+      <div className="flex items-center gap-2">
+        <Button variant="outline" onClick={onReset}>
+          <RefreshCw size={15} /> {t('common.tryAgain')}
+        </Button>
+        <Button variant="ghost" onClick={() => window.location.reload()}>
+          {t('errors.reloadPage')}
+        </Button>
+      </div>
+    </div>
+  );
 }

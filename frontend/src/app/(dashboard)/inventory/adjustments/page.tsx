@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useEffect, useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import DataTable, { Column } from '@/components/ui/DataTable';
@@ -35,6 +36,7 @@ type FormInput = z.input<typeof schema>;
 type FormData = z.output<typeof schema>;
 
 export default function AdjustmentsPage() {
+  const { t } = useLocale();
   const { data: products = [], isLoading, error, refetch } = useInventory();
   const { data: warehouses = [] } = useWarehouses();
   const adjust = useStockAdjust();
@@ -85,15 +87,15 @@ export default function AdjustmentsPage() {
   };
 
   const columns: Column<any>[] = [
-    { key: 'name', label: 'Product', render: (_, row) => (
+    { key: 'name', label: t('CRM.product'), render: (_, row) => (
       <div><p className="font-medium">{String(row.name)}</p><p className="text-xs text-gray-500">{String(row.sku)}</p></div>
     )},
-    { key: 'category', label: 'Category' },
-    { key: 'quantity', label: 'Current Stock', render: (v, row) => {
+    { key: 'category', label: t('products.category') },
+    { key: 'quantity', label: t('inventory.currentStock'), render: (v, row) => {
       const qty = Number(v); const rl = Number(row.reorderLevel);
       return <Badge variant={qty === 0 ? 'danger' : qty <= rl ? 'warning' : 'success'}>{qty} {String(row.unit)}</Badge>;
     }},
-    { key: 'reorderLevel', label: 'Reorder At' },
+    { key: 'reorderLevel', label: t('inventory.reorderAt') },
   ];
 
   if (error) return <ErrorState error={error} retry={refetch} />;
@@ -101,42 +103,42 @@ export default function AdjustmentsPage() {
   return (
     <div>
       <PageHeader
-        title="Adjustments"
-        subtitle="Manually adjust stock for losses, damages, or corrections"
-        actions={<Button onClick={() => setModalOpen(true)}><Plus size={16} /> New Adjustment</Button>}
+        title={t('navigation.adjustments')}
+        subtitle={t('inventory.manuallyAdjustStockForLosses')}
+        actions={<Button onClick={() => setModalOpen(true)}><Plus size={16} /> {t('inventory.newAdjustment')}</Button>}
       />
       <DataTable columns={columns} data={products} loading={isLoading} searchable />
 
       <Modal
         open={modalOpen}
         onClose={() => !adjust.isPending && setModalOpen(false)}
-        title="New Stock Adjustment"
+        title={t('inventory.newStockAdjustment')}
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Select
-            label="Product"
+            label={t('CRM.product')}
             options={products.map((p: any) => ({ value: String(p.id), label: `${p.name} (${p.quantity} ${p.unit})` }))}
-            placeholder="Select product"
+            placeholder={t('CRM.selectProduct')}
             error={errors.productId?.message}
             {...register('productId')}
           />
           <Select
-            label="Warehouse"
+            label={t('inventory.warehouse')}
             options={warehouses.map((w: any) => ({ value: String(w.id), label: w.name }))}
-            placeholder="Select warehouse"
+            placeholder={t('inventory.selectWarehouse')}
             error={errors.warehouseId?.message}
             {...register('warehouseId')}
           />
           <Input
-            label="Quantity (positive = add, negative = remove)"
+            label={t('inventory.quantityPositiveAddNegativeRemove')}
             type="number"
-            placeholder="e.g. -5 for loss, +10 for found"
+            placeholder={t('inventory.eG5ForLoss')}
             error={errors.qty?.message}
             {...register('qty')}
           />
           <Textarea
-            label="Reason / Note"
-            placeholder="e.g. Damaged goods, inventory count correction..."
+            label={t('inventory.reasonNote')}
+            placeholder={t('inventory.eGDamagedGoodsInventory')}
             error={errors.note?.message}
             {...register('note')}
           />
@@ -147,9 +149,8 @@ export default function AdjustmentsPage() {
               onClick={() => setModalOpen(false)}
               disabled={adjust.isPending}
             >
-              Cancel
-            </Button>
-            <Button type="submit" loading={adjust.isPending}>Apply Adjustment</Button>
+              {t('common.cancel')} </Button>
+            <Button type="submit" loading={adjust.isPending}>{t('inventory.applyAdjustment')}</Button>
           </div>
         </form>
       </Modal>

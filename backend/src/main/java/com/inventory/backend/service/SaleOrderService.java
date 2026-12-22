@@ -83,6 +83,7 @@ public class SaleOrderService {
         return listSales(pageable, search, status, paymentStatus, null, null, from, to);
     }
 
+    @Transactional(readOnly = true)
     public Page<SaleOrderDTO> listSales(Pageable pageable, String search,
                                         String status, String paymentStatus,
                                         String branchId, Long warehouseId,

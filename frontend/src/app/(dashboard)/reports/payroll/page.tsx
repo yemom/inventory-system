@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -34,6 +35,7 @@ function KpiCard({ label, value, sub, color }: { label: string; value: string; s
 }
 
 export default function PayrollReportPage() {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState(currentYear);
@@ -66,7 +68,7 @@ export default function PayrollReportPage() {
     return (
       <div className="p-8 text-center text-gray-500">
         <AlertCircle className="mx-auto mb-2 text-amber-500" size={32} />
-        <p>You do not have permission to view Payroll Reports.</p>
+        <p>{t('payroll.youDoNotHavePermission')}</p>
       </div>
     );
   }
@@ -99,8 +101,8 @@ export default function PayrollReportPage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title="Monthly Payroll Report"
-        subtitle="Gross, net, income tax, pension, and deductions — from finalized payroll periods"
+        title={t('payroll.monthlyPayrollReport')}
+        subtitle={t('payroll.grossNetIncomeTaxPension')}
         actions={
           <div className="flex items-center gap-3">
             <select
@@ -116,8 +118,7 @@ export default function PayrollReportPage() {
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              Refresh
-            </button>
+              {t('accounting.refresh')} </button>
           </div>
         }
       />
@@ -135,10 +136,9 @@ export default function PayrollReportPage() {
       ) : yearPeriods.length === 0 ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-8 text-center text-amber-800 dark:border-amber-700/40 dark:bg-amber-950/20 dark:text-amber-200">
           <Users className="mx-auto mb-3" size={32} />
-          <p className="text-lg font-semibold">No payroll records for {selectedYear}</p>
+          <p className="text-lg font-semibold">{t('payroll.noPayrollRecordsFor')} {selectedYear}</p>
           <p className="mt-1 text-sm">
-            Payroll periods will appear here once employee payroll profiles are created and payroll is processed and finalized under Payroll Management.
-          </p>
+            {t('payroll.payrollPeriodsWillAppearHere')} </p>
         </div>
       ) : (
         <>
@@ -146,21 +146,21 @@ export default function PayrollReportPage() {
           <section>
             <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-gray-500">
               <DollarSign size={14} />
-              Annual Totals — {selectedYear}
+              {t('payroll.annualTotals')} {selectedYear}
             </h2>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-              <KpiCard label="Gross Payroll" value={ETB(annualTotals.gross)} />
-              <KpiCard label="Income Tax Withheld" value={ETB(annualTotals.employmentTax)} color="text-red-600 dark:text-red-400" />
-              <KpiCard label="Employee Pension" value={ETB(annualTotals.employeePension)} color="text-amber-600 dark:text-amber-400" />
-              <KpiCard label="Employer Pension" value={ETB(annualTotals.employerPension)} color="text-amber-700 dark:text-amber-300" />
-              <KpiCard label="Net Payroll" value={ETB(annualTotals.net)} color="text-green-600 dark:text-green-400" />
-              <KpiCard label="Total Employer Cost" value={ETB(annualTotals.employerCost)} />
+              <KpiCard label={t('accounting.grossPayroll')} value={ETB(annualTotals.gross)} />
+              <KpiCard label={t('payroll.incomeTaxWithheld')} value={ETB(annualTotals.employmentTax)} color="text-red-600 dark:text-red-400" />
+              <KpiCard label={t('payroll.employeePension2')} value={ETB(annualTotals.employeePension)} color="text-amber-600 dark:text-amber-400" />
+              <KpiCard label={t('payroll.employerPension')} value={ETB(annualTotals.employerPension)} color="text-amber-700 dark:text-amber-300" />
+              <KpiCard label={t('payroll.netPayroll2')} value={ETB(annualTotals.net)} color="text-green-600 dark:text-green-400" />
+              <KpiCard label={t('payroll.totalEmployerCost2')} value={ETB(annualTotals.employerCost)} />
             </div>
           </section>
 
           {/* Chart */}
           <section>
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">Payroll Trends</h2>
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">{t('payroll.payrollTrends')}</h2>
             <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
               <ResponsiveContainer width="100%" height={280}>
                 <BarChart data={chartData} margin={{ top: 10, right: 20, left: 10, bottom: 0 }}>
@@ -181,7 +181,7 @@ export default function PayrollReportPage() {
           {/* Table */}
           <section>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Monthly Detail</h2>
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">{t('payroll.monthlyDetail')}</h2>
               <button
                 className="flex items-center gap-1 text-xs text-blue-600 hover:underline"
                 onClick={() => {
@@ -197,8 +197,7 @@ export default function PayrollReportPage() {
                   a.click();
                 }}
               >
-                <Download size={12} /> Export CSV
-              </button>
+                <Download size={12} /> {t('accounting.exportCsv')} </button>
             </div>
             <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
               <table className="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-700">
@@ -232,7 +231,7 @@ export default function PayrollReportPage() {
                   })}
                   {/* Annual totals row */}
                   <tr className="border-t-2 border-gray-300 bg-gray-50 font-bold dark:border-gray-600 dark:bg-gray-800">
-                    <td className="px-4 py-3">Annual Total</td>
+                    <td className="px-4 py-3">{t('payroll.annualTotal')}</td>
                     <td className="px-4 py-3 text-right">{ETB(annualTotals.gross)}</td>
                     <td className="px-4 py-3 text-right text-red-600">{ETB(annualTotals.employmentTax)}</td>
                     <td className="px-4 py-3 text-right text-amber-600">{ETB(annualTotals.employeePension)}</td>
@@ -248,8 +247,7 @@ export default function PayrollReportPage() {
           </section>
 
           <p className="text-xs text-gray-500 dark:text-gray-500">
-            All figures from finalized payroll periods. Income tax per Ethiopian Income Tax Proclamation No. 979/2016. Pension per Private Organization Employees Pension Proclamation No. 715/2011. Only finalized periods contribute to annual totals; draft periods are shown but excluded.
-          </p>
+            {t('payroll.allFiguresFromFinalizedPayroll')} </p>
         </>
       )}
     </div>

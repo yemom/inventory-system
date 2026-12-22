@@ -256,7 +256,7 @@ describe('cash totals respect settlement status', () => {
     renderWith([apiPayment({ id: 2, type: 'IN', amount: 750, status: 'PENDING' })]);
 
     await screen.findByText('PAY-1791123285823-1');
-    expect(screen.getByText('PENDING')).toBeInTheDocument();
+    expect(screen.getByText(/^PENDING$/i)).toBeInTheDocument();
   });
 
   it('counts an OUT payment only when settled', async () => {

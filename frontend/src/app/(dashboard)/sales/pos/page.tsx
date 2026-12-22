@@ -29,8 +29,6 @@ import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
 import Badge from "@/components/ui/Badge";
 
-import { formatCurrency } from "@/lib/utils";
-
 import { useProducts } from "@/hooks/useProducts";
 import { useAuth } from "@/lib/auth/AuthProvider";
 
@@ -167,6 +165,7 @@ const PosProductCard = React.memo(function PosProductCard({
   priceLabel,
   onSelect,
 }: PosProductCardProps) {
+  const { t, formatNumber } = useLocale();
   const hasValidPrice = product.sellingPrice != null && Number(product.sellingPrice) > 0;
   const isOutOfStock = product.quantity <= 0;
   const isDisabled = isOutOfStock || !hasValidPrice;
@@ -177,7 +176,7 @@ const PosProductCard = React.memo(function PosProductCard({
       role="button"
       tabIndex={isDisabled ? -1 : 0}
       aria-disabled={isDisabled}
-      aria-label={`${product.name}${isOutOfStock ? " — out of stock" : !hasValidPrice ? " — price unavailable" : ""}`}
+      aria-label={`${product.name}${isOutOfStock ? ` — ${t('POS.outOfStockAria')}` : !hasValidPrice ? ` — ${t('POS.priceUnavailableAria')}` : ""}`}
       onKeyDown={(event) => {
         if (isDisabled) return;
         if (event.key === "Enter" || event.key === " ") {
@@ -205,7 +204,7 @@ const PosProductCard = React.memo(function PosProductCard({
                   : "success"
             }
           >
-            {product.quantity} {product.unit}
+            {formatNumber(product.quantity)} {product.unit}
           </Badge>
         </div>
         <div>
@@ -213,9 +212,9 @@ const PosProductCard = React.memo(function PosProductCard({
             {product.name}
           </h2>
           <p className="mt-0.5 text-xs text-gray-500">
-            {product.categoryName || "Uncategorized"}
+            {product.categoryName || t('POS.uncategorized')}
             {(product.reservedQuantity ?? 0) > 0
-              ? ` · ${product.reservedQuantity} reserved`
+              ? ` · ${t('POS.reservedCount', { count: formatNumber(product.reservedQuantity ?? 0) })}`
               : ""}
           </p>
         </div>
@@ -226,7 +225,7 @@ const PosProductCard = React.memo(function PosProductCard({
         </span>
         {cartQuantity != null && cartQuantity > 0 && (
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
-            {cartQuantity}
+            {formatNumber(cartQuantity)}
           </span>
         )}
       </div>
@@ -236,7 +235,7 @@ const PosProductCard = React.memo(function PosProductCard({
 
 export default function POSPage() {
   const router = useRouter();
-  const { t, locale } = useLocale();
+  const { t, formatCurrency, formatDate, formatNumber } = useLocale();
   const { toast } = useToast();
   const { user, hasPermission } = useAuth();
   const canCreateSale = hasPermission("SALE_CREATE");
@@ -316,7 +315,7 @@ export default function POSPage() {
       const message =
         e.response?.data?.message ??
         e.message ??
-        "Your POS context could not be resolved. Contact an administrator.";
+        t('POS.contextResolveError');
       const code = e.response?.data?.code ?? null;
       setContext(null);
       setContextError(String(message));
@@ -375,7 +374,7 @@ export default function POSPage() {
           if (tx.status === "COMPLETED") {
             savePendingChapa(null);
             setPendingChapa(null);
-            toast("success", "Chapa payment verified", `Transaction ${tx.txRef} is completed.`);
+            toast("success", t('POS.chapaPaymentVerified'), t('POS.chapaTxCompleted', { txRef: tx.txRef }));
             void Promise.all([
               queryClient.invalidateQueries({ queryKey: ["sales"] }),
               queryClient.invalidateQueries({ queryKey: ["products"] }),
@@ -441,11 +440,11 @@ export default function POSPage() {
 
   const addToCart = React.useCallback((product: Product) => {
     if (product.sellingPrice == null || Number(product.sellingPrice) <= 0) {
-      toast("error", "Price unavailable", `${product.name} does not have a valid selling price.`);
+      toast("error", t('POS.priceUnavailableTitle'), t('POS.priceUnavailableDesc', { name: product.name }));
       return;
     }
     if (product.quantity <= 0) {
-      toast("error", "Out of stock", `${product.name} has 0 units available.`);
+      toast("error", t('POS.outOfStockTitle'), t('POS.outOfStockDesc', { name: product.name }));
       return;
     }
     setCart((prev) => {
@@ -454,8 +453,8 @@ export default function POSPage() {
         if (existing.quantity >= product.quantity) {
           toast(
             "warning",
-            "Stock limit reached",
-            `Only ${product.quantity} units available in stock.`,
+            t('POS.stockLimitReached'),
+            t('POS.onlyUnitsAvailable', { count: formatNumber(product.quantity) }),
           );
           return prev;
         }
@@ -465,7 +464,7 @@ export default function POSPage() {
       }
       return [...prev, { product, quantity: 1 }];
     });
-  }, [toast]);
+  }, [toast, t, formatNumber]);
 
   const updateQuantity = (productId: number, delta: number) => {
     setCart((prev) =>
@@ -477,8 +476,8 @@ export default function POSPage() {
           if (next > item.product.quantity) {
             toast(
               "warning",
-              "Stock limit",
-              `Only ${item.product.quantity} available.`,
+              t('POS.stockLimit'),
+              t('POS.onlyAvailable', { count: formatNumber(item.product.quantity) }),
             );
             return item;
           }
@@ -536,19 +535,18 @@ export default function POSPage() {
     if (!canCreateSale || !context || contextError) {
       toast(
         "error",
-        "POS unavailable",
-        contextError ??
-          "Your selling branch and warehouse must be resolved before you can sell.",
+        t('POS.posUnavailable'),
+        contextError ?? t('POS.branchWarehouseMustResolve'),
       );
       return;
     }
     if (cart.length === 0) {
-      toast("error", "Cart is empty", "Add products to cart before checkout.");
+      toast("error", t('POS.cartEmptyTitle'), t('POS.cartEmptyAddProducts'));
       return;
     }
     if (submitting) return;
     if (paymentMethod === "cash" && tendered < total) {
-      toast("warning", "Insufficient payment", "Tendered amount is less than the total.");
+      toast("warning", t('POS.insufficientPayment'), t('POS.tenderedLessThanTotal'));
       return;
     }
 
@@ -560,8 +558,8 @@ export default function POSPage() {
       if (!canCreatePayment) {
         toast(
           "error",
-          "Permission Denied",
-          "You need PAYMENT_CREATE to start a Chapa checkout.",
+          t('POS.permissionDenied'),
+          t('POS.needPaymentCreatePermission'),
         );
         return;
       }
@@ -572,29 +570,29 @@ export default function POSPage() {
         resolvedEmail = "";
       }
       if (resolvedPhone && !chapaPhoneIsValid(resolvedPhone)) {
-        toast("warning", "Invalid phone number", "Enter a valid Ethiopian mobile number (09XXXXXXXX or 07XXXXXXXX).");
+        toast("warning", t('POS.invalidPhoneTitle'), t('POS.invalidPhoneDesc'));
         return;
       }
       if (resolvedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolvedEmail)) {
-        toast("warning", "Invalid email", "Enter a valid customer email address or leave it blank.");
+        toast("warning", t('POS.invalidEmailTitle'), t('POS.invalidEmailDesc'));
         return;
       }
       if (!resolvedPhone && !resolvedEmail) {
-        toast("warning", "Customer contact required", "Enter the customer phone number (09XXXXXXXX or 07XXXXXXXX) or email address.");
+        toast("warning", t('POS.customerContactRequired'), t('POS.customerContactRequiredDesc'));
         return;
       }
       const customerEmail = resolvedEmail || undefined;
       const customerPhone = resolvedPhone ? chapaPhoneForApi(resolvedPhone) : undefined;
       if (total <= 0 || !Number.isFinite(total)) {
-        toast("error", "Invalid amount", "Amount must be a positive number.");
+        toast("error", t('POS.invalidAmountTitle'), t('POS.invalidAmountDesc'));
         return;
       }
       if (chapaInFlight.current || submitting) return;
       if (pendingChapa && pendingChapa.status === "PENDING") {
         if (pendingChapa.checkoutUrl || pendingChapa.txRef) {
-          toast("info", "Pending Chapa checkout", pendingChapa.checkoutUrl
-            ? "Resume or reconcile the active Chapa checkout before starting another payment."
-            : "This checkout needs reconciliation. Verify or cancel it below before starting another payment.");
+          toast("info", t('POS.pendingChapaCheckout'), pendingChapa.checkoutUrl
+            ? t('POS.resumeOrReconcileChapa')
+            : t('POS.checkoutNeedsReconcileBelow'));
           return;
         }
         // A lost HTTP response can hide the server-generated tx_ref. Replaying
@@ -623,7 +621,7 @@ export default function POSPage() {
           });
           saleOrderId = created?.id;
           orderNumber = created?.orderNumber ?? created?.reference ?? undefined;
-          if (!saleOrderId) throw new Error("Sale could not be created");
+          if (!saleOrderId) throw new Error(t('POS.saleCouldNotBeCreated'));
           amount = Number(created?.finalAmount ?? created?.total ?? total);
           activeSaleOrderId = saleOrderId;
           activeOrderNumber = orderNumber;
@@ -656,7 +654,7 @@ export default function POSPage() {
         });
         const checkoutUrl = init?.checkoutUrl;
         if (typeof checkoutUrl !== "string" || !isSafeChapaCheckoutUrl(checkoutUrl)) {
-          throw new Error("Chapa did not return a valid checkout URL");
+          throw new Error(t('POS.chapaInvalidCheckoutUrl'));
         }
         const pendingRecord: PendingChapaCheckout = {
           saleOrderId,
@@ -671,7 +669,7 @@ export default function POSPage() {
         };
         savePendingChapa(pendingRecord);
         setPendingChapa(pendingRecord);
-        toast("success", "Stock reserved — redirecting to Chapa", "Complete payment on Chapa's secure checkout.");
+        toast("success", t('POS.stockReservedRedirecting'), t('POS.completePaymentOnChapa'));
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["sales"] }),
           queryClient.invalidateQueries({ queryKey: ["products"] }),
@@ -726,7 +724,7 @@ export default function POSPage() {
             savePendingChapa(unresolved);
             setPendingChapa(unresolved);
           }
-          toast("warning", "Checkout needs reconciliation", `We could not confirm whether Chapa created checkout. Do not start another payment yet.${transactionReference ? ` Transaction ${transactionReference}.` : ""}${requestId ? ` Request ID ${requestId}.` : ""}`);
+          toast("warning", t('POS.checkoutNeedsReconcile'), `${t('POS.couldNotConfirmChapa')}${transactionReference ? ` ${t('POS.transactionRefInline', { ref: transactionReference })}` : ""}${requestId ? ` ${t('POS.requestIdInline', { id: requestId })}` : ""}`);
         } else {
           if (activeSaleOrderId) {
             const rejected: PendingChapaCheckout = {
@@ -740,8 +738,8 @@ export default function POSPage() {
             savePendingChapa(rejected);
             setPendingChapa(rejected);
           }
-          const msg = String(body?.message ?? e.message ?? "Unable to start checkout.");
-          toast("error", "Chapa checkout unavailable", `${msg}${requestId && !body?.message?.includes(requestId) ? ` (Request ID: ${requestId})` : ""}`);
+          const msg = String(body?.message ?? e.message ?? t('POS.unableToStartCheckout'));
+          toast("error", t('POS.chapaCheckoutUnavailable'), `${msg}${requestId && !body?.message?.includes(requestId) ? ` (${t('POS.requestIdLabel', { id: requestId })})` : ""}`);
         }
       } finally {
         chapaInFlight.current = false;
@@ -764,10 +762,10 @@ export default function POSPage() {
         items: saleItems,
       });
 
-      const reference = created?.orderNumber ?? created?.reference ?? "Sale recorded";
+      const reference = created?.orderNumber ?? created?.reference ?? t('POS.saleRecorded');
       const receiptItems: ReceiptItem[] = (created?.items ?? []).map((item, idx) => ({
         id: item.productId ?? item.id ?? idx,
-        name: item.productName ?? "Product",
+        name: item.productName ?? t('POS.productFallback'),
         sku: item.productSku ?? undefined,
         quantity: item.quantity ?? 1,
         unitPrice: Number(item.unitPrice ?? 0),
@@ -784,7 +782,7 @@ export default function POSPage() {
         branchName: created?.branchName ?? created?.branch?.name ?? undefined,
         warehouseName: created?.warehouseName ?? undefined,
         cashierName: created?.cashier?.name ?? (user ? user.fullName || user.username : undefined),
-        customerName: created?.customerName ?? context?.walkInCustomerName ?? "Walk-in Customer",
+        customerName: created?.customerName ?? context?.walkInCustomerName ?? t('POS.walkInCustomer'),
         date: created?.createdAt
           ? new Date(created.createdAt).toISOString()
           : new Date().toISOString(),
@@ -799,7 +797,7 @@ export default function POSPage() {
         change: Number(created?.changeAmount ?? (paymentMethod === "cash" ? change : 0)),
       });
 
-      toast("success", "Sale completed", `Transaction ${reference} saved.`);
+      toast("success", t('POS.saleCompleted'), t('POS.transactionSaved', { reference }));
       clearCart();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["sales"] }),
@@ -819,8 +817,8 @@ export default function POSPage() {
         e.response?.data?.message ??
         e.response?.data?.error ??
         e.message ??
-        "Unable to complete sale. Please try again.";
-      toast("error", "Sale failed", String(message));
+        t('POS.unableToCompleteSale');
+      toast("error", t('POS.saleFailed'), String(message));
     } finally {
       setSubmitting(false);
     }
@@ -837,7 +835,7 @@ export default function POSPage() {
         idempotencyKey: pendingChapa.idempotencyKey,
       });
       if (!isSafeChapaCheckoutUrl(result?.checkoutUrl)) {
-        throw new Error("The existing checkout has not returned a usable URL yet.");
+        throw new Error(t('POS.existingCheckoutNoUrl'));
       }
       const resumed: PendingChapaCheckout = {
         ...pendingChapa,
@@ -848,7 +846,7 @@ export default function POSPage() {
       };
       savePendingChapa(resumed);
       setPendingChapa(resumed);
-      toast("success", "Checkout recovered", "Continuing to the existing Chapa checkout.");
+      toast("success", t('POS.checkoutRecovered'), t('POS.continuingToChapa'));
       window.location.assign(result.checkoutUrl);
     } catch (error: unknown) {
       const e = error as {
@@ -874,9 +872,9 @@ export default function POSPage() {
         || (!e.response && Boolean(e.request))
         || (Boolean(e.response?.status && e.response.status >= 500) && !safeProviderRejection);
       if (ambiguous) {
-        toast("warning", "Checkout needs reconciliation", `Do not start another payment.${transactionReference ? ` Transaction ${transactionReference}.` : ""}${requestId ? ` Request ID ${requestId}.` : ""}`);
+        toast("warning", t('POS.checkoutNeedsReconcile'), `${t('POS.doNotStartAnotherPayment')}${transactionReference ? ` ${t('POS.transactionRefInline', { ref: transactionReference })}` : ""}${requestId ? ` ${t('POS.requestIdInline', { id: requestId })}` : ""}`);
       } else {
-        toast("error", "Checkout not ready", `${body?.message ?? e.message ?? "The existing checkout could not be recovered."}${requestId ? ` (Request ID: ${requestId})` : ""}`);
+        toast("error", t('POS.checkoutNotReady'), `${body?.message ?? e.message ?? t('POS.existingCheckoutNotRecovered')}${requestId ? ` (${t('POS.requestIdLabel', { id: requestId })})` : ""}`);
       }
     } finally {
       setChapaActionLoading(false);
@@ -887,7 +885,7 @@ export default function POSPage() {
     <div className="space-y-4">
       <PageHeader
         title={t('POS.title')}
-        subtitle="Rapid barcode checkout with server-resolved branch and warehouse"
+        subtitle={t('POS.rapidBarcodeCheckoutWithServer')}
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -897,16 +895,14 @@ export default function POSPage() {
               disabled={contextLoading}
             >
               <RefreshCw size={14} className={contextLoading ? "animate-spin" : ""} />
-              Refresh context
-            </Button>
+              {t('POS.refreshContext')} </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={clearCart}
               disabled={cart.length === 0}
             >
-              Clear Cart
-            </Button>
+              {t('POS.clearCart')} </Button>
           </div>
         }
       />
@@ -916,16 +912,13 @@ export default function POSPage() {
         {contextLoading ? (
           <div className="flex items-center gap-2 text-sm text-gray-500">
             <Loader2 size={16} className="animate-spin" />
-            Resolving your selling branch and warehouse...
-          </div>
+            {t('POS.resolvingYourSellingBranchAnd')} </div>
         ) : contextError || !context ? (
           <div className="flex items-start gap-2 text-sm text-red-600 dark:text-red-400">
             <AlertCircle size={16} className="mt-0.5 shrink-0" />
             <div>
-              <span className="font-semibold">POS context unavailable.</span>{" "}
-              {contextError ?? (
-                "No selling context was returned. An authorized administrator must assign your branch and configure its default selling warehouse before sales can be recorded."
-              )}
+              <span className="font-semibold">{t('POS.posContextUnavailable')}</span>{" "}
+              {contextError ?? t('POS.noSellingContextReturned')}
               {(contextErrorCode === "NO_DEFAULT_SELLING_WAREHOUSE" ||
                 contextErrorCode === "WAREHOUSE_DISABLED" ||
                 contextErrorCode === "WAREHOUSE_NOT_SELLING" ||
@@ -938,8 +931,7 @@ export default function POSPage() {
                     variant="outline"
                     onClick={() => router.push("/settings")}
                   >
-                    Configure default warehouse
-                  </Button>
+                    {t('POS.configureDefaultWarehouse')} </Button>
                 </div>
               )}
               {user?.role === "SUPER_ADMIN" &&
@@ -947,7 +939,7 @@ export default function POSPage() {
                 superAdminBranches.length > 0 && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <select
-                    aria-label="Select selling branch"
+                    aria-label={t('POS.selectSellingBranch')}
                     defaultValue=""
                     onChange={(event) => {
                       const branchId = event.target.value;
@@ -957,7 +949,7 @@ export default function POSPage() {
                     }}
                     className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
                   >
-                    <option value="">Select selling branch...</option>
+                    <option value="">{t('POS.selectSellingBranch2')}</option>
                     {superAdminBranches.map((branch) => (
                       <option key={branch.id} value={branch.id}>
                         {branch.name} ({branch.code})
@@ -972,28 +964,31 @@ export default function POSPage() {
           <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
             <div className="flex items-center gap-2">
               <Building2 size={16} className="text-blue-500" />
-              <span className="text-gray-500">Selling Branch:</span>
+              <span className="text-gray-500">{t('POS.sellingBranch')}</span>
               <span className="font-semibold text-gray-900 dark:text-gray-100">
                 {context.branch?.name ?? "—"}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <Building2 size={16} className="text-emerald-500" />
-              <span className="text-gray-500">Selling Warehouse:</span>
+              <span className="text-gray-500">{t('POS.sellingWarehouse')}</span>
               <span className="font-semibold text-gray-900 dark:text-gray-100">
                 {context.warehouse?.name ?? "—"}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <User size={16} className="text-purple-500" />
-              <span className="text-gray-500">Cashier:</span>
+              <span className="text-gray-500">{t('POS.cashier')}</span>
               <span className="font-semibold text-gray-900 dark:text-gray-100">
                 {context.cashier?.name ?? context.cashier?.username ?? "—"}
               </span>
             </div>
             <div className="col-span-full flex items-center gap-2 text-xs text-gray-500">
-              Organization: {context.organization?.name ?? "—"} · Currency: {context.currency ?? "ETB"}
-              · Customer: {context.walkInCustomerName ?? "Walk-in Customer"} (assigned by server)
+              {t('POS.contextSummaryLine', {
+                organization: context.organization?.name ?? "—",
+                currency: context.currency ?? "ETB",
+                customer: context.walkInCustomerName ?? t('POS.walkInCustomer'),
+              })}
             </div>
           </div>
         )}
@@ -1058,7 +1053,7 @@ export default function POSPage() {
                       : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
                   }`}
                 >
-                  {category}
+                  {category === "All" ? t('common.all') : category}
                 </button>
               ))}
             </div>
@@ -1069,7 +1064,9 @@ export default function POSPage() {
             products.length > 0 &&
             products.every((p) => !p.active || p.quantity <= 0) && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-300">
-                All active products currently have 0 stock in {context?.warehouse?.name ?? "this warehouse"}.
+                {t('POS.allProductsOutOfStock', {
+                  warehouse: context?.warehouse?.name ?? t('POS.thisWarehouse'),
+                })}
               </div>
             )}
 
@@ -1080,8 +1077,7 @@ export default function POSPage() {
               ))
             ) : contextError || !context || !productsEnabled ? (
               <div className="col-span-full py-16 text-center text-sm text-gray-500 dark:text-gray-500">
-                Product catalog is paused until a valid selling branch and warehouse context is available.
-              </div>
+                {t('POS.productCatalogIsPausedUntil')} </div>
             ) : loadingProducts || (fetchingProducts && products.length === 0) ? (
               Array.from({ length: 8 }).map((_, index) => (
                 <div key={index} className="h-36 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />
@@ -1089,7 +1085,7 @@ export default function POSPage() {
             ) : productsFailed && products.length === 0 ? (
               <div className="col-span-full flex flex-col items-center gap-3 py-16 text-center">
                 <p className="text-sm text-red-600 dark:text-red-400">
-                  {productsError instanceof Error ? productsError.message : "Products could not be loaded."}
+                  {productsError instanceof Error ? productsError.message : t('POS.productsLoadError')}
                 </p>
                 <Button
                   type="button"
@@ -1098,16 +1094,18 @@ export default function POSPage() {
                   onClick={() => void refetchProducts()}
                   disabled={fetchingProducts}
                 >
-                  {fetchingProducts ? "Retrying..." : "Retry loading products"}
+                  {fetchingProducts ? t('POS.retrying') : t('POS.retryLoadingProducts')}
                 </Button>
               </div>
             ) : products.length === 0 ? (
               <div className="col-span-full py-16 text-center text-sm text-gray-500 dark:text-gray-500">
-                No active products are available in {context.warehouse?.name ?? "this warehouse"}.
+                {t('POS.noActiveProductsInWarehouse', {
+                  warehouse: context.warehouse?.name ?? t('POS.thisWarehouse'),
+                })}
               </div>
             ) : filteredProducts.length === 0 ? (
               <div className="col-span-full flex flex-col items-center gap-2 py-16 text-center text-gray-500">
-                <span>No products match your search or filter.</span>
+                <span>{t('POS.noProductsMatchYourSearch')}</span>
                 {(search.trim() !== "" || selectedCategory !== "All") && (
                   <Button
                     type="button"
@@ -1118,8 +1116,7 @@ export default function POSPage() {
                       setSelectedCategory("All");
                     }}
                   >
-                    Clear search &amp; filters
-                  </Button>
+                    {t('POS.clearSearchAmpFilters')} </Button>
                 )}
               </div>
             ) : (
@@ -1131,7 +1128,7 @@ export default function POSPage() {
                     key={product.id}
                     product={product}
                     cartQuantity={inCart?.quantity}
-                    priceLabel={hasValidPrice ? formatCurrency(product.sellingPrice) : "Price N/A"}
+                    priceLabel={hasValidPrice ? formatCurrency(product.sellingPrice) : t('POS.priceNa')}
                     onSelect={addToCart}
                   />
                 );
@@ -1147,7 +1144,7 @@ export default function POSPage() {
               <User size={14} className="text-gray-500" />
               {canReadCustomers ? (
                 <select
-                  aria-label="Sale customer"
+                  aria-label={t('POS.saleCustomer')}
                   className="max-w-52 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
                   value={selectedCustomerId}
                   onChange={(event) => {
@@ -1159,13 +1156,13 @@ export default function POSPage() {
                     setChapaEmail(customer?.email ?? "");
                   }}
                 >
-                  <option value="">Walk-in customer</option>
+                  <option value="">{t('POS.walkInCustomer')}</option>
                   {customerOptions.map((customer) => (
                     <option key={customer.id} value={customer.id}>{customer.name}</option>
                   ))}
                 </select>
               ) : (
-                <span className="text-xs text-gray-500">Walk-in customer</span>
+                <span className="text-xs text-gray-500">{t('POS.walkInCustomer')}</span>
               )}
             </div>
           </div>
@@ -1178,26 +1175,26 @@ export default function POSPage() {
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-200">
                   <Clock size={14} />
-                  Chapa Checkout {pendingChapa.status}
+                  {t('POS.chapaCheckout')} {pendingChapa.status}
                 </span>
                 <Badge variant={pendingChapa.status === "PENDING" ? "warning" : "danger"}>
                   {pendingChapa.status}
                 </Badge>
               </div>
               <p className="mt-1 text-amber-800 dark:text-amber-300">
-                Order {pendingChapa.orderNumber ?? `#${pendingChapa.saleOrderId}`} · {formatCurrency(pendingChapa.amount)}
+                {t('sales.order')} {pendingChapa.orderNumber ?? `#${pendingChapa.saleOrderId}`} · {formatCurrency(pendingChapa.amount)}
                 {pendingChapa.status === "PENDING"
-                  ? " — Stock is temporarily reserved (not yet deducted)."
-                  : " — Reserved stock released."}
+                  ? ` ${t('POS.stockTemporarilyReserved')}`
+                  : ` ${t('POS.reservedStockReleased')}`}
               </p>
               {pendingChapa.txRef && (
                 <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
-                  Transaction reference: <span className="font-mono">{pendingChapa.txRef}</span>
+                  {t('POS.transactionReference')} <span className="font-mono">{pendingChapa.txRef}</span>
                 </p>
               )}
               {pendingChapa.reservationExpiresAt && pendingChapa.status === "PENDING" && (
                 <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-400">
-                  Expires at: {new Date(pendingChapa.reservationExpiresAt).toLocaleTimeString()}
+                  {t('POS.expiresAt')} {formatDate(pendingChapa.reservationExpiresAt, { timeStyle: 'short' })}
                 </p>
               )}
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1210,8 +1207,7 @@ export default function POSPage() {
                     disabled={chapaActionLoading}
                     onClick={() => void resolvePendingChapaCheckout()}
                   >
-                    Resolve checkout safely
-                  </Button>
+                    {t('POS.resolveCheckoutSafely')} </Button>
                 )}
                 {pendingChapa.status === "PENDING" && pendingChapa.checkoutUrl && (
                   <Button
@@ -1224,8 +1220,7 @@ export default function POSPage() {
                       }
                     }}
                   >
-                    <ExternalLink size={12} /> Resume Checkout
-                  </Button>
+                    <ExternalLink size={12} /> {t('POS.resumeCheckout')} </Button>
                 )}
                 {pendingChapa.txRef && pendingChapa.status === "PENDING" && (
                   <Button
@@ -1265,8 +1260,7 @@ export default function POSPage() {
                       }
                     }}
                   >
-                    Verify Status
-                  </Button>
+                    {t('POS.verifyStatus')} </Button>
                 )}
                 {pendingChapa.txRef && pendingChapa.status === "PENDING" && (
                   <Button
@@ -1304,8 +1298,7 @@ export default function POSPage() {
                       }
                     }}
                   >
-                    <XCircle size={12} /> Cancel
-                  </Button>
+                    <XCircle size={12} /> {t('common.cancel')} </Button>
                 )}
                 {pendingChapa.status !== "PENDING" && (
                   <Button
@@ -1317,8 +1310,7 @@ export default function POSPage() {
                       setPendingChapa(null);
                     }}
                   >
-                    Dismiss
-                  </Button>
+                    {t('POS.dismiss')} </Button>
                 )}
               </div>
             </div>
@@ -1328,8 +1320,8 @@ export default function POSPage() {
             {cart.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center py-16 text-center text-gray-500">
                 <ShoppingCart size={40} className="mb-2 stroke-1 text-gray-300" />
-                <p className="text-sm font-medium">Cart is empty</p>
-                <p className="text-xs text-gray-500">Select items from the catalog</p>
+                <p className="text-sm font-medium">{t('POS.cartIsEmpty')}</p>
+                <p className="text-xs text-gray-500">{t('POS.selectItemsFromTheCatalog')}</p>
               </div>
             ) : (
               cart.map((item) => (
@@ -1368,7 +1360,7 @@ export default function POSPage() {
                     type="button"
                     onClick={() => removeFromCart(item.product.id)}
                     className="p-1 text-gray-500 hover:text-red-500"
-                    title={locale === 'am-ET' ? t('common.delete') : 'Remove item'}
+                    title={t('POS.removeItem')}
                   >
                     <Trash2 size={13} />
                   </button>
@@ -1379,12 +1371,12 @@ export default function POSPage() {
 
           <div className="space-y-2.5 border-t border-gray-200 bg-gray-50/50 p-4 dark:border-gray-700 dark:bg-gray-800/50">
             <div className="flex justify-between text-xs text-gray-600 dark:text-gray-500">
-              <span>Subtotal</span>
+              <span>{t('POS.subtotal')}</span>
               <span className="font-medium text-gray-900 dark:text-gray-100">{formatCurrency(subtotal)}</span>
             </div>
 
             <div className="flex items-center justify-between text-xs">
-              <span className="text-gray-600 dark:text-gray-500">Discount (%)</span>
+              <span className="text-gray-600 dark:text-gray-500">{t('POS.discount2')}</span>
               <div className="flex items-center gap-1">
                 {[0, 5, 10, 15].map((discount) => {
                   const exceedsLimit = discount > maxDiscountPercent;
@@ -1393,7 +1385,7 @@ export default function POSPage() {
                       key={discount}
                       type="button"
                       disabled={exceedsLimit}
-                      title={exceedsLimit ? `Exceeds authorized discount limit (${maxDiscountPercent}%)` : undefined}
+                      title={exceedsLimit ? t('POS.exceedsDiscountLimit', { max: maxDiscountPercent }) : undefined}
                       onClick={() => setDiscountPercent(discount)}
                       className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                         exceedsLimit
@@ -1413,21 +1405,21 @@ export default function POSPage() {
             <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-500">
               <span>
                 {context?.taxEnabled
-                  ? `VAT (${Math.round(taxRate * 100)}%)`
-                  : "VAT disabled by organization"}
+                  ? t('POS.vatRate', { rate: Math.round(taxRate * 100) })
+                  : t('POS.vatDisabled')}
               </span>
               <span className="font-medium">{formatCurrency(taxAmount)}</span>
             </div>
 
             <div className="flex items-baseline justify-between border-t border-gray-200 pt-2 dark:border-gray-700">
-              <span className="text-sm font-bold text-gray-900 dark:text-gray-100">Payable Total</span>
+              <span className="text-sm font-bold text-gray-900 dark:text-gray-100">{t('POS.payableTotal')}</span>
               <span className="text-xl font-extrabold text-blue-600 dark:text-blue-400">
                 {formatCurrency(total)}
               </span>
             </div>
 
             <div className="grid grid-cols-3 gap-1.5 pt-1">
-              {([{ id: "cash", label: "Cash", icon: Banknote }, { id: "bank", label: "Bank", icon: CreditCard }, ...(chapaEnabled && canCreatePayment ? [{ id: "chapa", label: "Chapa", icon: CreditCard }] : [])] as Array<{ id: PaymentMethod; label: string; icon: typeof Banknote }>).map((method) => {
+              {([{ id: "cash", label: t('POS.cash'), icon: Banknote }, { id: "bank", label: t('POS.bank'), icon: CreditCard }, ...(chapaEnabled && canCreatePayment ? [{ id: "chapa", label: "Chapa", icon: CreditCard }] : [])] as Array<{ id: PaymentMethod; label: string; icon: typeof Banknote }>).map((method) => {
                 const Icon = method.icon;
                 return (
                   <button
@@ -1453,14 +1445,14 @@ export default function POSPage() {
                   type="number"
                   min="0"
                   step="0.01"
-                  placeholder="Cash given (ETB)"
+                  placeholder={t('POS.cashGivenEtb')}
                   value={tenderedAmount}
                   onChange={(event) => setTenderedAmount(event.target.value)}
                   className="h-8 text-xs"
                 />
                 {tendered >= total && total > 0 && (
                   <div className="whitespace-nowrap text-right">
-                    <span className="block text-[10px] text-gray-500">Change:</span>
+                    <span className="block text-[10px] text-gray-500">{t('POS.change')}</span>
                     <span className="text-xs font-bold text-emerald-600">{formatCurrency(change)}</span>
                   </div>
                 )}
@@ -1470,35 +1462,34 @@ export default function POSPage() {
             {paymentMethod === "chapa" && (
               <div className="space-y-2 pt-1" data-testid="chapa-customer-details">
                 <p className="text-[11px] text-gray-600 dark:text-gray-300">
-                  Chapa hosted checkout · {formatCurrency(total)} · {context?.currency ?? "ETB"}
+                  {t('POS.chapaHostedCheckout')} {formatCurrency(total)} · {context?.currency ?? "ETB"}
                 </p>
                 <Input
                   type="text"
-                  placeholder="Customer name"
-                  aria-label="Chapa customer name"
+                  placeholder={t('POS.customerName')}
+                  aria-label={t('POS.chapaCustomerName')}
                   value={customerName}
                   onChange={(event) => setCustomerName(event.target.value)}
                   className="h-8 text-xs"
                 />
                 <Input
                   type="tel"
-                  placeholder="Customer phone (09XXXXXXXX or 07XXXXXXXX)"
-                  aria-label="Chapa customer phone"
+                  placeholder={t('POS.customerPhone09xxxxxxxxOr07xxxxxxxx')}
+                  aria-label={t('POS.chapaCustomerPhone')}
                   value={chapaPhone}
                   onChange={(event) => setChapaPhone(event.target.value)}
                   className="h-8 text-xs"
                 />
                 <Input
                   type="email"
-                  placeholder="Customer email (optional)"
-                  aria-label="Chapa customer email"
+                  placeholder={t('POS.customerEmailOptional')}
+                  aria-label={t('POS.chapaCustomerEmail')}
                   value={chapaEmail}
                   onChange={(event) => setChapaEmail(event.target.value)}
                   className="h-8 text-xs"
                 />
                 <p className="text-[10px] text-gray-500">
-                  Continue to Chapa to pay from customer mobile/bank; verified funds settle automatically to your configured Chapa merchant account.
-                </p>
+                  {t('POS.continueToChapaToPay')} </p>
               </div>
             )}
 
@@ -1511,14 +1502,14 @@ export default function POSPage() {
             >
               <CheckCircle size={16} />
               {submitting
-                ? "Completing Sale..."
+                ? t('POS.completingSale')
                 : !canCreateSale
-                  ? "Permission Required (SALE_CREATE)"
+                  ? t('POS.permissionRequiredSaleCreate')
                   : contextError
-                    ? "POS Context Unavailable"
+                    ? t('POS.posContextUnavailable')
                     : paymentMethod === "chapa" && pendingChapa?.status === "PENDING" && !pendingChapa.txRef && !pendingChapa.checkoutUrl
-                      ? "Resolve Chapa Checkout"
-                    : `Complete Sale (${formatCurrency(total)})`}
+                      ? t('POS.resolveChapaCheckout')
+                    : t('POS.completeSaleAmount', { amount: formatCurrency(total) })}
             </Button>
           </div>
         </div>
@@ -1527,36 +1518,36 @@ export default function POSPage() {
       <Modal
         open={Boolean(receiptOrder)}
         onClose={() => setReceiptOrder(null)}
-        title="Saved Sales Order"
+        title={t('POS.savedSalesOrder')}
         size="md"
       >
         {receiptOrder && (
           <div className="space-y-4 font-mono text-xs">
             <div className="space-y-1 border-b pb-3 text-center">
-              <h2 className="font-sans text-base font-bold">StockFlow Trading PLC</h2>
-              <p className="text-gray-500">{receiptOrder.organizationName ?? "Organization"}</p>
-              <p className="text-gray-500">Ref: {receiptOrder.reference}</p>
-              <p className="text-gray-500">{new Date(receiptOrder.date).toLocaleString()}</p>
+              <h2 className="font-sans text-base font-bold">{t('POS.stockflowTradingPlc')}</h2>
+              <p className="text-gray-500">{receiptOrder.organizationName ?? t('POS.organizationFallback')}</p>
+              <p className="text-gray-500">{t('POS.ref')} {receiptOrder.reference}</p>
+              <p className="text-gray-500">{formatDate(receiptOrder.date, { dateStyle: 'medium', timeStyle: 'short' })}</p>
             </div>
             <div className="space-y-1">
               <div className="flex justify-between">
-                <span className="text-gray-500">Selling Branch:</span>
+                <span className="text-gray-500">{t('POS.sellingBranch')}</span>
                 <span className="font-sans font-bold">{receiptOrder.branchName ?? "—"}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Selling Warehouse:</span>
+                <span className="text-gray-500">{t('POS.sellingWarehouse')}</span>
                 <span className="font-sans font-bold">{receiptOrder.warehouseName ?? "—"}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Cashier:</span>
+                <span className="text-gray-500">{t('POS.cashier')}</span>
                 <span className="font-sans font-bold">{receiptOrder.cashierName ?? "—"}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Customer:</span>
+                <span className="text-gray-500">{t('POS.customer2')}</span>
                 <span className="font-sans font-bold">{receiptOrder.customerName}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Payment:</span>
+                <span className="text-gray-500">{t('POS.payment')}</span>
                 <span className="font-bold uppercase">
                   {receiptOrder.paymentMethod} ({receiptOrder.paymentStatus ?? "PAID"})
                 </span>
@@ -1574,30 +1565,29 @@ export default function POSPage() {
             </div>
             <div className="space-y-1 pt-1">
               <div className="flex justify-between text-gray-600">
-                <span>Subtotal:</span><span>{formatCurrency(receiptOrder.subtotal)}</span>
+                <span>{t('sales.subtotal')}</span><span>{formatCurrency(receiptOrder.subtotal)}</span>
               </div>
               {receiptOrder.discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600">
-                  <span>Discount:</span><span>-{formatCurrency(receiptOrder.discountAmount)}</span>
+                  <span>{t('sales.discount')}</span><span>-{formatCurrency(receiptOrder.discountAmount)}</span>
                 </div>
               )}
               {receiptOrder.taxAmount > 0 && (
                 <div className="flex justify-between text-gray-600">
-                  <span>VAT:</span><span>{formatCurrency(receiptOrder.taxAmount)}</span>
+                  <span>{t('POS.vat')}</span><span>{formatCurrency(receiptOrder.taxAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between border-t pt-1 font-sans text-sm font-bold">
-                <span>TOTAL:</span><span>{formatCurrency(receiptOrder.total)}</span>
+                <span>{t('POS.total2')}</span><span>{formatCurrency(receiptOrder.total)}</span>
               </div>
               {receiptOrder.paymentMethod === "cash" && receiptOrder.change > 0 && (
                 <div className="flex justify-between pt-1 text-emerald-600">
-                  <span>Change Given:</span><span>{formatCurrency(receiptOrder.change)}</span>
+                  <span>{t('POS.changeGiven')}</span><span>{formatCurrency(receiptOrder.change)}</span>
                 </div>
               )}
             </div>
             <div className="border-t pt-4 text-center font-sans text-[11px] text-gray-500">
-              Thank you for your business!
-            </div>
+              {t('POS.thankYouForYourBusiness')} </div>
             <div className="flex gap-2 pt-2 font-sans">
               {receiptOrder.id != null && (
                 <Button
@@ -1611,15 +1601,12 @@ export default function POSPage() {
                     router.push(`/sales/${receiptOrder.id}`);
                   }}
                 >
-                  View Order
-                </Button>
+                  {t('POS.viewOrder')} </Button>
               )}
               <Button variant="outline" className="flex-1" onClick={() => window.print()}>
-                Print Receipt
-              </Button>
+                {t('POS.printReceipt')} </Button>
               <Button className="flex-1" onClick={() => setReceiptOrder(null)}>
-                New Transaction
-              </Button>
+                {t('POS.newTransaction')} </Button>
             </div>
           </div>
         )}

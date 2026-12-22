@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PieChart, TrendingDown, TrendingUp, DollarSign } from 'lucide-react';
@@ -37,6 +38,7 @@ import { useState } from 'react';
  * reason.
  */
 export default function ProfitLossPage() {
+  const { t } = useLocale();
   const [range, setRange] = useState<DateRange>(() => lastCalendarMonth());
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -58,7 +60,7 @@ export default function ProfitLossPage() {
     const forbidden = status === 403;
     return (
       <div className="space-y-6">
-        <PageHeader title="Profit & Loss" />
+        <PageHeader title={t('navigation.profitLoss')} />
         <div
           role="alert"
           className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
@@ -79,8 +81,7 @@ export default function ProfitLossPage() {
               onClick={() => refetch()}
               className="mt-2 text-xs font-medium hover:underline"
             >
-              Try again
-            </button>
+              {t('dashboard.tryAgain')} </button>
           )}
         </div>
       </div>
@@ -90,8 +91,8 @@ export default function ProfitLossPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Profit & Loss"
-        subtitle="Calculated from validated records: cost of goods frozen at the point of sale, approved expenses only"
+        title={t('navigation.profitLoss')}
+        subtitle={t('finance.calculatedFromValidatedRecordsCost')}
       />
 
       <DateRangeFilter value={range} onChange={setRange} />
@@ -107,21 +108,21 @@ export default function ProfitLossPage() {
         ) : (
           <>
             <StatCard
-              title="Net Sales"
+              title={t('accounting.netSales')}
               value={formatCurrency(Number(summary.netSales))}
               changeLabel={`${formatCurrency(Number(summary.grossSales))} before returns`}
               color="blue"
               icon={<DollarSign size={20} />}
             />
             <StatCard
-              title="Cost of Goods Sold"
+              title={t('accounting.costOfGoodsSold')}
               value={formatCurrency(Number(summary.costOfGoodsSold))}
               changeLabel="cost recorded at the time of sale"
               color="amber"
               icon={<TrendingDown size={20} />}
             />
             <StatCard
-              title="Gross Profit"
+              title={t('accounting.grossProfit')}
               value={formatCurrency(Number(summary.grossProfit))}
               change={Number(summary.grossMarginPercent)}
               changeLabel="gross margin"
@@ -129,7 +130,7 @@ export default function ProfitLossPage() {
               icon={<TrendingUp size={20} />}
             />
             <StatCard
-              title="Net Profit"
+              title={t('accounting.netProfit')}
               value={formatCurrency(Number(summary.netProfit))}
               change={Number(summary.netMarginPercent)}
               changeLabel="net margin"
@@ -142,10 +143,9 @@ export default function ProfitLossPage() {
 
       {summary?.insufficientData && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
-          <p className="font-medium">Very little trading in this period</p>
+          <p className="font-medium">{t('finance.veryLittleTradingInThis')}</p>
           <p className="mt-1">
-            The arithmetic is correct but rests on too few transactions to mean
-            much; percentages will swing on a single sale. {String(summary.basis)}
+            {t('finance.theArithmeticIsCorrectBut')} {String(summary.basis)}
           </p>
         </div>
       )}
@@ -153,8 +153,7 @@ export default function ProfitLossPage() {
       <Card>
         <div className="px-5 py-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/50 flex items-center justify-between">
           <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-            Statement of Operations
-          </h3>
+            {t('finance.statementOfOperations')} </h3>
           <span className="text-xs text-gray-500">
             {data
               ? `${formatDate(String(data.from))} – ${formatDate(String(data.to))}`
@@ -205,7 +204,7 @@ export default function ProfitLossPage() {
                     </span>
                     {line.previous !== undefined && line.previous !== null && (
                       <span className="block text-xs font-normal text-gray-500">
-                        was {formatCurrency(Number(line.previous))}
+                        {t('finance.was')} {formatCurrency(Number(line.previous))}
                       </span>
                     )}
                   </div>
@@ -215,9 +214,7 @@ export default function ProfitLossPage() {
 
             {statement.length === 0 && (
               <p className="px-5 py-10 text-center text-sm text-gray-500">
-                Nothing was traded in this period, so there is nothing to report.
-                This is an empty answer, not a missing one.
-              </p>
+                {t('finance.nothingWasTradedInThis')} </p>
             )}
           </div>
         )}
@@ -227,36 +224,34 @@ export default function ProfitLossPage() {
         <Card>
           <div className="px-5 py-3 border-b border-gray-200 dark:border-gray-700">
             <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-              Not part of the result
-            </h3>
+              {t('finance.notPartOfTheResult')} </h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              Figures that are easy to mistake for income, profit or liability.
-            </p>
+              {t('finance.figuresThatAreEasyTo')} </p>
           </div>
           <CardContent className="pt-4">
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
               <MemoTerm
-                label="Sales tax collected"
+                label={t('finance.salesTaxCollected')}
                 value={Number(memo.taxCollected ?? 0)}
                 note="Held on behalf of the tax authority, not income."
               />
               <MemoTerm
-                label="Cash actually received"
+                label={t('finance.cashActuallyReceived')}
                 value={Number(memo.cashReceived ?? 0)}
                 note="Payments recorded. Sales that are invoiced but unpaid are not cash."
               />
               <MemoTerm
-                label="Invoiced but not yet paid"
+                label={t('finance.invoicedButNotYetPaid')}
                 value={Number(memo.cashNotYetCollected ?? 0)}
                 note="Revenue that has been recognised but not collected."
               />
               <MemoTerm
-                label="Owed by customers"
+                label={t('finance.owedByCustomers')}
                 value={Number(memo.accountsReceivable ?? 0)}
                 note="A balance, not a loss and not income."
               />
               <MemoTerm
-                label="Owed to suppliers"
+                label={t('finance.owedToSuppliers')}
                 value={Number(memo.accountsPayable ?? 0)}
                 note="A liability for goods already received."
               />

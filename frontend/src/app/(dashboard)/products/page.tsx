@@ -18,7 +18,7 @@ import { warehousesApi, type Warehouse } from '@/lib/api/warehousesApi';
 import { useLocale } from '@/i18n';
 
 export default function ProductsPage() {
-  const { t, formatCurrency: formatLocalizedCurrency } = useLocale();
+  const { t, formatCurrency: formatLocalizedCurrency, formatNumber } = useLocale();
   const { data: products = [], isLoading, error, refetch } = useProducts();
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();
@@ -110,15 +110,15 @@ export default function ProductsPage() {
     if (!categoryId) {
       // The categories themselves may have failed to load, in which case the
       // list is empty and "select a category" is the wrong thing to say.
-      toast('error', 'Validation Error',
+      toast('error', t('validation.validationError'),
         categoriesFailed
-          ? 'The category list could not be loaded. Reload the page and try again.'
-          : 'Please select a category');
+          ? t('products.categoriesLoadFailed')
+          : t('products.selectCategoryRequired'));
       return;
     }
     const openingQuantity = Number(initialQuantity);
     if (!Number.isFinite(openingQuantity) || openingQuantity < 0) {
-      toast('error', 'Validation Error', 'Opening quantity cannot be negative');
+      toast('error', t('validation.validationError'), t('products.openingQtyNegative'));
       return;
     }
 
@@ -144,17 +144,17 @@ export default function ProductsPage() {
     try {
       if (editing) {
         await updateProduct.mutateAsync({ id: String(editing.id), data: payload });
-        toast('success', 'Product updated successfully');
+        toast('success', t('products.productUpdated'));
       } else {
         await createProduct.mutateAsync(payload);
         toast('success',
           openingQuantity > 0
-            ? `Product created with ${openingQuantity} unit${openingQuantity === 1 ? '' : 's'} in stock`
-            : 'Product created successfully');
+            ? t('products.productCreatedWithStock', { count: openingQuantity })
+            : t('products.productCreated'));
       }
       setModalOpen(false);
     } catch (err: any) {
-      toast('error', 'Operation failed', err.message || 'Please try again');
+      toast('error', t('errors.operationFailed'), err.message || t('errors.tryAgain'));
     } finally {
       setSaving(false);
     }
@@ -164,9 +164,9 @@ export default function ProductsPage() {
     if (!deleteTarget) return;
     try {
       await deleteProduct.mutateAsync(String(deleteTarget.id));
-      toast('success', 'Product deleted');
+      toast('success', t('products.productDeleted'));
     } catch {
-      toast('error', 'Delete failed');
+      toast('error', t('errors.deleteFailed'));
     } finally {
       setDeleteTarget(null);
     }
@@ -195,7 +195,7 @@ export default function ProductsPage() {
         const reorder = row.reorderLevel != null ? Number(row.reorderLevel) : null;
         if (qty <= 0) return <Badge variant="danger">{t('products.outOfStock')}</Badge>;
         if (reorder !== null && qty <= reorder) return <Badge variant="warning">{t('products.lowStock')}</Badge>;
-        return <Badge variant="success">{qty} on hand</Badge>;
+        return <Badge variant="success">{t('products.onHandCount', { count: formatNumber(qty) })}</Badge>;
       },
     },
     { key: 'active', label: t('common.status'), render: v => <Badge variant={v ? 'success' : 'default'}>{v ? t('common.active') : t('common.inactive')}</Badge> },
@@ -224,7 +224,7 @@ export default function ProductsPage() {
             <button
               type="button"
               title={t('common.edit')}
-              aria-label={`Edit ${(row as unknown as Product).name ?? 'product'}`}
+              aria-label={t('products.editProductAria', { name: (row as unknown as Product).name ?? t('products.product') })}
               onClick={() => openEdit(row as unknown as Product)}
               className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 hover:text-blue-600 transition-colors"
             >
@@ -233,7 +233,7 @@ export default function ProductsPage() {
             <button
               type="button"
               title={t('common.delete')}
-              aria-label={`Delete ${(row as unknown as Product).name ?? 'product'}`}
+              aria-label={t('products.deleteProductAria', { name: (row as unknown as Product).name ?? t('products.product') })}
               onClick={() => setDeleteTarget(row as unknown as Product)}
               className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 hover:text-red-600 transition-colors"
             >
@@ -243,23 +243,23 @@ export default function ProductsPage() {
         )}
       />
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Product' : 'Add New Product'} size="lg">
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? t('products.editProduct') : t('products.addNewProduct')} size="lg">
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
-            <Input label="Product Name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Basmati Rice 25kg" required />
-            <Input label="SKU" value={sku} onChange={e => setSku(e.target.value)} placeholder="e.g. RICE-BAS-25" required />
+            <Input label={t('products.productName')} value={name} onChange={e => setName(e.target.value)} placeholder={t('products.productNamePlaceholder')} required />
+            <Input label={t('products.sku')} value={sku} onChange={e => setSku(e.target.value)} placeholder={t('products.skuPlaceholder')} required />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <Select label="Category" options={[{ value: '', label: 'Select Category' }, ...categories.map((c: any) => ({ value: String(c.id), label: c.name }))]} value={categoryId} onChange={e => setCategoryId(e.target.value)} required />
-            <Input label="Barcode (Optional)" value={barcode} onChange={e => setBarcode(e.target.value)} placeholder="Scan barcode" />
+            <Select label={t('products.category')} options={[{ value: '', label: t('products.selectCategory') }, ...categories.map((c: any) => ({ value: String(c.id), label: c.name }))]} value={categoryId} onChange={e => setCategoryId(e.target.value)} required />
+            <Input label={t('products.barcodeOptional')} value={barcode} onChange={e => setBarcode(e.target.value)} placeholder={t('products.scanBarcode')} />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <Input label="Purchase Price (ETB)" type="number" value={purchasePrice} onChange={e => setPurchasePrice(e.target.value)} required />
-            <Input label="Selling Price (ETB)" type="number" value={sellingPrice} onChange={e => setSellingPrice(e.target.value)} required />
+            <Input label={t('products.purchasePriceLabel')} type="number" value={purchasePrice} onChange={e => setPurchasePrice(e.target.value)} required />
+            <Input label={t('products.sellingPriceLabel')} type="number" value={sellingPrice} onChange={e => setSellingPrice(e.target.value)} required />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <Input
-  label={editing ? 'Quantity on Hand' : 'Opening Quantity (Initial Stock)'}
+  label={editing ? t('products.quantityOnHand') : t('products.openingQuantityLabel')}
   type="number"
   min="0"
   step="1"
@@ -267,11 +267,11 @@ export default function ProductsPage() {
   onChange={e => setInitialQuantity(e.target.value)}
   disabled={!!editing}
   hint={editing
-    ? 'Stock moves through stock movements (receive, adjust, count) — not by editing the product.'
-    : 'Stock on hand from day one. Saved as quantity on hand and recorded as an opening movement.'}
+    ? t('products.quantityEditHint')
+    : t('products.openingQuantityHint')}
  />
- <Input label="Reorder Level" type="number" value={reorderLevel} onChange={e => setReorderLevel(e.target.value)} />
-            <Select label="Status" options={[{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }]} value={active} onChange={e => setActive(e.target.value)} required />
+ <Input label={t('products.reorderLevel')} type="number" value={reorderLevel} onChange={e => setReorderLevel(e.target.value)} />
+            <Select label={t('common.status')} options={[{ value: 'true', label: t('common.active') }, { value: 'false', label: t('common.inactive') }]} value={active} onChange={e => setActive(e.target.value)} required />
           </div>
 
           {/*
@@ -281,22 +281,22 @@ export default function ProductsPage() {
           */}
           {!editing && warehouses.length > 1 && (
             <Select
-              label="Opening Stock Warehouse"
+              label={t('products.openingStockWarehouse')}
               options={[
-                { value: '', label: 'Choose a warehouse…' },
+                { value: '', label: t('products.chooseWarehouse') },
                 ...warehouses.map((w) => ({ value: String(w.id), label: w.name })),
               ]}
               value={openingWarehouseId === null ? '' : String(openingWarehouseId)}
               onChange={(e) =>
                 setOpeningWarehouseId(e.target.value ? Number(e.target.value) : null)
               }
-              hint="Without this the opening stock is recorded with no location, and no till will be able to sell it."
+              hint={t('products.openingWarehouseHint')}
             />
           )}
           
           <div className="flex justify-end gap-3 pt-2">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save Product'}</Button>
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>{t('common.cancel')}</Button>
+            <Button type="submit" disabled={saving}>{saving ? t('common.saving') : t('products.saveProduct')}</Button>
           </div>
         </form>
       </Modal>
@@ -306,7 +306,7 @@ export default function ProductsPage() {
         onClose={() => setDeleteTarget(null)} 
         onConfirm={confirmDelete} 
         title={t('common.delete')}
-        message="Are you sure you want to delete this product?"
+        message={t('products.deleteConfirmMessage')}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useCallback, useEffect, useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
@@ -12,6 +13,7 @@ import { accountingApi, AgingReport, CreditNoteRow } from '@/lib/api/accountingA
 import { formatCurrency } from '@/lib/utils';
 
 export default function AgingAndCreditNotesPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
   const [arAging, setArAging] = useState<AgingReport | null>(null);
   const [apAging, setApAging] = useState<AgingReport | null>(null);
@@ -65,44 +67,44 @@ export default function AgingAndCreditNotesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="AR / AP Aging & Credit Notes" subtitle="Subledger aging buckets (0-30, 31-60, 61-90, 90+ days) and GL-integrated credit notes" />
+      <PageHeader title={t('accounting.arApAgingCreditNotes')} subtitle={t('accounting.subledgerAgingBuckets030')} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <AgingCard title="Accounts Receivable Aging" report={arAging} />
-        <AgingCard title="Accounts Payable Aging" report={apAging} />
+        <AgingCard title={t('accounting.accountsReceivableAging')} report={arAging} />
+        <AgingCard title={t('accounting.accountsPayableAging')} report={apAging} />
       </div>
 
       <Card>
-        <CardHeader><h3 className="font-semibold">Issue Customer / Supplier Credit Note</h3></CardHeader>
+        <CardHeader><h3 className="font-semibold">{t('accounting.issueCustomerSupplierCreditNote')}</h3></CardHeader>
         <CardContent>
           <form onSubmit={(e) => void handleIssue(e)} className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
             <Select
-              label="Note Type"
+              label={t('accounting.noteType')}
               value={noteType}
               onChange={(e) => setNoteType(e.target.value as 'CUSTOMER' | 'SUPPLIER')}
               options={[
-                { label: 'Customer Credit Note', value: 'CUSTOMER' },
-                { label: 'Supplier Credit Note', value: 'SUPPLIER' },
+                { label: t('accounting.customerCreditNote'), value: 'CUSTOMER' },
+                { label: t('accounting.supplierCreditNote'), value: 'SUPPLIER' },
               ]}
             />
             <Input label={noteType === 'CUSTOMER' ? 'Customer ID' : 'Supplier ID'} type="number" value={partnerId} onChange={(e) => setPartnerId(e.target.value)} required />
-            <Input label="Amount (ETB)" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required />
-            <Input label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} required />
-            <Button type="submit">Issue Credit Note</Button>
+            <Input label={t('accounting.amountEtb')} type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+            <Input label={t('accounting.reason')} value={reason} onChange={(e) => setReason(e.target.value)} required />
+            <Button type="submit">{t('accounting.issueCreditNote')}</Button>
           </form>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader><h3 className="font-semibold">Credit Notes ({creditNotes.length})</h3></CardHeader>
+        <CardHeader><h3 className="font-semibold">{t('accounting.creditNotes')}{creditNotes.length})</h3></CardHeader>
         <CardContent>
           {creditNotes.length === 0 ? (
-            <p className="text-sm text-gray-500">No credit notes issued yet.</p>
+            <p className="text-sm text-gray-500">{t('accounting.noCreditNotesIssuedYet')}</p>
           ) : (
             <table className="w-full text-sm text-left">
               <thead>
                 <tr className="border-b text-xs uppercase text-gray-500">
-                  <th className="py-2">Number</th><th className="py-2">Type</th><th className="py-2">Partner</th><th className="py-2">Amount</th><th className="py-2">Applied</th><th className="py-2">Status</th>
+                  <th className="py-2">{t('authentication.passwordNumber')}</th><th className="py-2">{t('accounting.type')}</th><th className="py-2">{t('accounting.partner')}</th><th className="py-2">{t('common.amount')}</th><th className="py-2">{t('accounting.applied')}</th><th className="py-2">{t('common.status')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y dark:divide-gray-800">
@@ -126,21 +128,22 @@ export default function AgingAndCreditNotesPage() {
 }
 
 function AgingCard({ title, report }: { title: string; report: AgingReport | null }) {
+  const { t } = useLocale();
   return (
     <Card>
       <CardHeader>
         <h3 className="font-semibold">{title}</h3>
-        {report && <p className="text-xs text-gray-500">Total Outstanding: {formatCurrency(Number(report.grandTotalOutstanding))}</p>}
+        {report && <p className="text-xs text-gray-500">{t('accounting.totalOutstanding')} {formatCurrency(Number(report.grandTotalOutstanding))}</p>}
       </CardHeader>
       <CardContent>
         {!report || report.rows.length === 0 ? (
-          <p className="text-sm text-gray-500">No open balances.</p>
+          <p className="text-sm text-gray-500">{t('accounting.noOpenBalances')}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b uppercase text-gray-500">
-                  <th className="py-2">Partner</th><th className="py-2 text-right">0-30d</th><th className="py-2 text-right">31-60d</th><th className="py-2 text-right">61-90d</th><th className="py-2 text-right">90+d</th><th className="py-2 text-right">Total</th>
+                  <th className="py-2">{t('accounting.partner')}</th><th className="py-2 text-right">0-30d</th><th className="py-2 text-right">31-60d</th><th className="py-2 text-right">61-90d</th><th className="py-2 text-right">90+d</th><th className="py-2 text-right">{t('POS.total')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y dark:divide-gray-800">

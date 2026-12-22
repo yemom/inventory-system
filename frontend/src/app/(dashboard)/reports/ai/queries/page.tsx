@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -27,6 +28,7 @@ import { formatDateTime } from '@/lib/utils';
 const PAGE_SIZE = 25;
 
 export default function AssistantQueryLogPage() {
+  const { t, formatNumber } = useLocale();
   const { hasPermission } = useAuth();
   const permitted = hasPermission('AI_QUERY_LOG_VIEW');
   const [page, setPage] = useState(0);
@@ -42,8 +44,7 @@ export default function AssistantQueryLogPage() {
     return (
       <Card>
         <CardContent className="py-8 text-center text-sm text-gray-500">
-          The assistant query log requires the query-log permission.
-        </CardContent>
+          {t('intelligence.theAssistantQueryLogRequires')} </CardContent>
       </Card>
     );
   }
@@ -60,19 +61,16 @@ export default function AssistantQueryLogPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Assistant Queries"
-        subtitle="Every question asked of the assistant, what it resolved to, and whether it was answered"
+        title={t('navigation.assistantQueries')}
+        subtitle={t('intelligence.everyQuestionAskedOfThe')}
       />
 
       {error ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-gray-500">
-            The query log could not be loaded. That is a failure to reach the
-            server, not an absence of queries.
-            <div className="mt-3">
+            {t('intelligence.theQueryLogCouldNot')} <div className="mt-3">
               <Button variant="outline" size="sm" onClick={() => refetch()}>
-                Try again
-              </Button>
+                {t('dashboard.tryAgain')} </Button>
             </div>
           </CardContent>
         </Card>
@@ -81,9 +79,7 @@ export default function AssistantQueryLogPage() {
       ) : (data?.entries ?? []).length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-gray-500">
-            Nothing has been asked yet. This is an empty answer, not a missing
-            one.
-          </CardContent>
+            {t('intelligence.nothingHasBeenAskedYet')} </CardContent>
         </Card>
       ) : (
         <>
@@ -146,9 +142,8 @@ export default function AssistantQueryLogPage() {
           {(data?.totalPages ?? 0) > 1 && (
             <div className="flex items-center justify-between">
               <p className="text-xs text-gray-500">
-                Page {page + 1} of {data?.totalPages} ·{' '}
-                {(data?.total ?? 0).toLocaleString()} queries
-              </p>
+                {t('intelligence.page')} {page + 1} {t('purchases.of')} {data?.totalPages} ·{' '}
+                {formatNumber(data?.total ?? 0)} {t('intelligence.queries')} </p>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
@@ -156,15 +151,14 @@ export default function AssistantQueryLogPage() {
                   disabled={page === 0}
                   onClick={() => setPage((p) => p - 1)}
                 >
-                  <ChevronLeft size={14} /> Previous
-                </Button>
+                  <ChevronLeft size={14} /> {t('intelligence.previous')} </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   disabled={page + 1 >= (data?.totalPages ?? 0)}
                   onClick={() => setPage((p) => p + 1)}
                 >
-                  Next <ChevronRight size={14} />
+                  {t('intelligence.next')} <ChevronRight size={14} />
                 </Button>
               </div>
             </div>

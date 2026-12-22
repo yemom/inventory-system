@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from '@/i18n';
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -44,6 +45,7 @@ function clearPendingPosCheckout() {
  * and perform bounded background refreshes while PENDING; retry is explicit.
  */
 export default function ChapaReturnPage() {
+  const { t } = useLocale();
   const searchParams = useSearchParams();
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const verifiedOnce = useRef(false);
@@ -120,55 +122,53 @@ export default function ChapaReturnPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Chapa payment" subtitle="Verified result from StockFlow" />
+      <PageHeader title={t('finance.chapaPayment')} subtitle={t('finance.verifiedResultFromStockflow')} />
 
       <Card>
         <CardContent className="p-6">
           {phase.kind === "loading" && (
             <div className="flex items-center gap-3 text-gray-500" role="status" aria-live="polite">
               <Loader2 className="animate-spin" size={22} />
-              <span>Verifying payment with Chapa…</span>
+              <span>{t('finance.verifyingPaymentWithChapa')}</span>
             </div>
           )}
 
           {phase.kind === "no_reference" && (
-            <Notice icon={<AlertTriangle className="text-amber-500" />} title="No transaction reference">
+            <Notice icon={<AlertTriangle className="text-amber-500" />} title={t('finance.noTransactionReference')}>
               <p className="text-sm text-gray-600">
-                We couldn't find a transaction reference in the return URL. If you completed a payment,
-                check the payment ledger; otherwise return to the sale and try again.
-              </p>
+                {t('finance.weCouldntFindATransaction')} </p>
             </Notice>
           )}
 
           {phase.kind === "verified" && (
             phase.result.reconciliationRequired ? (
-              <Notice icon={<AlertTriangle className="text-amber-500" size={28} />} title="Payment received — reconciliation required">
-                <Badge variant="warning">RECONCILIATION REQUIRED</Badge>
+              <Notice icon={<AlertTriangle className="text-amber-500" size={28} />} title={t('finance.paymentReceivedReconciliationRequired')}>
+                <Badge variant="warning">{t('finance.reconciliationRequired')}</Badge>
                 <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
                   {phase.result.reconciliationNote ??
                     "Payment was verified after the stock reservation expired and required stock was no longer available. Do not dispense goods; issue a refund or resolve manually."}
                 </p>
                 <dl className="mt-3 grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
-                  <Row label="Amount captured" value={formatCurrency(Number(phase.result.amount ?? 0))} />
-                  <Row label="Currency" value={phase.result.currency ?? "ETB"} />
-                  <Row label="Transaction reference" value={phase.result.txRef} />
-                  <Row label="Sale payment status" value={phase.result.salePaymentStatus ?? "—"} />
+                  <Row label={t('finance.amountCaptured')} value={formatCurrency(Number(phase.result.amount ?? 0))} />
+                  <Row label={t('finance.currency')} value={phase.result.currency ?? "ETB"} />
+                  <Row label={t('finance.transactionReference')} value={phase.result.txRef} />
+                  <Row label={t('finance.salePaymentStatus')} value={phase.result.salePaymentStatus ?? "—"} />
                 </dl>
               </Notice>
             ) : (
-              <Notice icon={<CheckCircle className="text-emerald-500" size={28} />} title="Payment verified">
-                <Badge variant="success">COMPLETED</Badge>
+              <Notice icon={<CheckCircle className="text-emerald-500" size={28} />} title={t('finance.paymentVerified')}>
+                <Badge variant="success">{t('finance.completed')}</Badge>
                 <dl className="mt-3 grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
-                  <Row label="Amount" value={formatCurrency(Number(phase.result.amount ?? 0))} />
-                  <Row label="Currency" value={phase.result.currency ?? "ETB"} />
-                  <Row label="Transaction reference" value={phase.result.txRef} />
-                  <Row label="Sale payment status" value={phase.result.salePaymentStatus ?? "—"} />
+                  <Row label={t('common.amount')} value={formatCurrency(Number(phase.result.amount ?? 0))} />
+                  <Row label={t('finance.currency')} value={phase.result.currency ?? "ETB"} />
+                  <Row label={t('finance.transactionReference')} value={phase.result.txRef} />
+                  <Row label={t('finance.salePaymentStatus')} value={phase.result.salePaymentStatus ?? "—"} />
                   <Row
-                    label="Amount paid"
+                    label={t('finance.amountPaid')}
                     value={formatCurrency(Number(phase.result.saleAmountPaid ?? 0))}
                   />
                   <Row
-                    label="Outstanding"
+                    label={t('finance.outstanding')}
                     value={formatCurrency(Number(phase.result.saleOutstanding ?? 0))}
                   />
                 </dl>
@@ -177,43 +177,39 @@ export default function ChapaReturnPage() {
           )}
 
           {phase.kind === "pending" && (
-            <Notice icon={<Clock className="text-blue-500" size={28} />} title="Payment pending">
-              <Badge variant="info">PENDING</Badge>
+            <Notice icon={<Clock className="text-blue-500" size={28} />} title={t('finance.paymentPending')}>
+              <Badge variant="info">{t('finance.pending')}</Badge>
               <p className="mt-2 text-sm text-gray-600">
-                {phase.message ?? "The payment hasn't completed yet."} No payment has been recorded.
-                Wait a moment and retry, or check again from the payment ledger.
-              </p>
+                {phase.message ?? "The payment hasn't completed yet."} {t('finance.noPaymentHasBeenRecorded')} </p>
               <div className="mt-4">
-                <Button variant="outline" onClick={verify}>Retry verification</Button>
+                <Button variant="outline" onClick={verify}>{t('finance.retryVerification')}</Button>
               </div>
             </Notice>
           )}
 
           {phase.kind === "unavailable" && (
-            <Notice icon={<Clock className="text-amber-500" size={28} />} title="Verification unavailable">
+            <Notice icon={<Clock className="text-amber-500" size={28} />} title={t('finance.verificationUnavailable')}>
               <p className="text-sm text-gray-600">
-                We couldn't reach Chapa to verify right now. Your payment status is preserved as pending;
-                no payment was recorded. Please retry.
-              </p>
+                {t('finance.weCouldntReachChapaTo')} </p>
               <div className="mt-4">
-                <Button variant="outline" onClick={verify}>Retry verification</Button>
+                <Button variant="outline" onClick={verify}>{t('finance.retryVerification')}</Button>
               </div>
             </Notice>
           )}
 
           {phase.kind === "cancelled" && (
-            <Notice icon={<XCircle className="text-amber-500" size={28} />} title="Payment cancelled">
-              <Badge variant="warning">CANCELLED</Badge>
+            <Notice icon={<XCircle className="text-amber-500" size={28} />} title={t('finance.paymentCancelled')}>
+              <Badge variant="warning">{t('finance.cancelled')}</Badge>
               <p className="mt-2 text-sm text-gray-600">
                 {phase.message ?? "The payment was cancelled. No payment was recorded and reserved stock was released."}
               </p>
-              <div className="mt-4"><Button variant="outline" onClick={verify}>Check again</Button></div>
+              <div className="mt-4"><Button variant="outline" onClick={verify}>{t('finance.checkAgain')}</Button></div>
             </Notice>
           )}
 
           {phase.kind === "expired" && (
-            <Notice icon={<Clock className="text-amber-500" size={28} />} title="Payment expired">
-              <Badge variant="warning">EXPIRED</Badge>
+            <Notice icon={<Clock className="text-amber-500" size={28} />} title={t('finance.paymentExpired')}>
+              <Badge variant="warning">{t('finance.expired')}</Badge>
               <p className="mt-2 text-sm text-gray-600">
                 {phase.message ?? "The payment link expired. No payment was recorded and reserved stock was released; start a new attempt."}
               </p>
@@ -221,29 +217,29 @@ export default function ChapaReturnPage() {
           )}
 
           {phase.kind === "failed" && (
-            <Notice icon={<XCircle className="text-red-500" size={28} />} title="Payment not completed">
+            <Notice icon={<XCircle className="text-red-500" size={28} />} title={t('finance.paymentNotCompleted')}>
               <Badge variant="danger">{phase.result?.status ?? "FAILED"}</Badge>
               <p className="mt-2 text-sm text-gray-600">
                 {phase.message ?? "The payment was not verified. No payment was recorded and reserved stock was released."}
               </p>
               <div className="mt-4">
-                <Button variant="outline" onClick={verify}>Check again</Button>
+                <Button variant="outline" onClick={verify}>{t('finance.checkAgain')}</Button>
               </div>
             </Notice>
           )}
 
           {phase.kind === "error" && (
-            <Notice icon={<XCircle className="text-red-500" size={28} />} title="Could not verify">
+            <Notice icon={<XCircle className="text-red-500" size={28} />} title={t('finance.couldNotVerify')}>
               <p className="text-sm text-gray-600">{phase.message}</p>
               <div className="mt-4">
-                <Button variant="outline" onClick={verify}>Retry</Button>
+                <Button variant="outline" onClick={verify}>{t('common.retry')}</Button>
               </div>
             </Notice>
           )}
 
           {txRef && phase.kind !== "loading" && (
             <p className="mt-4 text-xs text-gray-500">
-              Reference: <span className="font-mono">{txRef}</span>
+              {t('finance.reference')} <span className="font-mono">{txRef}</span>
             </p>
           )}
         </CardContent>
@@ -251,18 +247,18 @@ export default function ChapaReturnPage() {
 
       <div className="flex flex-wrap gap-3">
         <Link href="/sales/pos">
-          <Button variant="primary"><ShoppingCart size={16} /> Back to POS</Button>
+          <Button variant="primary"><ShoppingCart size={16} /> {t('finance.backToPos')}</Button>
         </Link>
         {saleId != null && (
           <Link href={`/sales/${saleId}`}>
-            <Button variant="outline"><Receipt size={16} /> Back to sale</Button>
+            <Button variant="outline"><Receipt size={16} /> {t('finance.backToSale')}</Button>
           </Link>
         )}
         <Link href="/finance/payments">
-          <Button variant="outline"><Receipt size={16} /> Payment ledger</Button>
+          <Button variant="outline"><Receipt size={16} /> {t('finance.paymentLedger')}</Button>
         </Link>
         <Link href="/sales">
-          <Button variant="ghost">Back to sales</Button>
+          <Button variant="ghost">{t('finance.backToSales')}</Button>
         </Link>
       </div>
     </div>

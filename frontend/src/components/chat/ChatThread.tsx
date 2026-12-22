@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useRef } from 'react';
 import { AlertTriangle, Bot, ExternalLink, Loader2, RefreshCw, Send } from 'lucide-react';
 import Link from 'next/link';
@@ -69,6 +70,7 @@ export default function ChatThread({
   placeholder = 'Ask a question…',
   ariaLabel = 'Chat with the assistant',
 }: ChatThreadProps) {
+  const { t } = useLocale();
   const [input, setInput] = React.useState('');
   const transcriptRef = useRef<HTMLDivElement>(null);
   const inputId = React.useId();
@@ -105,9 +107,7 @@ export default function ChatThread({
         {messages.length === 0 && !loading && (
           <div className="rounded-lg bg-gray-50 p-4 dark:bg-gray-700/30">
             <p className="text-sm text-gray-600 dark:text-gray-500">
-              Ask a question. The answer is built from live records and
-              states the period it covers.
-            </p>
+              {t('intelligence.askAQuestionTheAnswer')} </p>
           </div>
         )}
 
@@ -125,16 +125,13 @@ export default function ChatThread({
 
         {loading && (
           <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-500">
-            <Loader2 size={14} className="animate-spin" /> Looking up the
-            records…
-          </div>
+            <Loader2 size={14} className="animate-spin" /> {t('intelligence.lookingUpTheRecords')} </div>
         )}
 
         {error && (
           <div className="rounded-lg bg-red-50 p-3 dark:bg-red-900/20">
             <p className="flex items-center gap-2 text-sm text-red-700 dark:text-red-400">
-              <AlertTriangle size={14} /> That question could not be answered.
-            </p>
+              <AlertTriangle size={14} /> {t('intelligence.thatQuestionCouldNotBe')} </p>
             <p className="mt-1 text-xs text-red-600 dark:text-red-400">
               {error}
             </p>
@@ -145,8 +142,7 @@ export default function ChatThread({
                 disabled={loading}
                 className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-2.5 py-1 text-xs text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-700 dark:text-red-300 dark:hover:bg-red-900/30"
               >
-                <RefreshCw size={12} /> Try again
-              </button>
+                <RefreshCw size={12} /> {t('dashboard.tryAgain')} </button>
             )}
           </div>
         )}
@@ -178,8 +174,7 @@ export default function ChatThread({
         className="flex items-center gap-2 pt-3"
       >
         <label htmlFor={inputId} className="sr-only">
-          Ask a question
-        </label>
+          {t('intelligence.askAQuestion')} </label>
         <input
           id={inputId}
           value={input}
@@ -191,7 +186,7 @@ export default function ChatThread({
         <button
           type="submit"
           disabled={loading || input.trim().length === 0}
-          aria-label="Send question"
+          aria-label={t('intelligence.sendQuestion')}
           className="rounded-lg bg-blue-600 p-2 text-white hover:bg-blue-700 disabled:opacity-40"
         >
           <Send size={16} />
@@ -203,6 +198,7 @@ export default function ChatThread({
 
 /** An assistant message: the answer, its basis, and its data. */
 function AssistantMessage({ message }: { message: ChatMessage }) {
+  const { t } = useLocale();
   return (
     <div className="flex items-start gap-2">
       <span
@@ -213,9 +209,9 @@ function AssistantMessage({ message }: { message: ChatMessage }) {
       </span>
       <div className="min-w-0 max-w-[95%] rounded-lg border border-gray-200 p-3 dark:border-gray-700 sm:max-w-[85%]">
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-gray-500">Assistant</span>
+          <span className="text-xs font-medium text-gray-500">{t('navigation.assistant')}</span>
           {message.guardIntervened && (
-            <Badge variant="warning">Figure corrected</Badge>
+            <Badge variant="warning">{t('intelligence.figureCorrected')}</Badge>
           )}
           {message.createdAt && (
             <span className="text-[10px] text-gray-500">
@@ -311,6 +307,7 @@ function ResultCards({ toolResults }: { toolResults: Record<string, unknown> }) 
 
 /** Products, with the one thing a shopper checks first: is it in stock. */
 function ProductCards({ rows }: { rows: Array<Record<string, unknown>> }) {
+  const { t } = useLocale();
   if (rows.length === 0) return null;
   return (
     <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -343,7 +340,7 @@ function ProductCards({ rows }: { rows: Array<Record<string, unknown>> }) {
                   : '—'}
               </span>
               {typeof row.unit === 'string' && (
-                <span className="text-[10px] text-gray-500">per {row.unit}</span>
+                <span className="text-[10px] text-gray-500">{t('intelligence.per')} {row.unit}</span>
               )}
             </div>
           </li>
@@ -355,6 +352,7 @@ function ProductCards({ rows }: { rows: Array<Record<string, unknown>> }) {
 
 /** An order or sale, as a reference a reader can quote back. */
 function TransactionCard({ result }: { result: Record<string, unknown> }) {
+  const { t } = useLocale();
   const fields = (
     [
       ['Order', result.orderNumber],
@@ -380,8 +378,7 @@ function TransactionCard({ result }: { result: Record<string, unknown> }) {
         {typeof result.total === 'number' && (
           <div>
             <dt className="text-[10px] uppercase tracking-wide text-gray-500">
-              Total
-            </dt>
+              {t('POS.total')} </dt>
             <dd className="text-xs font-semibold text-gray-800 dark:text-gray-200">
               ETB {result.total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </dd>
@@ -390,8 +387,7 @@ function TransactionCard({ result }: { result: Record<string, unknown> }) {
         {typeof result.outstanding === 'number' && result.outstanding > 0 && (
           <div>
             <dt className="text-[10px] uppercase tracking-wide text-gray-500">
-              Outstanding
-            </dt>
+              {t('finance.outstanding')} </dt>
             <dd className="text-xs font-semibold text-amber-700 dark:text-amber-400">
               ETB {result.outstanding.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </dd>
@@ -488,6 +484,7 @@ function KeyFigures({ result }: { result: Record<string, unknown> }) {
 
 /** The period the answer covers and the report that shows the same numbers. */
 function SourceLine({ result }: { result: Record<string, unknown> }) {
+  const { t } = useLocale();
   const period =
     typeof result.period === 'string'
       ? result.period
@@ -500,7 +497,7 @@ function SourceLine({ result }: { result: Record<string, unknown> }) {
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
-      {period && <span>Period: {period}</span>}
+      {period && <span>{t('compliance.period')} {period}</span>}
       {from && to && (
         <span>
           {from} – {to}
@@ -511,8 +508,7 @@ function SourceLine({ result }: { result: Record<string, unknown> }) {
           href={url}
           className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
         >
-          See the report
-          <ExternalLink size={11} />
+          {t('intelligence.seeTheReport')} <ExternalLink size={11} />
         </Link>
       )}
     </div>

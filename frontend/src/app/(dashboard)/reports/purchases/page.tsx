@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React from 'react';
 import ReportScreen from '@/components/reports/ReportScreen';
@@ -15,24 +16,25 @@ import { formatCurrency } from '@/lib/utils';
  * everything ever ordered.
  */
 export default function PurchasesReportPage() {
+  const { t, formatNumber } = useLocale();
   return (
     <ReportScreen
-      title="Purchases"
-      subtitle="What was ordered against what was received, and what remains unpaid"
+      title={t('navigation.purchases')}
+      subtitle={t('purchases.whatWasOrderedAgainstWhat')}
       report="purchases-detail"
       columns={[
-        { key: 'order', label: 'Order' },
-        { key: 'date', label: 'Date' },
-        { key: 'supplier', label: 'Supplier' },
-        { key: 'status', label: 'Status' },
-        { key: 'paymentStatus', label: 'Payment' },
-        { key: 'total', label: 'Ordered', money: true },
-        { key: 'paid', label: 'Paid', money: true },
-        { key: 'balanceDue', label: 'Balance due', money: true },
-        { key: 'unitsOrdered', label: 'Units ordered', numeric: true },
-        { key: 'unitsReceived', label: 'Units received', numeric: true },
-        { key: 'unitsOutstanding', label: 'Still to come', numeric: true },
-        { key: 'dueDate', label: 'Due' },
+        { key: 'order', label: t('manufacturing.order') },
+        { key: 'date', label: t('accounting.date') },
+        { key: 'supplier', label: t('finance.supplier') },
+        { key: 'status', label: t('common.status') },
+        { key: 'paymentStatus', label: t('purchases.payment') },
+        { key: 'total', label: t('finance.ordered'), money: true },
+        { key: 'paid', label: t('common.paid'), money: true },
+        { key: 'balanceDue', label: t('purchases.balanceDue'), money: true },
+        { key: 'unitsOrdered', label: t('purchases.unitsOrdered'), numeric: true },
+        { key: 'unitsReceived', label: t('purchases.unitsReceived'), numeric: true },
+        { key: 'unitsOutstanding', label: t('purchases.stillToCome'), numeric: true },
+        { key: 'dueDate', label: t('finance.due') },
       ]}
       summary={(payload) => {
         const totals = payload.totals ?? {};
@@ -48,14 +50,14 @@ export default function PurchasesReportPage() {
         return (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
-              title="Ordered Value"
+              title={t('purchases.orderedValue')}
               value={formatCurrency(Number(totals.orderedValue ?? 0))}
               changeLabel="committed to suppliers"
               color="blue"
             />
             <StatCard
-              title="Units Received"
-              value={received.toLocaleString()}
+              title={t('purchases.unitsReceived2')}
+              value={formatNumber(received)}
               changeLabel={
                 ordered > 0
                   ? `${((received / ordered) * 100).toFixed(0)}% of what was ordered`
@@ -64,13 +66,13 @@ export default function PurchasesReportPage() {
               color="emerald"
             />
             <StatCard
-              title="Balance Due"
+              title={t('purchases.balanceDue2')}
               value={formatCurrency(Number(totals.outstandingBalance ?? 0))}
               changeLabel="on goods already received"
               color="red"
             />
             <StatCard
-              title="Purchase Orders"
+              title={t('navigation.purchaseOrders')}
               value={String(rows.length)}
               changeLabel="in this period"
               color="purple"

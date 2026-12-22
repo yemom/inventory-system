@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React from 'react';
 import ReportScreen from '@/components/reports/ReportScreen';
@@ -21,19 +22,19 @@ import { formatCurrency } from '@/lib/utils';
  * money, and it is not in the financial reports.
  */
 export default function InventoryValuePage() {
+  const { t, formatNumber } = useLocale();
   const { data: warehouses = [] } = useWarehouses();
   const [warehouseId, setWarehouseId] = React.useState('');
 
   const filter = warehouseId
     ? (
         <label className="flex items-center gap-2 text-xs text-gray-500">
-          Warehouse
-          <select
+          {t('inventory.warehouse')} <select
             value={warehouseId}
             onChange={(event) => setWarehouseId(event.target.value)}
             className="rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-xs"
           >
-            <option value="">All warehouses</option>
+            <option value="">{t('inventory.allWarehouses')}</option>
             {(warehouses as any[]).map((w) => (
               <option key={w.id} value={String(w.id)}>
                 {w.name ?? `Warehouse ${w.id}`}
@@ -46,22 +47,22 @@ export default function InventoryValuePage() {
 
   return (
     <ReportScreen
-      title="Inventory Valuation"
-      subtitle="Stock on hand at moving weighted-average cost, per warehouse"
+      title={t('inventory.inventoryValuation')}
+      subtitle={t('inventory.stockOnHandAtMoving')}
       report="inventory-valuation"
       dateFiltered={false}
       extraParams={warehouseId ? { warehouseId } : {}}
       filters={filter}
       columns={[
         { key: 'sku', label: 'SKU' },
-        { key: 'product', label: 'Product' },
-        { key: 'warehouse', label: 'Warehouse' },
-        { key: 'quantity', label: 'On hand', numeric: true },
-        { key: 'unitCost', label: 'Unit cost', money: true },
-        { key: 'valueAtCost', label: 'Value at cost', money: true },
-        { key: 'unitPrice', label: 'List price', money: true },
-        { key: 'valueAtRetail', label: 'Value at retail', money: true },
-        { key: 'potentialMargin', label: 'Potential margin', money: true },
+        { key: 'product', label: t('CRM.product') },
+        { key: 'warehouse', label: t('inventory.warehouse') },
+        { key: 'quantity', label: t('inventory.onHand'), numeric: true },
+        { key: 'unitCost', label: t('inventory.unitCost2'), money: true },
+        { key: 'valueAtCost', label: t('inventory.valueAtCost'), money: true },
+        { key: 'unitPrice', label: t('inventory.listPrice'), money: true },
+        { key: 'valueAtRetail', label: t('inventory.valueAtRetail'), money: true },
+        { key: 'potentialMargin', label: t('inventory.potentialMargin'), money: true },
       ]}
       summary={(payload) => {
         const rows: any[] = payload.rows ?? [];
@@ -75,25 +76,25 @@ export default function InventoryValuePage() {
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <StatCard
-                title="Stock at Cost"
+                title={t('inventory.stockAtCost')}
                 value={formatCurrency(cost)}
                 changeLabel="what the business paid"
                 color="blue"
               />
               <StatCard
-                title="Units on Hand"
-                value={units.toLocaleString()}
+                title={t('inventory.unitsOnHand')}
+                value={formatNumber(units)}
                 changeLabel={`${rows.length} product/warehouse lines`}
                 color="purple"
               />
               <StatCard
-                title="Value at Retail"
+                title={t('inventory.valueAtRetail2')}
                 value={formatCurrency(retail)}
                 changeLabel="if everything sold at list"
                 color="emerald"
               />
               <StatCard
-                title="Gross Margin on Hand"
+                title={t('inventory.grossMarginOnHand')}
                 value={retail > 0 ? `${(((retail - cost) / retail) * 100).toFixed(1)}%` : '—'}
                 changeLabel="not yet realised"
                 color="amber"
@@ -101,7 +102,7 @@ export default function InventoryValuePage() {
             </div>
             {payload.method && (
               <p className="text-xs text-gray-500">
-                Costing method: {String(payload.method)}.
+                {t('inventory.costingMethod')} {String(payload.method)}.
               </p>
             )}
           </div>

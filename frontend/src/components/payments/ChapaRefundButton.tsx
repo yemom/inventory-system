@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from '@/i18n';
 
 import React, { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
@@ -18,6 +19,7 @@ import {
  * performs the gateway money movement and reconciliation.
  */
 export default function ChapaRefundButton({ saleOrderId }: { saleOrderId: string | number }) {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const [transactions, setTransactions] = useState<ChapaTransactionStatusView[]>([]);
   const [txRef, setTxRef] = useState("");
@@ -83,15 +85,13 @@ export default function ChapaRefundButton({ saleOrderId }: { saleOrderId: string
   return (
     <div className="mt-4 rounded-lg border border-gray-200 p-4 dark:border-gray-700" data-testid="chapa-refund">
       <h3 className="mb-2 flex items-center gap-2 font-semibold text-gray-800 dark:text-gray-200">
-        <RotateCcw size={16} /> Refund via Chapa
-      </h3>
+        <RotateCcw size={16} /> {t('finance.refundViaChapa')} </h3>
       <p className="mb-2 text-xs text-gray-500">
-        Available only after the sale refund has been approved. Gateway execution is separate from the manual refund record.
-      </p>
+        {t('finance.availableOnlyAfterTheSale')} </p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-[10rem]">
           <Input
-            label="Amount (ETB)"
+            label={t('accounting.amountEtb')}
             type="number"
             min="0.01"
             step="0.01"
@@ -102,7 +102,7 @@ export default function ChapaRefundButton({ saleOrderId }: { saleOrderId: string
         </div>
         <div className="min-w-[10rem]">
           <Input
-            label="Reason"
+            label={t('accounting.reason')}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             disabled={busy || !!refund}
@@ -110,16 +110,14 @@ export default function ChapaRefundButton({ saleOrderId }: { saleOrderId: string
         </div>
         {!refund ? (
           <Button onClick={initiate} disabled={busy || !amount || !txRef} loading={busy}>
-            Initiate refund
-          </Button>
+            {t('finance.initiateRefund')} </Button>
         ) : (
           <Button variant="outline" onClick={verify} disabled={busy} loading={busy}>
-            Verify refund
-          </Button>
+            {t('finance.verifyRefund')} </Button>
         )}
       </div>
       {refund && (
-        <p className="mt-2 text-xs" role="status">Status: {refund.status} {refund.chapaRefundId ? `(${refund.chapaRefundId})` : ""}</p>
+        <p className="mt-2 text-xs" role="status">{t('accounting.status')} {refund.status} {refund.chapaRefundId ? `(${refund.chapaRefundId})` : ""}</p>
       )}
       {message && <p className="mt-2 text-sm text-gray-600" role="status">{message}</p>}
     </div>

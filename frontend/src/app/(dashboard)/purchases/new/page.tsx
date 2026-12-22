@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from '@/i18n';
 
 import React, { useEffect, useMemo, useState } from "react";
 
@@ -38,6 +39,7 @@ interface PurchaseLine {
 ========================================================= */
 
 export default function NewPurchasePage() {
+  const { t } = useLocale();
   const router = useRouter();
 
   const { toast } = useToast();
@@ -423,8 +425,7 @@ export default function NewPurchasePage() {
     <div className="max-w-6xl space-y-6">
       {setupError && (
         <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-          Some setup data couldn't be loaded (suppliers, products, or warehouses). Check your connection and permissions, then refresh the page.
-        </div>
+          {t('purchases.someSetupDataCouldntBe')} </div>
       )}
       {/* ===================================================
           Back button
@@ -438,8 +439,7 @@ export default function NewPurchasePage() {
           onClick={() => router.push("/purchases")}
         >
           <ArrowLeft size={16} />
-          Back to Purchases
-        </Button>
+          {t('purchases.backToPurchases')} </Button>
       </div>
 
       {/* ===================================================
@@ -447,8 +447,8 @@ export default function NewPurchasePage() {
       =================================================== */}
 
       <PageHeader
-        title="New Purchase Order"
-        subtitle="Create an order for a supplier. Stock is updated only after the goods are received."
+        title={t('purchases.newPurchaseOrder')}
+        subtitle={t('purchases.createAnOrderForA')}
       />
 
       {/* ===================================================
@@ -467,7 +467,7 @@ export default function NewPurchasePage() {
           {/* Supplier */}
 
           <Select
-            label="Supplier / Vendor"
+            label={t('purchases.supplierVendor')}
             options={suppliers.map((supplier) => ({
               value: String(supplier.id),
 
@@ -481,7 +481,7 @@ export default function NewPurchasePage() {
           {/* Warehouse */}
 
           <Select
-            label="Destination Warehouse"
+            label={t('purchases.destinationWarehouse')}
             options={warehouses.map((warehouse) => ({
               value: String(warehouse.id),
 
@@ -506,7 +506,7 @@ export default function NewPurchasePage() {
           {/* Expected delivery date */}
 
           <Input
-            label="Expected Delivery Date"
+            label={t('purchases.expectedDeliveryDate')}
             type="date"
             value={expectedDeliveryDate}
             onChange={(event) => setExpectedDeliveryDate(event.target.value)}
@@ -520,8 +520,7 @@ export default function NewPurchasePage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-gray-800 dark:text-gray-200">
-              Products
-            </h2>
+              {t('navigation.products')} </h2>
 
             <Button
               type="button"
@@ -531,8 +530,7 @@ export default function NewPurchasePage() {
               disabled={loading || products.length === 0}
             >
               <Plus size={14} />
-              Add Product
-            </Button>
+              {t('products.addProduct')} </Button>
           </div>
 
           {/* Product table */}
@@ -541,15 +539,15 @@ export default function NewPurchasePage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-gray-50 dark:bg-gray-700/60">
                 <tr>
-                  <th className="p-3">Product</th>
+                  <th className="p-3">{t('CRM.product')}</th>
 
-                  <th className="p-3">Quantity</th>
+                  <th className="p-3">{t('common.quantity')}</th>
 
-                  <th className="p-3">Unit Cost</th>
+                  <th className="p-3">{t('inventory.unitCost')}</th>
 
-                  <th className="p-3 text-right">Subtotal</th>
+                  <th className="p-3 text-right">{t('POS.subtotal')}</th>
 
-                  <th className="p-3 text-center">Action</th>
+                  <th className="p-3 text-center">{t('accounting.action')}</th>
                 </tr>
               </thead>
 
@@ -560,8 +558,7 @@ export default function NewPurchasePage() {
                       colSpan={5}
                       className="p-8 text-center text-sm text-gray-500"
                     >
-                      No products added. Click "Add Product" to add an item.
-                    </td>
+                      {t('purchases.noProductsAddedClickAdd')} </td>
                   </tr>
                 ) : (
                   lines.map((line, index) => (
@@ -630,7 +627,7 @@ export default function NewPurchasePage() {
                           onClick={() => removeLine(index)}
                           disabled={lines.length === 1}
                           className="rounded p-2 text-gray-500 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-30"
-                          title="Remove product"
+                          title={t('purchases.removeProduct')}
                         >
                           <Trash2 size={16} />
                         </button>
@@ -649,19 +646,19 @@ export default function NewPurchasePage() {
         <div className="flex justify-end">
           <div className="w-full max-w-sm rounded-xl border border-gray-200 bg-gray-50 p-5 dark:border-gray-700 dark:bg-gray-700/40">
             <div className="flex justify-between text-sm">
-              <span>Total Products</span>
+              <span>{t('purchases.totalProducts')}</span>
 
               <strong>{lines.length}</strong>
             </div>
 
             <div className="mt-3 flex justify-between text-sm">
-              <span>Total Units</span>
+              <span>{t('purchases.totalUnits')}</span>
 
               <strong>{totalUnits}</strong>
             </div>
 
             <div className="mt-4 flex items-center justify-between border-t pt-4">
-              <span className="font-bold">Purchase Total</span>
+              <span className="font-bold">{t('purchases.purchaseTotal')}</span>
 
               <span className="text-xl font-extrabold text-blue-600">
                 {formatCurrency(totalAmount)}
@@ -681,8 +678,7 @@ export default function NewPurchasePage() {
             onClick={() => router.push("/purchases")}
             disabled={submitting}
           >
-            Cancel
-          </Button>
+            {t('common.cancel')} </Button>
 
           <Button
             type="submit"

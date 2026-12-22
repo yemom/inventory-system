@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -37,6 +38,7 @@ const etb = (v?: number | null) =>
   new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB', maximumFractionDigits: 2 }).format(v || 0);
 
 export default function ComplianceDashboardPage() {
+  const { t, formatDate } = useLocale();
   const [selectedPeriod, setSelectedPeriod] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [severityFilter, setSeverityFilter] = useState<string>('ALL');
@@ -111,13 +113,13 @@ export default function ComplianceDashboardPage() {
   const getSeverityBadge = (sev: string) => {
     switch (sev) {
       case 'CRITICAL':
-        return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-800 border border-red-200">Critical</span>;
+        return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-800 border border-red-200">{t('compliance.critical')}</span>;
       case 'HIGH':
-        return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">High</span>;
+        return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">{t('compliance.high')}</span>;
       case 'MEDIUM':
-        return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-yellow-100 text-yellow-800 border border-yellow-200">Medium</span>;
+        return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-yellow-100 text-yellow-800 border border-yellow-200">{t('compliance.medium')}</span>;
       default:
-        return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-200">Low</span>;
+        return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-200">{t('compliance.low')}</span>;
     }
   };
 
@@ -125,20 +127,20 @@ export default function ComplianceDashboardPage() {
     if (status === 'COMPLIANT') {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
-          <ShieldCheck className="w-4 h-4 text-emerald-600" /> Compliant ({score}/100)
+          <ShieldCheck className="w-4 h-4 text-emerald-600" /> {t('compliance.compliant')}{score}/100)
         </span>
       );
     }
     if (status === 'ACTION_REQUIRED') {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-amber-100 text-amber-800 border border-amber-300">
-          <AlertTriangle className="w-4 h-4 text-amber-600" /> Action Required ({score}/100)
+          <AlertTriangle className="w-4 h-4 text-amber-600" /> {t('compliance.actionRequired')}{score}/100)
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-red-100 text-red-800 border border-red-300">
-        <ShieldAlert className="w-4 h-4 text-red-600" /> High Risk ({score || 0}/100)
+        <ShieldAlert className="w-4 h-4 text-red-600" /> {t('compliance.highRisk')}{score || 0}/100)
       </span>
     );
   };
@@ -148,8 +150,8 @@ export default function ComplianceDashboardPage() {
       {/* Page Header with Period Filter & Refresh */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <PageHeader
-          title="AI Compliance & Regulatory Oversight"
-          subtitle="Real-time compliance monitoring, statutory filing alerts, and AI-assisted regulatory audit for Ethiopian Tax & Labor laws."
+          title={t('compliance.aiComplianceRegulatoryOversight')}
+          subtitle={t('compliance.realTimeComplianceMonitoringStatutory')}
         />
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 bg-white dark:bg-gray-800 border rounded-lg px-3 py-1.5 text-sm shadow-sm">
@@ -159,15 +161,14 @@ export default function ComplianceDashboardPage() {
               className="bg-transparent border-none text-sm focus:outline-none cursor-pointer"
               value={selectedPeriod}
               onChange={(e) => setSelectedPeriod(e.target.value)}
-              placeholder="All Periods"
+              placeholder={t('compliance.allPeriods')}
             />
             {selectedPeriod && (
               <button
                 onClick={() => setSelectedPeriod('')}
                 className="text-xs text-gray-500 hover:text-gray-600 ml-1"
               >
-                Clear
-              </button>
+                {t('compliance.clear')} </button>
             )}
           </div>
           <Button
@@ -177,8 +178,7 @@ export default function ComplianceDashboardPage() {
             disabled={summaryQuery.isFetching}
           >
             <RefreshCw className={`w-4 h-4 mr-1.5 ${summaryQuery.isFetching ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
+            {t('accounting.refresh')} </Button>
         </div>
       </div>
 
@@ -187,7 +187,7 @@ export default function ComplianceDashboardPage() {
         <Card className="border-l-4 border-l-blue-600 shadow-sm">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Overall Status</span>
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">{t('compliance.overallStatus')}</span>
               <Scale className="w-5 h-5 text-blue-600" />
             </div>
             <div className="mt-2">
@@ -202,7 +202,7 @@ export default function ComplianceDashboardPage() {
         </Card>
 
         <StatCard
-          title="Outstanding Tax Liability"
+          title={t('compliance.outstandingTaxLiability')}
           value={etb(summary?.outstandingTaxLiability)}
           icon={<Receipt size={20} />}
           color="amber"
@@ -210,7 +210,7 @@ export default function ComplianceDashboardPage() {
         />
 
         <StatCard
-          title="Unpaid Payroll Liability"
+          title={t('compliance.unpaidPayrollLiability')}
           value={etb(summary?.unpaidPayrollLiability)}
           icon={<UserCheck size={20} />}
           color="purple"
@@ -220,7 +220,7 @@ export default function ComplianceDashboardPage() {
         <Card className="border-l-4 border-l-emerald-600 shadow-sm">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Next Statutory Deadline</span>
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">{t('compliance.nextStatutoryDeadline')}</span>
               <Calendar className="w-5 h-5 text-emerald-600" />
             </div>
             <div className="mt-2">
@@ -228,8 +228,7 @@ export default function ComplianceDashboardPage() {
                 {summary?.nextDeadline || '30th of Month'}
               </div>
               <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400 font-medium">
-                Monthly Ethiopian tax &amp; pension filing deadline
-              </p>
+                {t('compliance.monthlyEthiopianTaxAmpPension')} </p>
             </div>
           </CardContent>
         </Card>
@@ -244,11 +243,9 @@ export default function ComplianceDashboardPage() {
             </div>
             <div>
               <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-                AI Regulatory &amp; Compliance Auditor
-              </h2>
+                {t('compliance.aiRegulatoryAmpComplianceAuditor')} </h2>
               <p className="text-xs text-gray-500">
-                Grounded analysis of actual VAT filings, payroll withholdings, and Proclamation rules.
-              </p>
+                {t('compliance.groundedAnalysisOfActualVat')} </p>
             </div>
           </div>
           <Button
@@ -258,8 +255,7 @@ export default function ComplianceDashboardPage() {
             className="bg-purple-600 hover:bg-purple-700 text-white shadow-sm"
           >
             <Sparkles className="w-4 h-4 mr-1.5" />
-            Run Comprehensive Audit
-          </Button>
+            {t('compliance.runComprehensiveAudit')} </Button>
         </CardHeader>
         <CardContent className="pt-4 space-y-4">
           {aiAnalyzeMutation.data && (
@@ -267,21 +263,20 @@ export default function ComplianceDashboardPage() {
               <div className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-2">
                   <Badge variant={aiAnalyzeMutation.data.riskLevel === 'HIGH' ? 'danger' : 'warning'}>
-                    Risk Assessment: {aiAnalyzeMutation.data.riskLevel}
+                    {t('compliance.riskAssessment')} {aiAnalyzeMutation.data.riskLevel}
                   </Badge>
                   <span className="text-xs text-gray-500">
-                    Engine: <code className="bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">{aiAnalyzeMutation.data.providerUsed}</code>
+                    {t('compliance.engine')} <code className="bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">{aiAnalyzeMutation.data.providerUsed}</code>
                   </span>
                 </div>
                 <span className="text-xs text-gray-500">
-                  {new Date(aiAnalyzeMutation.data.timestamp).toLocaleTimeString()}
+                  {formatDate(aiAnalyzeMutation.data.timestamp, { timeStyle: 'short' })}
                 </span>
               </div>
 
               <div>
                 <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                  Executive Summary
-                </h4>
+                  {t('compliance.executiveSummary')} </h4>
                 <p className="text-sm text-gray-800 dark:text-gray-200 leading-relaxed">
                   {aiAnalyzeMutation.data.executiveSummary}
                 </p>
@@ -290,8 +285,7 @@ export default function ComplianceDashboardPage() {
               {aiAnalyzeMutation.data.prioritizedActions && aiAnalyzeMutation.data.prioritizedActions.length > 0 && (
                 <div>
                   <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                    Prioritized Action Roadmap
-                  </h4>
+                    {t('compliance.prioritizedActionRoadmap')} </h4>
                   <ul className="space-y-2">
                     {aiAnalyzeMutation.data.prioritizedActions.map((action: string, idx: number) => (
                       <li key={idx} className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -311,7 +305,7 @@ export default function ComplianceDashboardPage() {
           <div className="space-y-3 pt-2">
             <div className="text-xs font-medium text-gray-600 dark:text-gray-500 flex items-center gap-1.5">
               <HelpCircle className="w-3.5 h-3.5 text-blue-500" />
-              <span>Ask the Compliance Assistant about Ethiopian Tax / Labor Law &amp; Internal Records:</span>
+              <span>{t('compliance.askTheComplianceAssistantAbout')}</span>
             </div>
 
             {/* Quick Suggested Prompts */}
@@ -351,8 +345,8 @@ export default function ComplianceDashboardPage() {
                       <div className="whitespace-pre-wrap">{msg.text}</div>
                       {msg.provider && (
                         <div className="mt-1.5 pt-1.5 border-t border-gray-200 dark:border-gray-700 text-[10px] text-gray-500 flex items-center justify-between">
-                          <span>Grounding: verified database records</span>
-                          <span>Source: {msg.provider}</span>
+                          <span>{t('compliance.groundingVerifiedDatabaseRecords')}</span>
+                          <span>{t('compliance.source')} {msg.provider}</span>
                         </div>
                       )}
                     </div>
@@ -361,7 +355,7 @@ export default function ComplianceDashboardPage() {
                 {askMutation.isPending && (
                   <div className="text-xs text-gray-500 flex items-center gap-2">
                     <Sparkles className="w-3.5 h-3.5 animate-spin text-purple-600" />
-                    <span>Analyzing compliance records and citing Ethiopian proclamations...</span>
+                    <span>{t('compliance.analyzingComplianceRecordsAndCiting')}</span>
                   </div>
                 )}
               </div>
@@ -371,7 +365,7 @@ export default function ComplianceDashboardPage() {
             <form onSubmit={handleSendQuestion} className="flex gap-2">
               <input
                 type="text"
-                placeholder="Ask a question regarding VAT, progressive employment tax, pension, or overdue items..."
+                placeholder={t('compliance.askAQuestionRegardingVat')}
                 value={questionInput}
                 onChange={(e) => setQuestionInput(e.target.value)}
                 disabled={askMutation.isPending}
@@ -379,8 +373,7 @@ export default function ComplianceDashboardPage() {
               />
               <Button type="submit" loading={askMutation.isPending} disabled={!questionInput.trim()}>
                 <Send className="w-4 h-4 mr-1" />
-                Ask
-              </Button>
+                {t('compliance.ask')} </Button>
             </form>
           </div>
         </CardContent>
@@ -392,17 +385,16 @@ export default function ComplianceDashboardPage() {
           <div>
             <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
               <AlertCircle className="w-5 h-5 text-amber-500" />
-              Compliance Findings &amp; Audit Trail ({filteredFindings.length})
+              {t('compliance.complianceFindingsAmpAuditTrail')}{filteredFindings.length})
             </h2>
             <p className="text-xs text-gray-500">
-              Deterministic anomalies detected across VAT reconciliation, payroll finalization, and statutory rules.
-            </p>
+              {t('compliance.deterministicAnomaliesDetectedAcrossVat')} </p>
           </div>
 
           {/* Filters */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-lg text-xs font-medium">
-              <span className="px-1 text-gray-500">Category:</span>
+              <span className="px-1 text-gray-500">{t('accounting.category2')}</span>
               {['ALL', 'TAX', 'PAYROLL', 'DEADLINE', 'RECONCILIATION'].map((cat) => (
                 <button
                   key={cat}
@@ -419,7 +411,7 @@ export default function ComplianceDashboardPage() {
             </div>
 
             <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-lg text-xs font-medium">
-              <span className="px-1 text-gray-500">Severity:</span>
+              <span className="px-1 text-gray-500">{t('compliance.severity')}</span>
               {['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((sev) => (
                 <button
                   key={sev}
@@ -440,17 +432,14 @@ export default function ComplianceDashboardPage() {
         <CardContent className="p-0">
           {summaryQuery.isLoading ? (
             <div className="p-8 text-center text-sm text-gray-500">
-              Scanning database records and evaluating compliance rules...
-            </div>
+              {t('compliance.scanningDatabaseRecordsAndEvaluating')} </div>
           ) : filteredFindings.length === 0 ? (
             <div className="p-8 text-center">
               <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-                No Compliance Findings Matching Filters
-              </h3>
+                {t('compliance.noComplianceFindingsMatchingFilters')} </h3>
               <p className="text-xs text-gray-500 mt-1">
-                All inspected records and statutory conditions satisfy the current criteria.
-              </p>
+                {t('compliance.allInspectedRecordsAndStatutory')} </p>
             </div>
           ) : (
             <div className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -470,8 +459,7 @@ export default function ComplianceDashboardPage() {
                           </span>
                           {finding.humanApprovalRequired && (
                             <span className="text-[11px] bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-800 font-medium">
-                              Human Approval Required
-                            </span>
+                              {t('compliance.humanApprovalRequired')} </span>
                           )}
                         </div>
 
@@ -482,10 +470,10 @@ export default function ComplianceDashboardPage() {
                         <div className="flex flex-wrap items-center gap-4 text-xs text-gray-500 pt-1">
                           {finding.amount !== undefined && finding.amount !== null && finding.amount > 0 && (
                             <span className="font-semibold text-gray-900 dark:text-white">
-                              Exposure / Amount: {etb(finding.amount)}
+                              {t('compliance.exposureAmount')} {etb(finding.amount)}
                             </span>
                           )}
-                          <span>Period: {finding.affectedPeriod || 'All Historical'}</span>
+                          <span>{t('compliance.period')} {finding.affectedPeriod || 'All Historical'}</span>
                         </div>
                       </div>
 
@@ -504,8 +492,7 @@ export default function ComplianceDashboardPage() {
                         {finding.recommendedAction && (
                           <div>
                             <span className="font-semibold text-gray-700 dark:text-gray-300 block mb-0.5">
-                              Recommended Corrective Action:
-                            </span>
+                              {t('compliance.recommendedCorrectiveAction')} </span>
                             <p className="text-gray-800 dark:text-gray-200 bg-white dark:bg-gray-800 p-2 rounded border">
                               {finding.recommendedAction}
                             </p>
@@ -515,8 +502,7 @@ export default function ComplianceDashboardPage() {
                         {finding.sourceRecords && (
                           <div>
                             <span className="font-semibold text-gray-700 dark:text-gray-300 block mb-1">
-                              Contributing Source Records:
-                            </span>
+                              {t('compliance.contributingSourceRecords')} </span>
                             <div className="bg-white dark:bg-gray-800 px-2 py-1 rounded border text-[11px] text-gray-700 dark:text-gray-300 font-mono">
                               {finding.sourceRecords}
                             </div>

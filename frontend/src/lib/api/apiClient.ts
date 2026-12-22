@@ -196,6 +196,10 @@ apiClient.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('auth_token');
     if (token) config.headers.Authorization = `Bearer ${token}`;
+    const lang = localStorage.getItem('stockflow_language');
+    if (lang) {
+      config.headers['Accept-Language'] = lang;
+    }
     try {
       const user = JSON.parse(localStorage.getItem('auth_user') ?? 'null') as { id?: number } | null;
       const branchId = user?.id == null ? null : localStorage.getItem(`stockflow_branch_${user.id}`);

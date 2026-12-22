@@ -36,10 +36,9 @@ import TaxCompliancePage from '../accountant/tax-compliance/page';
 import { useAiDashboard, useDashboardFinancial } from '@/hooks/useAiDashboard';
 import { useProducts } from '@/hooks/useProducts';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { formatCurrency, formatDate } from '@/lib/utils';
 import { labelApiError } from '@/lib/api/apiErrors';
 import { sectionOrderFor } from '@/lib/dashboard/roleDashboard';
-import { useLocale } from '@/i18n';
+import { useLocale, getDisplayLabel } from '@/i18n';
 
 /**
  * The dashboard.
@@ -67,11 +66,11 @@ import { useLocale } from '@/i18n';
 
 export default function DashboardPage() {
   const { hasPermission, user } = useAuth();
-  const { t } = useLocale();
+  const { t, formatCurrency, formatNumber } = useLocale();
 
   useEffect(() => {
-    updateHead('Dashboard | StockFlow');
-  }, []);
+    updateHead(t('dashboard.pageTitle'));
+  }, [t]);
 
   const [range, setRange] = useState<DateRange>(() => lastNDays(30));
   const [horizon, setHorizon] = useState(14);
@@ -205,7 +204,10 @@ export default function DashboardPage() {
             </button>
           </div>
           <span className="text-xs text-gray-500">
-            Active Role: <strong className="text-gray-800 dark:text-gray-200">{user?.role}</strong>
+            {t('dashboard.activeRole')}{' '}
+            <strong className="text-gray-800 dark:text-gray-200">
+              {user?.role ? getDisplayLabel(user.role, t) : '—'}
+            </strong>
           </span>
         </div>
       )}
@@ -224,7 +226,7 @@ export default function DashboardPage() {
             <DateRangeFilter value={range} onChange={setRange} />
             {financial.isFetching && (
               <span className="flex items-center gap-1.5 text-xs text-gray-500">
-                <Loader2 size={13} className="animate-spin" /> Updating
+                <Loader2 size={13} className="animate-spin" /> {t('dashboard.updating')}
               </span>
             )}
           </div>
@@ -243,12 +245,11 @@ export default function DashboardPage() {
 
       {financial.error && (
         <ErrorBanner
-          title="Financial figures could not be loaded"
+          title={t('dashboard.financialLoadErrorTitle')}
           error={financial.error}
           onRetry={() => financial.refetch()}
         >
-          The operational figures below are unaffected — only the money is
-          missing.
+          {t('dashboard.financialLoadErrorBody')}
         </ErrorBanner>
       )}
 
@@ -259,11 +260,10 @@ export default function DashboardPage() {
           <CardContent className="py-6 text-center">
             <Wallet size={20} className="mx-auto text-gray-500 mb-2" />
             <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Financial figures need the financial reports permission
+              {t('dashboard.financialPermissionTitle')}
             </p>
             <p className="mt-1 text-xs text-gray-500 max-w-md mx-auto">
-              Sales, costs, margins and balances are restricted to roles that are
-              accountable for them. The operational picture below is still accurate.
+              {t('dashboard.financialPermissionBody')}
             </p>
           </CardContent>
         </Card>
@@ -275,39 +275,52 @@ export default function DashboardPage() {
             ) : (
               <>
                 <StatCard
-                  title="Net Sales"
+                  title={t('dashboard.netSales')}
                   value={formatCurrency(money.netSales)}
                   change={percentChange(money.netSales, money.previousNetSales) ?? undefined}
-                  changeLabel={`vs ${formatCurrency(money.previousNetSales)}`}
+                  changeLabel={t('dashboard.vsPrevious', { amount: formatCurrency(money.previousNetSales) })}
                   icon={<ShoppingCart size={22} />}
                   color="blue"
                 />
                 <StatCard
-                  title="Gross Profit"
+                  title={t('dashboard.grossProfit')}
                   value={formatCurrency(money.grossProfit)}
                   change={
                     percentChange(money.grossProfit, money.previousGrossProfit) ??
                     undefined
                   }
-                  changeLabel={`${money.grossMarginPercent.toFixed(1)}% margin`}
+                  changeLabel={t('dashboard.marginPercent', {
+                    percent: formatNumber(money.grossMarginPercent, {
+                      minimumFractionDigits: 1,
+                      maximumFractionDigits: 1,
+                    }),
+                  })}
                   icon={<TrendingUp size={22} />}
                   color="emerald"
                 />
                 <StatCard
-                  title="Net Profit"
+                  title={t('dashboard.netProfit')}
                   value={formatCurrency(money.netProfit)}
                   change={
                     percentChange(money.netProfit, money.previousNetProfit) ??
                     undefined
                   }
-                  changeLabel={`${money.netMarginPercent.toFixed(1)}% margin`}
+                  changeLabel={t('dashboard.marginPercent', {
+                    percent: formatNumber(money.netMarginPercent, {
+                      minimumFractionDigits: 1,
+                      maximumFractionDigits: 1,
+                    }),
+                  })}
                   icon={<TrendingUp size={22} />}
                   color="purple"
                 />
                 <StatCard
-                  title="Net Cash Flow"
+                  title={t('dashboard.netCashFlow')}
                   value={formatCurrency(money.netCashFlow)}
-                  changeLabel={`${formatCurrency(money.cashReceived)} in, ${formatCurrency(money.cashPaidToSuppliers)} out`}
+                  changeLabel={t('dashboard.cashInOut', {
+                    inAmount: formatCurrency(money.cashReceived),
+                    outAmount: formatCurrency(money.cashPaidToSuppliers),
+                  })}
                   icon={<Banknote size={22} />}
                   color={money.netCashFlow >= 0 ? 'emerald' : 'red'}
                 />
@@ -318,12 +331,10 @@ export default function DashboardPage() {
           {money?.insufficientData && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
               <p className="font-medium">
-                Very little trading is recorded in this period
+                {t('dashboard.insufficientDataTitle')}
               </p>
               <p className="mt-1">
-                The figures above are calculated correctly, but they rest on too
-                few transactions to mean much, and percentages built on them will
-                swing wildly. {money.basis}
+                {t('dashboard.insufficientDataBody', { basis: money.basis ?? '' })}
               </p>
             </div>
           )}
@@ -339,12 +350,11 @@ export default function DashboardPage() {
         <>
           {ai.error && (
             <ErrorBanner
-              title="Analysis could not be produced"
+              title={t('dashboard.analysisLoadErrorTitle')}
               error={ai.error}
               onRetry={() => ai.refetch()}
             >
-              Every figure above comes from the same records, so they are
-              unaffected — only the forecasts and commentary are missing.
+              {t('dashboard.analysisLoadErrorBody')}
             </ErrorBanner>
           )}
 
@@ -382,17 +392,17 @@ export default function DashboardPage() {
         <Card>
           <CardHeader>
             <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-              <Package size={16} className="text-blue-500" /> Where to go next
+              <Package size={16} className="text-blue-500" /> {t('dashboard.whereToGoNext')}
             </h3>
           </CardHeader>
           <CardContent className="space-y-1.5 text-sm">
-            <ReportLink href="/reports/financial" label="Income, expenses and cash flow" />
-            <ReportLink href="/reports/sales" label="Sales and gross profit" />
-            <ReportLink href="/reports/purchases" label="Purchases and supplier balances" />
-            <ReportLink href="/reports/inventory-value" label="Inventory valuation" />
-            <ReportLink href="/reports/inventory" label="Stock movements and transfers" />
+            <ReportLink href="/reports/financial" label={t('dashboard.reportFinancial')} />
+            <ReportLink href="/reports/sales" label={t('dashboard.reportSales')} />
+            <ReportLink href="/reports/purchases" label={t('dashboard.reportPurchases')} />
+            <ReportLink href="/reports/inventory-value" label={t('dashboard.reportInventoryValue')} />
+            <ReportLink href="/reports/inventory" label={t('dashboard.reportInventory')} />
             {maySeeMoney && (
-              <ReportLink href="/finance/profit-loss" label="Profit and loss" />
+              <ReportLink href="/finance/profit-loss" label={t('dashboard.reportProfitLoss')} />
             )}
           </CardContent>
         </Card>
@@ -477,59 +487,60 @@ function FinancialDetail({
   money: import('@/lib/api/aiApi').DashboardFinancial | undefined;
   range: DateRange;
 }) {
+  const { t, formatCurrency, formatDate, formatNumber } = useLocale();
   const [open, setOpen] = useState(false);
   if (!money) return null;
 
   const rows: Array<{ label: string; value: number; note: string }> = [
     {
-      label: 'Sales before returns',
+      label: t('dashboard.detailGrossSalesLabel'),
       value: money.grossSales,
-      note: 'Everything invoiced in the period',
+      note: t('dashboard.detailGrossSalesNote'),
     },
     {
-      label: 'Net sales',
+      label: t('dashboard.detailNetSalesLabel'),
       value: money.netSales,
-      note: 'After approved sales returns. Sales tax is excluded — it is a liability, not income.',
+      note: t('dashboard.detailNetSalesNote'),
     },
     {
-      label: 'Cost of goods sold',
+      label: t('dashboard.detailCogsLabel'),
       value: money.cogs,
-      note: 'The cost recorded on each sale line when it was sold, so a later price change cannot rewrite past profit.',
+      note: t('dashboard.detailCogsNote'),
     },
     {
-      label: 'Operating expenses',
+      label: t('dashboard.detailOpexLabel'),
       value: money.operatingExpenses,
-      note: 'Approved claims only. A claim nobody has agreed to is not yet a cost.',
+      note: t('dashboard.detailOpexNote'),
     },
     {
-      label: 'Cash received from customers',
+      label: t('dashboard.detailCashReceivedLabel'),
       value: money.cashReceived,
-      note: 'Payments actually recorded. An unpaid invoice is not collected income.',
+      note: t('dashboard.detailCashReceivedNote'),
     },
     {
-      label: 'Cash paid to suppliers',
+      label: t('dashboard.detailCashPaidSuppliersLabel'),
       value: money.cashPaidToSuppliers,
-      note: 'Supplier payments recorded as made.',
+      note: t('dashboard.detailCashPaidSuppliersNote'),
     },
     {
-      label: 'Owed by customers',
+      label: t('dashboard.detailReceivablesLabel'),
       value: money.accountsReceivable,
-      note: 'Invoiced and not yet paid.',
+      note: t('dashboard.detailReceivablesNote'),
     },
     {
-      label: 'Owed to suppliers',
+      label: t('dashboard.detailPayablesLabel'),
       value: money.accountsPayable,
-      note: 'Received and not yet paid. A purchase order is not a liability until the goods arrive.',
+      note: t('dashboard.detailPayablesNote'),
     },
     {
-      label: 'Stock at cost',
+      label: t('dashboard.detailStockAtCostLabel'),
       value: money.inventoryValue,
-      note: 'Weighted-average cost of everything currently on hand.',
+      note: t('dashboard.detailStockAtCostNote'),
     },
     {
-      label: 'Ordered, not yet received',
+      label: t('dashboard.detailOrderedNotReceivedLabel'),
       value: money.purchaseCostOrderedNotReceived,
-      note: 'Committed to suppliers. Shown separately because it is not yet stock and not yet a payable.',
+      note: t('dashboard.detailOrderedNotReceivedNote'),
     },
   ];
 
@@ -544,15 +555,19 @@ function FinancialDetail({
         >
           <div>
             <h3 className="font-semibold text-gray-800 dark:text-gray-200">
-              Where these figures come from
+              {t('dashboard.whereFiguresComeFrom')}
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              {formatDate(range.from)} – {formatDate(range.to)} ·{' '}
-              {money.salesCount} sales, {money.itemsSold} units
+              {t('dashboard.periodSummary', {
+                from: range.from ? formatDate(range.from) : '—',
+                to: range.to ? formatDate(range.to) : '—',
+                salesCount: formatNumber(money.salesCount),
+                itemsSold: formatNumber(money.itemsSold),
+              })}
             </p>
           </div>
           <span className="text-xs text-blue-600 shrink-0 ml-3">
-            {open ? 'Hide' : 'Show'}
+            {open ? t('dashboard.hide') : t('dashboard.show')}
           </span>
         </button>
       </CardHeader>
@@ -562,9 +577,9 @@ function FinancialDetail({
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs font-semibold uppercase text-gray-500">
-                <th className="py-2 pr-4">Figure</th>
-                <th className="py-2 pr-4 text-right">Amount</th>
-                <th className="py-2">What it counts</th>
+                <th className="py-2 pr-4">{t('dashboard.figure')}</th>
+                <th className="py-2 pr-4 text-right">{t('common.amount')}</th>
+                <th className="py-2">{t('dashboard.whatItCounts')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
@@ -601,15 +616,16 @@ function StockAlerts({
   out: any[];
   loading: boolean;
 }) {
+  const { t, formatNumber } = useLocale();
   return (
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-            <AlertTriangle size={16} className="text-amber-500" /> Stock Alerts
+            <AlertTriangle size={16} className="text-amber-500" /> {t('dashboard.stockAlerts')}
           </h3>
           {low.length + out.length > 0 && (
-            <Badge variant="warning">{low.length + out.length}</Badge>
+            <Badge variant="warning">{formatNumber(low.length + out.length)}</Badge>
           )}
         </div>
       </CardHeader>
@@ -618,9 +634,9 @@ function StockAlerts({
           <div className="h-24 rounded-lg bg-gray-100 dark:bg-gray-700/50 animate-pulse" />
         ) : out.length === 0 && low.length === 0 ? (
           <div className="py-6 text-center">
-            <p className="text-sm text-gray-500">Every product is above its reorder level</p>
+            <p className="text-sm text-gray-500">{t('dashboard.allStockHealthyTitle')}</p>
             <p className="mt-1 text-xs text-gray-500">
-              Nothing is out of stock and nothing is running low.
+              {t('dashboard.allStockHealthyBody')}
             </p>
           </div>
         ) : (
@@ -628,7 +644,7 @@ function StockAlerts({
             {out.length > 0 && (
               <div className="bg-red-50 dark:bg-red-900/20 rounded-lg p-3">
                 <p className="text-xs font-semibold text-red-700 dark:text-red-400 mb-2">
-                  OUT OF STOCK ({out.length})
+                  {t('dashboard.outOfStockCount', { count: out.length })}
                 </p>
                 <ul className="space-y-1">
                   {out.slice(0, 5).map((p) => (
@@ -648,7 +664,7 @@ function StockAlerts({
             {low.length > 0 && (
               <div className="bg-amber-50 dark:bg-amber-900/20 rounded-lg p-3">
                 <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mb-2">
-                  LOW STOCK ({low.length})
+                  {t('dashboard.lowStockCount', { count: low.length })}
                 </p>
                 <ul className="space-y-1">
                   {low.slice(0, 5).map((p) => (
@@ -659,7 +675,7 @@ function StockAlerts({
                       <span className="text-gray-700 dark:text-gray-300 truncate">
                         {p.name}
                       </span>
-                      <Badge variant="warning">{p.quantity}</Badge>
+                      <Badge variant="warning">{formatNumber(p.quantity)}</Badge>
                     </li>
                   ))}
                 </ul>
@@ -668,7 +684,7 @@ function StockAlerts({
             {low.length + out.length > 10 && (
               <p className="text-xs text-gray-500 text-center">
                 <Link href="/products" className="text-blue-600 hover:underline">
-                  See all {low.length + out.length}
+                  {t('dashboard.seeAllCount', { count: low.length + out.length })}
                 </Link>
               </p>
             )}
@@ -696,6 +712,7 @@ function WarehouseMovement({
   enabled: boolean;
   range: DateRange;
 }) {
+  const { t, formatNumber } = useLocale();
   const [data, setData] = useState<
     Array<{
       warehouseId: number;
@@ -748,32 +765,32 @@ function WarehouseMovement({
     <Card>
       <CardHeader>
         <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-          <TruckIcon size={16} className="text-emerald-500" /> Warehouse Activity
+          <TruckIcon size={16} className="text-emerald-500" /> {t('dashboard.warehouseActivity')}
         </h3>
       </CardHeader>
       <CardContent>
         {!enabled ? (
           <p className="py-6 text-center text-xs text-gray-500">
-            Needs the inventory reporting permission.
+            {t('dashboard.needsInventoryPermission')}
           </p>
         ) : warehousePanelFailed ? (
           <div className="py-6 text-center">
             <p className="text-xs text-gray-500 dark:text-gray-500">
-              Warehouse activity could not be loaded.
+              {t('dashboard.warehouseLoadError')}
             </p>
             <button
               type="button"
               onClick={() => setWarehousePanelReload(n => n + 1)}
               className="mt-2 text-xs font-medium text-blue-600 hover:underline"
             >
-              Try again
+              {t('common.tryAgain')}
             </button>
           </div>
         ) : !data ? (
           <div className="h-24 rounded-lg bg-gray-100 dark:bg-gray-700/50 animate-pulse" />
         ) : data.length === 0 ? (
           <p className="py-6 text-center text-xs text-gray-500">
-            No stock movements recorded in this period.
+            {t('dashboard.noStockMovements')}
           </p>
         ) : (
           <ul className="space-y-2.5">
@@ -781,23 +798,23 @@ function WarehouseMovement({
               <li key={row.warehouseId} className="text-sm">
                 <div className="flex justify-between items-center">
                   <span className="text-gray-700 dark:text-gray-300">
-                    Warehouse {row.warehouseId}
+                    {t('dashboard.warehouseNumber', { id: row.warehouseId })}
                   </span>
                   <span className="text-xs text-gray-500 tabular-nums">
-                    {row.unitsOnHand} on hand
+                    {t('dashboard.unitsOnHand', { count: formatNumber(row.unitsOnHand) })}
                   </span>
                 </div>
                 <div className="mt-1 flex gap-2 text-[11px] text-gray-500">
                   <span className="inline-flex items-center gap-0.5">
                     <ArrowUpRight size={10} className="text-emerald-500" />
-                    {row.unitsReceived} in
+                    {t('dashboard.unitsIn', { count: formatNumber(row.unitsReceived) })}
                   </span>
                   <span className="inline-flex items-center gap-0.5">
                     <ArrowDownRight size={10} className="text-red-400" />
-                    {row.unitsIssued} out
+                    {t('dashboard.unitsOut', { count: formatNumber(row.unitsIssued) })}
                   </span>
                   {row.unitsTransferred > 0 && (
-                    <span>{row.unitsTransferred} transferred</span>
+                    <span>{t('dashboard.unitsTransferred', { count: formatNumber(row.unitsTransferred) })}</span>
                   )}
                 </div>
               </li>
@@ -805,8 +822,7 @@ function WarehouseMovement({
           </ul>
         )}
         <p className="mt-3 text-xs text-gray-500">
-          A transfer moves stock between warehouses the business already owns. It
-          is neither a sale nor a purchase, and it changes no total.
+          {t('dashboard.transferNote')}
         </p>
       </CardContent>
     </Card>
@@ -838,6 +854,7 @@ function ErrorBanner({
   onRetry: () => void;
   children?: React.ReactNode;
 }) {
+  const { t } = useLocale();
   const labelled = labelApiError(title, error);
   return (
     <div
@@ -856,8 +873,7 @@ function ErrorBanner({
         onClick={onRetry}
         className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium hover:underline"
       >
-        <RefreshCw size={12} /> Try again
-      </button>
+        <RefreshCw size={12} /> {t('dashboard.tryAgain')} </button>
     </div>
   );
 }

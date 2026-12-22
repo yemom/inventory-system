@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from '@/i18n';
 
 import React, { useState, useEffect, useCallback } from "react";
 
@@ -46,6 +47,7 @@ type WarehouseTableRow = Record<string, unknown> & {
 };
 
 export default function WarehousesPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
 
   const [warehouseList, setWarehouseList] = useState<Warehouse[]>([]);
@@ -238,7 +240,7 @@ export default function WarehousesPage() {
   const columns: Column<WarehouseTableRow>[] = [
     {
       key: "name",
-      label: "Warehouse / Store",
+      label: t('inventory.warehouseStore'),
 
       render: (_, row) => (
         <div className="flex items-center gap-2.5">
@@ -255,7 +257,7 @@ export default function WarehousesPage() {
 
     {
       key: "location",
-      label: "Location",
+      label: t('inventory.location'),
 
       render: (value) => {
         const locationValue =
@@ -281,7 +283,7 @@ export default function WarehousesPage() {
 
     {
       key: "managerName",
-      label: "Supervisor",
+      label: t('common.roleSupervisor'),
 
       render: (_, row) => {
         const hasManager = Boolean(row.managerName);
@@ -316,7 +318,7 @@ export default function WarehousesPage() {
 
     {
       key: "active",
-      label: "Status",
+      label: t('common.status'),
 
       render: (value) => {
         const isActive = Boolean(value);
@@ -333,13 +335,12 @@ export default function WarehousesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Warehouses"
-        subtitle="Manage physical depots, branches, retail store fronts, and inventory locations"
+        title={t('navigation.warehouses')}
+        subtitle={t('inventory.managePhysicalDepotsBranchesRetail')}
         actions={
           <Button onClick={openCreate}>
             <Plus size={15} />
-            Add Warehouse
-          </Button>
+            {t('inventory.addWarehouse')} </Button>
         }
       />
 
@@ -363,7 +364,7 @@ export default function WarehousesPage() {
                 }
               }}
               className="rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-blue-600"
-              title="Edit warehouse"
+              title={t('inventory.editWarehouse')}
             >
               <Edit size={14} />
             </button>
@@ -378,30 +379,30 @@ export default function WarehousesPage() {
       >
         <form onSubmit={handleSave} className="space-y-4">
           <Input
-            label="Name"
-            placeholder="e.g. Main Distribution Center"
+            label={t('CRM.name')}
+            placeholder={t('inventory.eGMainDistributionCenter')}
             value={name}
             onChange={(event) => setName(event.target.value)}
             required
           />
 
           <Input
-            label="Location"
-            placeholder="Address or City"
+            label={t('inventory.location')}
+            placeholder={t('inventory.addressOrCity')}
             value={location}
             onChange={(event) => setLocation(event.target.value)}
           />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
-              label="Manager Name"
-              placeholder="Contact person"
+              label={t('inventory.managerName')}
+              placeholder={t('inventory.contactPerson')}
               value={managerName}
               onChange={(event) => setManagerName(event.target.value)}
             />
 
             <Input
-              label="Phone Number"
+              label={t('authentication.phone')}
               placeholder="+251..."
               value={contactPhone}
               onChange={(event) => setContactPhone(event.target.value)}
@@ -415,8 +416,7 @@ export default function WarehousesPage() {
               onClick={handleClose}
               disabled={saving}
             >
-              Cancel
-            </Button>
+              {t('common.cancel')} </Button>
 
             <Button type="submit" loading={saving} disabled={saving}>
               {editing ? "Update Warehouse" : "Save Warehouse"}

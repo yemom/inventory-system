@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -15,6 +16,7 @@ const ETB = (n: number) =>
   new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB', minimumFractionDigits: 2 }).format(n);
 
 export default function AccountantTaxCompliancePage() {
+  const { t } = useLocale();
   const { hasPermission } = useAuth();
   const canView = hasPermission('TAX_DASHBOARD_VIEW') || hasPermission('ACCOUNTING_VIEW') || hasPermission('SUPER_ADMIN');
 
@@ -65,8 +67,8 @@ export default function AccountantTaxCompliancePage() {
     return (
       <div className="p-8 text-center text-gray-500">
         <Shield className="mx-auto mb-2 text-amber-500" size={40} />
-        <p className="text-lg font-semibold">Access Restricted</p>
-        <p className="mt-1 text-sm">You need TAX_DASHBOARD_VIEW or ACCOUNTING_VIEW permission to access this page.</p>
+        <p className="text-lg font-semibold">{t('accounting.accessRestricted')}</p>
+        <p className="mt-1 text-sm">{t('accounting.youNeedTaxDashboardView')}</p>
       </div>
     );
   }
@@ -82,8 +84,8 @@ export default function AccountantTaxCompliancePage() {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title="Tax & Compliance Hub"
-        subtitle="Ethiopian VAT, Turnover Tax, Withholding, and Statutory Compliance Deadlines"
+        title={t('accounting.taxComplianceHub')}
+        subtitle={t('accounting.ethiopianVatTurnoverTaxWithholding')}
         actions={
           <div className="flex items-center gap-3">
             <select
@@ -99,8 +101,7 @@ export default function AccountantTaxCompliancePage() {
               className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              Refresh
-            </button>
+              {t('accounting.refresh')} </button>
           </div>
         }
       />
@@ -115,25 +116,25 @@ export default function AccountantTaxCompliancePage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gray-500">Output VAT (Sales)</span>
+            <span className="text-xs font-medium text-gray-500">{t('accounting.outputVatSales')}</span>
             <span className="rounded-full bg-red-50 p-2 text-red-600 dark:bg-red-950/40"><TrendingUp size={16} /></span>
           </div>
           <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-gray-100">{ETB(taxSummary?.outputVat ?? 0)}</p>
-          <p className="mt-1 text-xs text-gray-500">Standard 15% rate applied to sales</p>
+          <p className="mt-1 text-xs text-gray-500">{t('accounting.standard15RateAppliedTo')}</p>
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gray-500">Input VAT Recoverable</span>
+            <span className="text-xs font-medium text-gray-500">{t('accounting.inputVatRecoverable')}</span>
             <span className="rounded-full bg-emerald-50 p-2 text-emerald-600 dark:bg-emerald-950/40"><TrendingDown size={16} /></span>
           </div>
           <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-gray-100">{ETB(taxSummary?.eligibleInputVat ?? 0)}</p>
-          <p className="mt-1 text-xs text-gray-500">Verified purchases with tax invoices</p>
+          <p className="mt-1 text-xs text-gray-500">{t('accounting.verifiedPurchasesWithTaxInvoices')}</p>
         </div>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gray-500">Net VAT Liability</span>
+            <span className="text-xs font-medium text-gray-500">{t('accounting.netVatLiability')}</span>
             <span className="rounded-full bg-amber-50 p-2 text-amber-600 dark:bg-amber-950/40"><DollarSign size={16} /></span>
           </div>
           <p className={`mt-2 text-2xl font-bold ${(taxSummary?.estimatedNetVat ?? 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-gray-100'}`}>
@@ -146,13 +147,13 @@ export default function AccountantTaxCompliancePage() {
 
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gray-500">Compliance Health Score</span>
+            <span className="text-xs font-medium text-gray-500">{t('accounting.complianceHealthScore')}</span>
             <span className="rounded-full bg-blue-50 p-2 text-blue-600 dark:bg-blue-950/40"><Shield size={16} /></span>
           </div>
           <p className="mt-2 text-2xl font-bold text-blue-600 dark:text-blue-400">
             {complianceScore !== null ? `${complianceScore}%` : '100%'}
           </p>
-          <p className="mt-1 text-xs text-gray-500">{pendingFilings} pending compliance action(s)</p>
+          <p className="mt-1 text-xs text-gray-500">{pendingFilings} {t('accounting.pendingComplianceActionS')}</p>
         </div>
       </div>
 
@@ -163,14 +164,13 @@ export default function AccountantTaxCompliancePage() {
           className="group rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-800"
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">Tax Management</h3>
+            <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">{t('navigation.taxManagement')}</h3>
             <ExternalLink size={16} className="text-gray-500 group-hover:text-blue-600" />
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-500">
-            Log tax payments, file returns, calculate monthly VAT declarations, and view tax settlement history.
-          </p>
+            {t('accounting.logTaxPaymentsFileReturns')} </p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
-            Open Tax Manager <ChevronRight size={14} />
+            {t('accounting.openTaxManager')} <ChevronRight size={14} />
           </span>
         </Link>
 
@@ -179,14 +179,13 @@ export default function AccountantTaxCompliancePage() {
           className="group rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-800"
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">Monthly Tax Reports</h3>
+            <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">{t('accounting.monthlyTaxReports')}</h3>
             <ExternalLink size={16} className="text-gray-500 group-hover:text-blue-600" />
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-500">
-            Generate monthly and annual VAT, TOT, and withholding tax summaries with drilldowns to individual invoices.
-          </p>
+            {t('accounting.generateMonthlyAndAnnualVat')} </p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
-            View Tax Reports <ChevronRight size={14} />
+            {t('accounting.viewTaxReports')} <ChevronRight size={14} />
           </span>
         </Link>
 
@@ -195,14 +194,13 @@ export default function AccountantTaxCompliancePage() {
           className="group rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-800"
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">Tax Rules & Rates</h3>
+            <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">{t('accounting.taxRulesRates')}</h3>
             <ExternalLink size={16} className="text-gray-500 group-hover:text-blue-600" />
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-500">
-            Configure ERCA standard VAT (15%), TOT rates (2%/10%), withholding exemptions, and category taxability.
-          </p>
+            {t('accounting.configureErcaStandardVat15')} </p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
-            Manage Rules <ChevronRight size={14} />
+            {t('accounting.manageRules')} <ChevronRight size={14} />
           </span>
         </Link>
 
@@ -211,14 +209,13 @@ export default function AccountantTaxCompliancePage() {
           className="group rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-800"
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">AI Compliance Center</h3>
+            <h3 className="font-semibold text-gray-900 group-hover:text-blue-600 dark:text-gray-100">{t('accounting.aiComplianceCenter')}</h3>
             <ExternalLink size={16} className="text-gray-500 group-hover:text-blue-600" />
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-500">
-            Audit logs, automated compliance health checks, statutory filing checklists, and conversational AI audit analysis.
-          </p>
+            {t('accounting.auditLogsAutomatedComplianceHealth')} </p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
-            Open Compliance <ChevronRight size={14} />
+            {t('accounting.openCompliance')} <ChevronRight size={14} />
           </span>
         </Link>
       </div>
@@ -227,29 +224,25 @@ export default function AccountantTaxCompliancePage() {
       <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
           <Calendar size={16} className="text-blue-600 dark:text-blue-400" />
-          Ethiopian Revenue and Customs Authority (ERCA) Filing Deadlines
-        </h3>
+          {t('accounting.ethiopianRevenueAndCustomsAuthority')} </h3>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-lg border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
-            <p className="text-xs font-semibold uppercase text-gray-500">Value Added Tax (VAT)</p>
-            <p className="mt-1 text-sm font-bold text-gray-900 dark:text-gray-100">30th of Every Month</p>
+            <p className="text-xs font-semibold uppercase text-gray-500">{t('accounting.valueAddedTaxVat')}</p>
+            <p className="mt-1 text-sm font-bold text-gray-900 dark:text-gray-100">{t('accounting.k30thOfEveryMonth')}</p>
             <p className="mt-1 text-xs text-gray-500">
-              Proclamation No. 285/2002. Reconcile sales invoices with purchase input VAT declarations.
-            </p>
+              {t('accounting.proclamationNo2852002Reconcile')} </p>
           </div>
           <div className="rounded-lg border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
-            <p className="text-xs font-semibold uppercase text-gray-500">Employment Income Tax & Pension</p>
-            <p className="mt-1 text-sm font-bold text-gray-900 dark:text-gray-100">30th of Every Month</p>
+            <p className="text-xs font-semibold uppercase text-gray-500">{t('accounting.employmentIncomeTaxPension')}</p>
+            <p className="mt-1 text-sm font-bold text-gray-900 dark:text-gray-100">{t('accounting.k30thOfEveryMonth')}</p>
             <p className="mt-1 text-xs text-gray-500">
-              Proclamations No. 979/2016 and 715/2011. Pay withholding and 7% + 11% pension contributions.
-            </p>
+              {t('accounting.proclamationsNo9792016And')} </p>
           </div>
           <div className="rounded-lg border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
-            <p className="text-xs font-semibold uppercase text-gray-500">Annual Business Profit Tax</p>
-            <p className="mt-1 text-sm font-bold text-gray-900 dark:text-gray-100">Hamle 30 (August 6) / Sene 30</p>
+            <p className="text-xs font-semibold uppercase text-gray-500">{t('accounting.annualBusinessProfitTax')}</p>
+            <p className="mt-1 text-sm font-bold text-gray-900 dark:text-gray-100">{t('accounting.hamle30August6Sene')}</p>
             <p className="mt-1 text-xs text-gray-500">
-              Category A & B taxpayers annual audited accounts filing based on Ethiopian fiscal year.
-            </p>
+              {t('accounting.categoryABTaxpayersAnnual')} </p>
           </div>
         </div>
       </div>

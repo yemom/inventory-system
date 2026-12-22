@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -30,32 +31,31 @@ import { formatCurrency } from '@/lib/utils';
 
 type View = 'movements' | 'transfers' | 'shrinkage' | 'slow-moving';
 
-const VIEWS: Array<{ key: View; label: string; note: string }> = [
+const VIEWS: Array<{ key: View; labelKey: string; noteKey: string }> = [
   {
     key: 'movements',
-    label: 'Movement history',
-    note: 'Every approved movement, with where the units came from and went to.',
+    labelKey: 'inventory.movementHistory',
+    noteKey: 'inventory.movementHistoryNote',
   },
   {
     key: 'transfers',
-    label: 'Warehouse transfers',
-    note:
-      'Stock moving between warehouses the business already owns. A transfer is neither a sale nor a purchase, and it changes no total.',
+    labelKey: 'inventory.warehouseTransfers',
+    noteKey: 'inventory.warehouseTransfersNote',
   },
   {
     key: 'shrinkage',
-    label: 'Adjustments & losses',
-    note:
-      'Damage, expiry and stock adjustments — the movements that took stock away.',
+    labelKey: 'inventory.adjustmentsAndLosses',
+    noteKey: 'inventory.adjustmentsAndLossesNote',
   },
   {
     key: 'slow-moving',
-    label: 'Slow-moving',
-    note: 'Stock with a value sitting in the warehouse that nothing has sold.',
+    labelKey: 'inventory.slowMoving',
+    noteKey: 'inventory.slowMovingNote',
   },
 ];
 
 export default function InventoryReportPage() {
+  const { t, formatNumber } = useLocale();
   const [view, setView] = useState<View>('movements');
 
   // The portfolio summary is taken from the valuation report rather than
@@ -106,36 +106,36 @@ export default function InventoryReportPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Inventory"
-        subtitle="Where stock is, how it got there, and what it is worth — all from the movement ledger"
+        title={t('navigation.inventory')}
+        subtitle={t('inventory.whereStockIsHowIt')}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          title="Stock at Cost"
+          title={t('inventory.stockAtCost')}
           value={valuation ? formatCurrency(cost) : '…'}
-          changeLabel="moving weighted average"
+          changeLabel={t('inventory.movingWeightedAverage')}
           color="blue"
           icon={<Warehouse size={20} />}
         />
         <StatCard
-          title="Units on Hand"
-          value={valuation ? units.toLocaleString() : '…'}
-          changeLabel={`${rows.length} product/warehouse lines`}
+          title={t('inventory.unitsOnHand')}
+          value={valuation ? formatNumber(units) : '…'}
+          changeLabel={t('inventory.productWarehouseLines', { count: formatNumber(rows.length) })}
           color="purple"
           icon={<Package size={20} />}
         />
         <StatCard
-          title="Unrealised Margin"
+          title={t('inventory.unrealisedMargin')}
           value={valuation ? formatCurrency(retail - cost) : '…'}
-          changeLabel="if everything sold at list"
+          changeLabel={t('inventory.ifEverythingSoldAtList')}
           color="emerald"
           icon={<TrendingUp size={20} />}
         />
         <StatCard
-          title="Low or Out of Stock"
-          value={needsReordering === null ? '…' : String(needsReordering)}
-          changeLabel="products at or below their reorder level"
+          title={t('inventory.lowOrOutOfStock')}
+          value={needsReordering === null ? '…' : formatNumber(needsReordering)}
+          changeLabel={t('inventory.productsAtOrBelowReorder')}
           color="red"
           icon={<AlertTriangle size={20} />}
         />
@@ -146,17 +146,14 @@ export default function InventoryReportPage() {
         <CardContent className="p-0">
           <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
             <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-              Where the value sits
-            </h3>
+              {t('inventory.whereTheValueSits')} </h3>
             <p className="text-xs text-gray-500">
-              Stock is valued per warehouse at the average cost actually paid there.
-            </p>
+              {t('inventory.stockIsValuedPerWarehouse')} </p>
           </div>
           <div className="px-4 py-3">
             {Object.keys(byWarehouse).length === 0 ? (
               <p className="py-4 text-center text-xs text-gray-500">
-                Nothing is currently held in stock.
-              </p>
+                {t('inventory.nothingIsCurrentlyHeldIn')} </p>
             ) : (
               <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-2 text-sm">
                 {Object.entries(byWarehouse)
@@ -169,8 +166,7 @@ export default function InventoryReportPage() {
                         {formatCurrency(stats.cost)}
                       </dd>
                       <dd className="text-[11px] text-gray-500">
-                        {stats.units.toLocaleString()} units
-                      </dd>
+                        {formatNumber(stats.units)} {t('inventory.units')} </dd>
                     </div>
                   ))}
               </dl>
@@ -193,84 +189,84 @@ export default function InventoryReportPage() {
                 : 'border-transparent text-gray-500 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
-            {item.label}
+            {t(item.labelKey)}
           </button>
         ))}
       </div>
 
-      <p className="text-xs text-gray-500">{active.note}</p>
+      <p className="text-xs text-gray-500">{t(active.noteKey)}</p>
 
       {view === 'movements' && (
         <ReportScreen
-          title="Movement History"
+          title={t('inventory.movementHistory')}
           hideHeader
           report="movements"
           columns={[
-            { key: 'date', label: 'Date' },
-            { key: 'type', label: 'Type' },
-            { key: 'product', label: 'Product' },
-            { key: 'from', label: 'From' },
-            { key: 'to', label: 'To' },
-            { key: 'quantity', label: 'Quantity', numeric: true },
-            { key: 'unitCost', label: 'Unit cost', money: true },
-            { key: 'reference', label: 'Reference' },
-            { key: 'reason', label: 'Reason' },
-            { key: 'recordedBy', label: 'Recorded by' },
+            { key: 'date', label: t('accounting.date') },
+            { key: 'type', label: t('accounting.type') },
+            { key: 'product', label: t('CRM.product') },
+            { key: 'from', label: t('humanResources.from') },
+            { key: 'to', label: t('humanResources.to') },
+            { key: 'quantity', label: t('common.quantity'), numeric: true },
+            { key: 'unitCost', label: t('inventory.unitCost2'), money: true },
+            { key: 'reference', label: t('common.reference') },
+            { key: 'reason', label: t('accounting.reason') },
+            { key: 'recordedBy', label: t('inventory.recordedBy') },
           ]}
         />
       )}
 
       {view === 'transfers' && (
         <ReportScreen
-          title="Warehouse Transfers"
+          title={t('inventory.warehouseTransfers')}
           hideHeader
           report="transfers"
           columns={[
-            { key: 'date', label: 'Date' },
-            { key: 'product', label: 'Product' },
-            { key: 'from', label: 'From' },
-            { key: 'to', label: 'To' },
-            { key: 'quantity', label: 'Quantity', numeric: true },
-            { key: 'reference', label: 'Reference' },
-            { key: 'recordedBy', label: 'Recorded by' },
+            { key: 'date', label: t('accounting.date') },
+            { key: 'product', label: t('CRM.product') },
+            { key: 'from', label: t('humanResources.from') },
+            { key: 'to', label: t('humanResources.to') },
+            { key: 'quantity', label: t('common.quantity'), numeric: true },
+            { key: 'reference', label: t('common.reference') },
+            { key: 'recordedBy', label: t('inventory.recordedBy') },
           ]}
         />
       )}
 
       {view === 'shrinkage' && (
         <ReportScreen
-          title="Adjustments, Damage & Expiry"
+          title={t('inventory.adjustmentsDamageExpiry')}
           hideHeader
           report="shrinkage"
           columns={[
-            { key: 'date', label: 'Date' },
-            { key: 'type', label: 'Type' },
-            { key: 'product', label: 'Product' },
-            { key: 'warehouse', label: 'Warehouse' },
-            { key: 'quantity', label: 'Units lost', numeric: true },
-            { key: 'unitCost', label: 'Unit cost', money: true },
-            { key: 'value', label: 'Value lost', money: true },
-            { key: 'reason', label: 'Reason' },
-            { key: 'approvedBy', label: 'Approved by' },
-            { key: 'reference', label: 'Reference' },
+            { key: 'date', label: t('accounting.date') },
+            { key: 'type', label: t('accounting.type') },
+            { key: 'product', label: t('CRM.product') },
+            { key: 'warehouse', label: t('inventory.warehouse') },
+            { key: 'quantity', label: t('inventory.unitsLost'), numeric: true },
+            { key: 'unitCost', label: t('inventory.unitCost2'), money: true },
+            { key: 'value', label: t('inventory.valueLost'), money: true },
+            { key: 'reason', label: t('accounting.reason') },
+            { key: 'approvedBy', label: t('inventory.approvedBy') },
+            { key: 'reference', label: t('common.reference') },
           ]}
         />
       )}
 
       {view === 'slow-moving' && (
         <ReportScreen
-          title="Slow-moving Stock"
+          title={t('inventory.slowMovingStock')}
           hideHeader
           report="slow-moving"
           dateFiltered={false}
           extraParams={{ lookbackDays: 60 }}
           columns={[
             { key: 'sku', label: 'SKU' },
-            { key: 'product', label: 'Product' },
-            { key: 'quantity', label: 'On hand', numeric: true },
-            { key: 'unitCost', label: 'Unit cost', money: true },
-            { key: 'valueAtCost', label: 'Value at cost', money: true },
-            { key: 'reorderLevel', label: 'Reorder level' },
+            { key: 'product', label: t('CRM.product') },
+            { key: 'quantity', label: t('inventory.onHand'), numeric: true },
+            { key: 'unitCost', label: t('inventory.unitCost2'), money: true },
+            { key: 'valueAtCost', label: t('inventory.valueAtCost'), money: true },
+            { key: 'reorderLevel', label: t('inventory.reorderLevel') },
           ]}
         />
       )}

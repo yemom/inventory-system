@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useState } from 'react';
 import { AlertTriangle, Loader2, RefreshCw, Sparkles } from 'lucide-react';
@@ -28,6 +29,7 @@ import { formatDate } from '@/lib/utils';
  * is not worth acting on, and one that has never been wrong is worth nothing.
  */
 export default function AiReportPage() {
+  const { t, formatNumber } = useLocale();
   const { hasPermission } = useAuth();
   const [range, setRange] = useState<DateRange>(() => lastNDays(90));
   const [horizon, setHorizon] = useState(14);
@@ -45,16 +47,15 @@ export default function AiReportPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Forecast & AI Alerts"
-        subtitle="Computed from this application's own recorded transactions. Read-only: nothing here changes stock, payments or the accounts."
+        title={t('intelligence.forecastAiAlerts')}
+        subtitle={t('intelligence.computedFromThisApplicationsOwn')}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <DateRangeFilter value={range} onChange={setRange} label="History window" />
+        <DateRangeFilter value={range} onChange={setRange} label={t('intelligence.historyWindow')} />
         {ai.isFetching && (
           <span className="flex items-center gap-1.5 text-xs text-gray-500">
-            <Loader2 size={13} className="animate-spin" /> Analysing
-          </span>
+            <Loader2 size={13} className="animate-spin" /> {t('intelligence.analysing')} </span>
         )}
       </div>
 
@@ -63,31 +64,25 @@ export default function AiReportPage() {
           role="alert"
           className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
         >
-          <p className="font-medium">The analysis could not be produced</p>
+          <p className="font-medium">{t('intelligence.theAnalysisCouldNotBe')}</p>
           <p className="mt-1 text-xs">
-            This is a failure to compute, not an absence of activity. The
-            dashboards and reports are unaffected — they do not depend on these
-            models.
-          </p>
+            {t('intelligence.thisIsAFailureTo')} </p>
           <button
             type="button"
             onClick={() => ai.refetch()}
             className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium hover:underline"
           >
-            <RefreshCw size={12} /> Try again
-          </button>
+            <RefreshCw size={12} /> {t('dashboard.tryAgain')} </button>
         </div>
       )}
 
       {ai.data?.enabled === false && (
         <div className="rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800 px-4 py-3 text-sm text-gray-600 dark:text-gray-500">
-          <p className="font-medium">The intelligence service is switched off</p>
+          <p className="font-medium">{t('intelligence.theIntelligenceServiceIsSwitched')}</p>
           <p className="mt-1 text-xs">
             {ai.data.disabled ??
               'AI_ENABLED is false for this deployment.'}{' '}
-            Every financial figure on every other screen is unaffected — those
-            are computed by the reporting layer, not by these models.
-          </p>
+            {t('intelligence.everyFinancialFigureOnEvery')} </p>
         </div>
       )}
 
@@ -118,11 +113,9 @@ export default function AiReportPage() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-                <Sparkles size={16} className="text-purple-500" /> Trained models
-              </h3>
+                <Sparkles size={16} className="text-purple-500" /> {t('intelligence.trainedModels')} </h3>
               <span className="text-xs text-gray-500">
-                What the forecast was built from, and how wrong it has been
-              </span>
+                {t('intelligence.whatTheForecastWasBuilt')} </span>
             </div>
           </CardHeader>
           <CardContent className="p-0">
@@ -130,9 +123,7 @@ export default function AiReportPage() {
               <div className="h-24 animate-pulse bg-gray-100 dark:bg-gray-700/50 m-4 rounded-lg" />
             ) : (models.data ?? []).length === 0 ? (
               <p className="px-6 py-6 text-center text-xs text-gray-500">
-                No model has been trained yet. One is trained the first time a
-                forecast is requested with enough history behind it.
-              </p>
+                {t('intelligence.noModelHasBeenTrained2')} </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -168,7 +159,7 @@ export default function AiReportPage() {
                             : '—'}
                         </td>
                         <td className="px-4 py-2.5 tabular-nums text-gray-500">
-                          {Number(model.sampleSize ?? 0).toLocaleString()}
+                          {formatNumber(Number(model.sampleSize ?? 0))}
                         </td>
                         <td className="px-4 py-2.5 tabular-nums text-gray-700 dark:text-gray-300">
                           {String(model.mae ?? '—')}
@@ -185,13 +176,7 @@ export default function AiReportPage() {
               </div>
             )}
             <p className="px-6 py-3 text-xs text-gray-500 border-t border-gray-100 dark:divide-gray-700/50">
-              Accuracy is measured by backtesting on held-out history in
-              chronological order — the model is fitted on the earlier part of the
-              series and scored on the later part it never saw. Training period,
-              sample size and measured error are recorded with every version so a
-              figure already reported can always be traced to the model that
-              produced it.
-            </p>
+              {t('intelligence.accuracyIsMeasuredByBacktesting')} </p>
           </CardContent>
         </Card>
       )}
@@ -199,9 +184,7 @@ export default function AiReportPage() {
       <Card>
         <CardHeader>
           <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-            <AlertTriangle size={16} className="text-amber-500" /> What this
-            service will not do
-          </h3>
+            <AlertTriangle size={16} className="text-amber-500" /> {t('intelligence.whatThisServiceWillNot')} </h3>
         </CardHeader>
         <CardContent>
           <ul className="space-y-1.5 text-xs text-gray-500 dark:text-gray-500">

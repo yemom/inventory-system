@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { resolveChatbotMode } from '@/lib/chatbot/roleConfig';
+import { useLocale } from '@/i18n';
 
 const loadChatbotWidget = () => import('@/components/chat/ChatbotWidget');
 
@@ -20,6 +21,7 @@ const ChatbotWidget = dynamic(loadChatbotWidget, {
 export default function LazyChatbot() {
   const [activated, setActivated] = useState(false);
   const { user, hasPermission } = useAuth();
+  const { t } = useLocale();
 
   if (activated) {
     return <ChatbotWidget initialOpen />;
@@ -33,9 +35,9 @@ export default function LazyChatbot() {
       onClick={() => setActivated(true)}
       onPointerEnter={() => void loadChatbotWidget()}
       onFocus={() => void loadChatbotWidget()}
-      aria-label="Open chatbot"
+      aria-label={t('intelligence.openChatbot')}
       aria-expanded={false}
-      title="Open chatbot"
+      title={t('intelligence.openChatbot')}
       data-testid="chatbot-launcher"
       data-chatbot-role={user?.role ?? 'CUSTOMER'}
       data-chatbot-mode={activeMode}

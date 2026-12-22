@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -45,6 +46,7 @@ import LanguageSelector from '@/components/layout/LanguageSelector';
  */
 
 export default function CustomerSupportPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
 
   const [session, setSession] = useState<StoredCustomerSession | null>(
@@ -242,11 +244,9 @@ export default function CustomerSupportPage() {
         <div className="w-full max-w-md">
           <div className="text-center">
             <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-              StockFlow Support
-            </h1>
+              {t('common.stockflowSupport')} </h1>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-500">
-              Ask about products, your orders, returns and payments.
-            </p>
+              {t('common.askAboutProductsYourOrders')} </p>
           </div>
 
           <form
@@ -255,16 +255,13 @@ export default function CustomerSupportPage() {
           >
             <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-500">
               <ShieldCheck size={14} className="text-blue-600" />
-              Sign in with the email and order number on your receipt.
-              No password is needed or stored.
-            </div>
+              {t('common.signInWithTheEmail')} </div>
 
             <label
               htmlFor="customer-email"
               className="mt-4 block text-xs font-medium text-gray-600 dark:text-gray-500"
             >
-              Email address
-            </label>
+              {t('common.emailAddress')} </label>
             <input
               id="customer-email"
               type="email"
@@ -280,14 +277,13 @@ export default function CustomerSupportPage() {
               htmlFor="customer-order"
               className="mt-3 block text-xs font-medium text-gray-600 dark:text-gray-500"
             >
-              Order number
-            </label>
+              {t('common.orderNumber')} </label>
             <input
               id="customer-order"
               required
               value={orderNumber}
               onChange={(event) => setOrderNumber(event.target.value)}
-              placeholder="SO-000123"
+              placeholder={t('common.so000123')}
               className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
             />
 
@@ -309,16 +305,13 @@ export default function CustomerSupportPage() {
             </button>
 
             <p className="mt-3 text-center text-[11px] text-gray-500">
-              The token this creates works for this conversation and
-              expires. It is never used for anything else.
-            </p>
+              {t('common.theTokenThisCreatesWorks')} </p>
           </form>
 
           <p className="mt-4 text-center text-xs text-gray-500">
-            Are you a member of staff?{' '}
+            {t('common.areYouAMemberOf')}{' '}
             <Link href="/login" className="text-blue-600 hover:underline dark:text-blue-400">
-              Sign in to the dashboard
-            </Link>
+              {t('common.signInToTheDashboard')} </Link>
           </p>
         </div>
       </div>
@@ -332,22 +325,20 @@ export default function CustomerSupportPage() {
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
         <div>
           <h1 className="text-lg font-bold text-gray-900 dark:text-gray-100">
-            StockFlow Support
-          </h1>
+            {t('common.stockflowSupport')} </h1>
           <p className="text-xs text-gray-500 dark:text-gray-500">
-            Signed in as {session.customerName} ·{' '}
+            {t('common.signedInAs')} {session.customerName} ·{' '}
             {session.email}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="success">Verified order</Badge>
+          <Badge variant="success">{t('common.verifiedOrder')}</Badge>
           <button
             type="button"
             onClick={signOut}
             className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-500 dark:hover:bg-gray-700"
           >
-            <LogOut size={13} /> Sign out
-          </button>
+            <LogOut size={13} /> {t('authentication.signOut')} </button>
         </div>
       </header>
 
@@ -359,31 +350,28 @@ export default function CustomerSupportPage() {
               onClick={newConversation}
               className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-700"
             >
-              <Plus size={14} /> New chat
-            </button>
+              <Plus size={14} /> {t('intelligence.newChat')} </button>
             <button
               type="button"
               onClick={() => setListOpen((open) => !open)}
-              aria-label="Open conversation list"
+              aria-label={t('intelligence.openConversationList')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-500 dark:hover:bg-gray-700/50"
             >
-              <MessageSquare size={14} /> History ({conversations.length})
+              <MessageSquare size={14} /> {t('common.history')}{conversations.length})
             </button>
           </div>
           <span className="text-[11px] text-gray-500">
-            Read-only · cannot place orders or issue refunds
-          </span>
+            {t('common.readOnlyCannotPlaceOrders')} </span>
         </div>
 
         {listOpen && (
           <aside
             className="flex flex-col gap-1.5 rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-800"
-            aria-label="Your conversations"
+            aria-label={t('intelligence.yourConversations')}
           >
             {conversations.length === 0 && (
               <p className="px-1.5 py-1 text-xs text-gray-500">
-                No conversations yet. Ask a question to start one.
-              </p>
+                {t('intelligence.noConversationsYetAskA')} </p>
             )}
             {conversations.map((conversation) => (
               <div
@@ -412,14 +400,11 @@ export default function CustomerSupportPage() {
 
         <section
           className="flex min-h-[60vh] flex-1 flex-col rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800"
-          aria-label="Assistant"
+          aria-label={t('navigation.assistant')}
         >
           <div className="mb-2">
             <p className="text-xs text-gray-500 dark:text-gray-500">
-              I can answer from the product catalogue and your own orders.
-              I cannot see other customers, and I cannot take an order —
-              for that, ask a member of staff.
-            </p>
+              {t('common.iCanAnswerFromThe')} </p>
           </div>
           <ChatThread
             messages={messages}
@@ -429,7 +414,7 @@ export default function CustomerSupportPage() {
             showSuggestions
             onSend={(question) => void send(question)}
             onRetry={retry}
-            placeholder="Ask about a product or your order…"
+            placeholder={t('common.askAboutAProductOr')}
             ariaLabel="Customer assistant"
           />
         </section>

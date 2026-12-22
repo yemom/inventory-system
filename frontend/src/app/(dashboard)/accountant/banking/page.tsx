@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 import React, { useCallback, useEffect, useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
@@ -17,6 +18,7 @@ import {
 import { formatCurrency } from '@/lib/utils';
 
 export default function BankingPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
   const [accounts, setAccounts] = useState<BankAccountRow[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null);
@@ -127,7 +129,7 @@ export default function BankingPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Cash & Bank Management" subtitle="Manage cash/bank accounts, transfers, GL postings, and statement reconciliation" />
+      <PageHeader title={t('accounting.cashBankManagement')} subtitle={t('accounting.manageCashBankAccountsTransfers')} />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {accounts.map((acc) => (
@@ -142,8 +144,7 @@ export default function BankingPage() {
               </div>
               <p className="mt-3 text-xl font-bold">{formatCurrency(Number(acc.currentBalance))}</p>
               <Button size="sm" variant="secondary" className="mt-3" onClick={() => setSelectedAccountId(acc.id)}>
-                Select Account
-              </Button>
+                {t('accounting.selectAccount')} </Button>
             </CardContent>
           </Card>
         ))}
@@ -151,56 +152,56 @@ export default function BankingPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
-          <CardHeader><h3 className="font-semibold">New Cash / Bank Account</h3></CardHeader>
+          <CardHeader><h3 className="font-semibold">{t('accounting.newCashBankAccount')}</h3></CardHeader>
           <CardContent>
             <form onSubmit={(e) => void handleCreateAccount(e)} className="grid grid-cols-2 gap-3">
-              <Input label="Account Name" value={acctName} onChange={(e) => setAcctName(e.target.value)} required />
-              <Input label="Account Number" value={acctNumber} onChange={(e) => setAcctNumber(e.target.value)} required />
-              <Input label="Bank / Institution" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="CBE / Telebirr / Safe" />
+              <Input label={t('accounting.accountName')} value={acctName} onChange={(e) => setAcctName(e.target.value)} required />
+              <Input label={t('accounting.accountNumber')} value={acctNumber} onChange={(e) => setAcctNumber(e.target.value)} required />
+              <Input label={t('accounting.bankInstitution')} value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder={t('accounting.cbeTelebirrSafe')} />
               <Select
-                label="Type"
+                label={t('accounting.type')}
                 value={acctType}
                 onChange={(e) => setAcctType(e.target.value)}
                 options={[
-                  { label: 'Bank Account', value: 'BANK' },
-                  { label: 'Cash Register', value: 'CASH' },
-                  { label: 'Mobile Money', value: 'MOBILE_MONEY' },
+                  { label: t('accounting.bankAccount'), value: 'BANK' },
+                  { label: t('accounting.cashRegister'), value: 'CASH' },
+                  { label: t('accounting.mobileMoney'), value: 'MOBILE_MONEY' },
                 ]}
               />
-              <Input label="Opening Balance (ETB)" type="number" step="0.01" value={openingBal} onChange={(e) => setOpeningBal(e.target.value)} />
-              <div className="flex items-end"><Button type="submit" className="w-full">Create Account</Button></div>
+              <Input label={t('accounting.openingBalanceEtb')} type="number" step="0.01" value={openingBal} onChange={(e) => setOpeningBal(e.target.value)} />
+              <div className="flex items-end"><Button type="submit" className="w-full">{t('authentication.create')}</Button></div>
             </form>
           </CardContent>
         </Card>
 
         {selectedAccountId && (
           <Card>
-            <CardHeader><h3 className="font-semibold">Record Receipt / Disbursement / Transfer</h3></CardHeader>
+            <CardHeader><h3 className="font-semibold">{t('accounting.recordReceiptDisbursementTransfer')}</h3></CardHeader>
             <CardContent>
               <form onSubmit={(e) => void handleRecordTx(e)} className="grid grid-cols-2 gap-3">
                 <Select
-                  label="Transaction Type"
+                  label={t('accounting.transactionType')}
                   value={txType}
                   onChange={(e) => setTxType(e.target.value as 'RECEIPT' | 'DISBURSEMENT' | 'TRANSFER')}
                   options={[
-                    { label: 'Receipt / Deposit', value: 'RECEIPT' },
-                    { label: 'Disbursement / Fee', value: 'DISBURSEMENT' },
-                    { label: 'Inter-Account Transfer', value: 'TRANSFER' },
+                    { label: t('accounting.receiptDeposit'), value: 'RECEIPT' },
+                    { label: t('accounting.disbursementFee'), value: 'DISBURSEMENT' },
+                    { label: t('accounting.interAccountTransfer'), value: 'TRANSFER' },
                   ]}
                 />
-                <Input label="Amount (ETB)" type="number" step="0.01" min="0.01" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} required />
+                <Input label={t('accounting.amountEtb')} type="number" step="0.01" min="0.01" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} required />
                 {txType === 'TRANSFER' && (
                   <Select
-                    label="Destination Account"
+                    label={t('accounting.destinationAccount')}
                     value={destId}
                     onChange={(e) => setDestId(e.target.value)}
-                    placeholder="Select target account"
+                    placeholder={t('accounting.selectTargetAccount')}
                     options={accounts.filter((a) => a.id !== selectedAccountId).map((a) => ({ label: a.accountName, value: String(a.id) }))}
                   />
                 )}
-                <Input label="Reference" value={txRef} onChange={(e) => setTxRef(e.target.value)} placeholder="Optional" />
-                <Input label="Description" value={txDesc} onChange={(e) => setTxDesc(e.target.value)} />
-                <div className="flex items-end"><Button type="submit" className="w-full">Post to Bank &amp; GL</Button></div>
+                <Input label={t('common.reference')} value={txRef} onChange={(e) => setTxRef(e.target.value)} placeholder={t('accounting.optional')} />
+                <Input label={t('accounting.description')} value={txDesc} onChange={(e) => setTxDesc(e.target.value)} />
+                <div className="flex items-end"><Button type="submit" className="w-full">{t('accounting.postToBankAmpGl')}</Button></div>
               </form>
             </CardContent>
           </Card>
@@ -210,15 +211,15 @@ export default function BankingPage() {
       {selectedAccountId && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Card>
-            <CardHeader><h3 className="font-semibold">Transactions</h3></CardHeader>
+            <CardHeader><h3 className="font-semibold">{t('accounting.transactions')}</h3></CardHeader>
             <CardContent>
               {transactions.length === 0 ? (
-                <p className="text-sm text-gray-500">No bank transactions yet.</p>
+                <p className="text-sm text-gray-500">{t('accounting.noBankTransactionsYet')}</p>
               ) : (
                 <table className="w-full text-sm text-left">
                   <thead>
                     <tr className="border-b text-xs uppercase text-gray-500">
-                      <th className="py-2">Date</th><th className="py-2">Type</th><th className="py-2">Ref</th><th className="py-2 text-right">Amount</th><th className="py-2 text-right">Cleared</th>
+                      <th className="py-2">{t('accounting.date')}</th><th className="py-2">{t('accounting.type')}</th><th className="py-2">{t('accounting.ref')}</th><th className="py-2 text-right">{t('common.amount')}</th><th className="py-2 text-right">{t('accounting.cleared')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y dark:divide-gray-800">
@@ -238,18 +239,18 @@ export default function BankingPage() {
           </Card>
 
           <Card>
-            <CardHeader><h3 className="font-semibold">Bank Statement Reconciliation</h3></CardHeader>
+            <CardHeader><h3 className="font-semibold">{t('accounting.bankStatementReconciliation')}</h3></CardHeader>
             <CardContent className="space-y-4">
               <form onSubmit={(e) => void handleReconcile(e)} className="grid grid-cols-3 gap-3 items-end">
-                <Input label="Statement Date" type="date" value={stmtDate} onChange={(e) => setStmtDate(e.target.value)} required />
-                <Input label="Statement Ending Balance" type="number" step="0.01" value={stmtBalance} onChange={(e) => setStmtBalance(e.target.value)} required />
-                <Button type="submit">Reconcile</Button>
+                <Input label={t('accounting.statementDate')} type="date" value={stmtDate} onChange={(e) => setStmtDate(e.target.value)} required />
+                <Input label={t('accounting.statementEndingBalance')} type="number" step="0.01" value={stmtBalance} onChange={(e) => setStmtBalance(e.target.value)} required />
+                <Button type="submit">{t('accounting.reconcile')}</Button>
               </form>
               {reconciliations.length > 0 && (
                 <div className="space-y-2 text-xs">
                   {reconciliations.map((r) => (
                     <div key={r.id} className="flex items-center justify-between border-b pb-1.5 dark:border-gray-800">
-                      <span>{r.statementDate} · Stmt: {formatCurrency(Number(r.statementEndingBalance))} · Book: {formatCurrency(Number(r.bookBalance))}</span>
+                      <span>{r.statementDate} {t('accounting.stmt')} {formatCurrency(Number(r.statementEndingBalance))} {t('accounting.book')} {formatCurrency(Number(r.bookBalance))}</span>
                       <Badge variant={r.status === 'RECONCILED' ? 'success' : 'warning'}>{r.status}</Badge>
                     </div>
                   ))}

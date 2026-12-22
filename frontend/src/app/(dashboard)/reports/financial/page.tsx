@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React from 'react';
 import { ArrowDownRight, ArrowUpRight, Wallet } from 'lucide-react';
@@ -23,21 +24,22 @@ import { formatCurrency } from '@/lib/utils';
  * order placed but not received is neither stock nor a payment.
  */
 export default function FinancialReportPage() {
+  const { t } = useLocale();
   return (
     <ReportScreen
-      title="Income & Cash Flow"
-      subtitle="Money actually received and actually paid — completed payments and approved expenses only"
+      title={t('reports.incomeCashFlow')}
+      subtitle={t('reports.moneyActuallyReceivedAndActually')}
       report="cash-flow"
       columns={[
-        { key: 'date', label: 'Date' },
-        { key: 'reference', label: 'Reference' },
-        { key: 'direction', label: 'Direction' },
-        { key: 'partyType', label: 'Party type' },
-        { key: 'party', label: 'Party' },
-        { key: 'document', label: 'Against' },
-        { key: 'method', label: 'Channel' },
-        { key: 'amount', label: 'Amount', money: true },
-        { key: 'bankReference', label: 'Bank reference' },
+        { key: 'date', label: t('accounting.date') },
+        { key: 'reference', label: t('common.reference') },
+        { key: 'direction', label: t('inventory.direction') },
+        { key: 'partyType', label: t('reports.partyType') },
+        { key: 'party', label: t('reports.party') },
+        { key: 'document', label: t('reports.against') },
+        { key: 'method', label: t('reports.channel') },
+        { key: 'amount', label: t('common.amount'), money: true },
+        { key: 'bankReference', label: t('reports.bankReference') },
       ]}
       summary={(payload) => {
         const totals = payload.totals ?? {};
@@ -46,28 +48,28 @@ export default function FinancialReportPage() {
         return (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
-              title="Cash In"
+              title={t('reports.cashIn')}
               value={formatCurrency(cashIn)}
               changeLabel="collections recorded"
               color="emerald"
               icon={<ArrowUpRight size={20} />}
             />
             <StatCard
-              title="Paid to Suppliers"
+              title={t('reports.paidToSuppliers')}
               value={formatCurrency(Number(totals.cashOutPayments ?? 0))}
               changeLabel="supplier payments recorded"
               color="blue"
               icon={<ArrowDownRight size={20} />}
             />
             <StatCard
-              title="Operating Expenses"
+              title={t('reports.operatingExpenses')}
               value={formatCurrency(Number(totals.operatingExpenses ?? 0))}
               changeLabel="approved claims only"
               color="amber"
               icon={<ArrowDownRight size={20} />}
             />
             <StatCard
-              title="Net Cash Flow"
+              title={t('reports.netCashFlow')}
               value={formatCurrency(Number(totals.netCashFlow ?? 0))}
               changeLabel={`${formatCurrency(cashOut)} out of ${formatCurrency(cashIn)} in`}
               color={cashIn - cashOut >= 0 ? 'emerald' : 'red'}

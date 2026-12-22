@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,16 +39,17 @@ import { useToast } from '@/components/ui/ToastProvider';
 
 /** Why goods go back to a supplier. */
 const REASONS = [
-  { value: 'DAMAGED', label: 'Damaged in transit' },
-  { value: 'WRONG_ITEM', label: 'Wrong item supplied' },
-  { value: 'NOT_AS_DESCRIBED', label: 'Not as described' },
-  { value: 'OVER_ORDERED', label: 'Over-ordered' },
-  { value: 'EXPIRED', label: 'Expired' },
-  { value: 'QUALITY', label: 'Quality below standard' },
-  { value: 'OTHER', label: 'Other' },
+  { value: 'DAMAGED', labelKey: 'purchases.reasonDamagedInTransit' },
+  { value: 'WRONG_ITEM', labelKey: 'purchases.reasonWrongItem' },
+  { value: 'NOT_AS_DESCRIBED', labelKey: 'purchases.reasonNotAsDescribed' },
+  { value: 'OVER_ORDERED', labelKey: 'purchases.reasonOverOrdered' },
+  { value: 'EXPIRED', labelKey: 'purchases.reasonExpired' },
+  { value: 'QUALITY', labelKey: 'purchases.reasonQualityBelowStandard' },
+  { value: 'OTHER', labelKey: 'common.other' },
 ];
 
 export default function PurchaseReturnsPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
   const { hasPermission } = useAuth();
   const qc = useQueryClient();
@@ -191,29 +193,29 @@ export default function PurchaseReturnsPage() {
   const columns: Column<any>[] = [
     {
       key: 'reference',
-      label: 'Return',
+      label: t('purchases.return'),
       render: (v) => (
         <span className="font-mono text-xs text-blue-600">{String(v)}</span>
       ),
     },
     {
       key: 'originalReference',
-      label: 'Against order',
+      label: t('purchases.againstOrder'),
       render: (v) => <span className="font-mono text-xs">{String(v)}</span>,
     },
     {
       key: 'transactionDate',
-      label: 'Date',
+      label: t('accounting.date'),
       render: (v) => formatDate(String(v ?? '').slice(0, 10)),
     },
     {
       key: 'reason',
-      label: 'Reason',
+      label: t('accounting.reason'),
       render: (v) => String(v ?? '—').replace(/_/g, ' '),
     },
     {
       key: 'status',
-      label: 'Status',
+      label: t('common.status'),
       render: (v) => (
         <Badge variant={statusVariant(String(v)) as any}>{String(v)}</Badge>
       ),
@@ -223,8 +225,7 @@ export default function PurchaseReturnsPage() {
       label: '',
       render: (_, row) => (
         <Button size="sm" variant="ghost" onClick={() => setDetail(row)}>
-          <Eye size={14} /> Details
-        </Button>
+          <Eye size={14} /> {t('accounting.details')} </Button>
       ),
     },
   ];
@@ -248,20 +249,17 @@ export default function PurchaseReturnsPage() {
       <Card>
         <CardContent className="py-6 text-center text-sm text-gray-500">
           <p className="font-medium text-gray-700 dark:text-gray-300">
-            Returns could not be loaded
-          </p>
+            {t('purchases.returnsCouldNotBeLoaded')} </p>
           <p className="mt-1 text-xs">{failure.message}</p>
 
           {retryable ? (
             <div className="mt-3">
               <Button variant="outline" size="sm" onClick={() => refetch()}>
-                Try again
-              </Button>
+                {t('dashboard.tryAgain')} </Button>
             </div>
           ) : (
             <p className="mt-3 text-xs text-gray-500">
-              Retrying will not change this result.
-            </p>
+              {t('purchases.retryingWillNotChangeThis')} </p>
           )}
         </CardContent>
       </Card>
@@ -271,30 +269,28 @@ export default function PurchaseReturnsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Purchase Returns"
-        subtitle="Goods going back to a supplier. Raising one changes nothing until it is approved."
+        title={t('purchases.purchaseReturns')}
+        subtitle={t('purchases.goodsGoingBackToA')}
         actions={
           <Button
             size="sm"
             onClick={() => setOpen(true)}
             disabled={!hasPermission('RETURN_CREATE')}
           >
-            <RotateCcw size={14} /> Raise a return
-          </Button>
+            <RotateCcw size={14} /> {t('purchases.raiseAReturn')} </Button>
         }
       />
 
       <div className="flex items-center gap-2">
         <label htmlFor="purchase-return-status" className="text-sm text-gray-500">
-          Show
-        </label>
+          {t('purchases.show')} </label>
         <Select
           id="purchase-return-status"
           options={[
-            { value: 'ALL', label: 'All returns' },
-            { value: 'PENDING', label: 'Awaiting approval' },
-            { value: 'APPROVED', label: 'Approved' },
-            { value: 'REJECTED', label: 'Rejected' },
+            { value: 'ALL', label: t('purchases.allReturns') },
+            { value: 'PENDING', label: t('purchases.awaitingApproval') },
+            { value: 'APPROVED', label: t('common.approved') },
+            { value: 'REJECTED', label: t('common.rejected') },
           ]}
           value={status}
           onChange={(event) => setStatus(event.target.value)}
@@ -313,16 +309,14 @@ export default function PurchaseReturnsPage() {
       {returns.length === 0 && !isLoading && (
         <Card>
           <CardContent className="py-6 text-center text-xs text-gray-500">
-            No purchase returns recorded. This is an empty answer, not a missing
-            one.
-          </CardContent>
+            {t('purchases.noPurchaseReturnsRecordedThis')} </CardContent>
         </Card>
       )}
 
-      <Modal open={open} onClose={reset} title="Raise a purchase return">
+      <Modal open={open} onClose={reset} title={t('purchases.raiseAPurchaseReturn')}>
         <div className="space-y-4">
           <Select
-            label="Against which purchase order"
+            label={t('purchases.againstWhichPurchaseOrder')}
             options={
               returnableOrders.length > 0
                 ? (returnableOrders as any[]).map((o) => ({
@@ -331,7 +325,7 @@ export default function PurchaseReturnsPage() {
                       o.supplierName ?? o.supplier?.name ?? 'Supplier'
                     }`,
                   }))
-                : [{ value: '', label: 'No order has anything returnable' }]
+                : [{ value: '', label: t('purchases.noOrderHasAnythingReturnable') }]
             }
             value={orderId}
             onChange={(event) => {
@@ -343,8 +337,7 @@ export default function PurchaseReturnsPage() {
           {selectedLines.length > 0 && (
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                What is going back
-              </legend>
+                {t('purchases.whatIsGoingBack')} </legend>
               {selectedLines.map((line) => {
                 const remaining = line.received - line.returned;
                 return (
@@ -357,7 +350,7 @@ export default function PurchaseReturnsPage() {
                         {line.productName}
                       </p>
                       <p className="text-[11px] text-gray-500">
-                        {remaining} of {line.received} received units still
+                        {remaining} {t('purchases.of')} {line.received} received units still
                         returnable
                       </p>
                     </div>
@@ -386,28 +379,24 @@ export default function PurchaseReturnsPage() {
           )}
 
           <Select
-            label="Reason"
-            options={REASONS}
+            label={t('accounting.reason')}
+            options={REASONS.map((r) => ({ value: r.value, label: t(r.labelKey) }))}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
 
           <Input
-            label="Notes (optional)"
+            label={t('purchases.notesOptional')}
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
           />
 
           <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 px-3 py-2 text-xs text-blue-800 dark:text-blue-200">
-            Raising a return records the request only. Stock stays in the
-            warehouse and the supplier is not credited until somebody with
-            approval permission accepts it.
-          </div>
+            {t('purchases.raisingAReturnRecordsThe')} </div>
 
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={reset}>
-              Cancel
-            </Button>
+              {t('common.cancel')} </Button>
             <Button
               onClick={() => raise.mutate()}
               loading={raise.isPending}
@@ -417,8 +406,7 @@ export default function PurchaseReturnsPage() {
                 Object.values(lines).every((q) => q <= 0)
               }
             >
-              Raise return
-            </Button>
+              {t('purchases.raiseReturn')} </Button>
           </div>
         </div>
       </Modal>
@@ -432,16 +420,16 @@ export default function PurchaseReturnsPage() {
           <div className="space-y-4">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
               <Term
-                label="Against order"
+                label={t('purchases.againstOrder')}
                 value={String(detail.originalReference)}
               />
-              <Term label="Status" value={String(detail.status)} />
+              <Term label={t('common.status')} value={String(detail.status)} />
               <Term
-                label="Reason"
+                label={t('accounting.reason')}
                 value={String(detail.reason ?? '—').replace(/_/g, ' ')}
               />
               <Term
-                label="Date"
+                label={t('accounting.date')}
                 value={formatDate(
                   String(detail.transactionDate ?? '').slice(0, 10),
                 )}
@@ -452,9 +440,9 @@ export default function PurchaseReturnsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs uppercase text-gray-500">
-                    <th className="py-1.5">Item</th>
-                    <th className="py-1.5 text-right">Qty</th>
-                    <th className="py-1.5 text-right">Value</th>
+                    <th className="py-1.5">{t('purchases.item')}</th>
+                    <th className="py-1.5 text-right">{t('inventory.qty')}</th>
+                    <th className="py-1.5 text-right">{t('purchases.value')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
@@ -489,25 +477,21 @@ export default function PurchaseReturnsPage() {
                     onClick={() => decide.mutate({ id: detail.id, approve: false })}
                     disabled={decide.isPending}
                   >
-                    <X size={14} /> Reject
-                  </Button>
+                    <X size={14} /> {t('compliance.reject')} </Button>
                   <Button
                     onClick={() => decide.mutate({ id: detail.id, approve: true })}
                     disabled={decide.isPending}
                   >
-                    <Check size={14} /> Approve and write off
-                  </Button>
+                    <Check size={14} /> {t('purchases.approveAndWriteOff')} </Button>
                 </div>
               ) : (
                 <p className="text-xs text-gray-500 border-t border-gray-200 dark:border-gray-700 pt-3">
-                  This return is awaiting approval from somebody who holds that
-                  permission. Nothing about it is decided yet.
-                </p>
+                  {t('purchases.thisReturnIsAwaitingApproval')} </p>
               ))}
 
             {detail.status !== 'PENDING' && (
               <p className="text-xs text-gray-500 border-t border-gray-200 dark:border-gray-700 pt-3">
-                This return has already been{' '}
+                {t('purchases.thisReturnHasAlreadyBeen')}{' '}
                 {String(detail.status).toLowerCase()}.
                 {detail.decisionNote && ` Reason: ${detail.decisionNote}`}
               </p>

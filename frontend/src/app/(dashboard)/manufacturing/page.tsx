@@ -1,4 +1,5 @@
 'use client';
+import { useLocale } from '@/i18n';
 
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ interface BomComponentForm {
 }
 
 export default function ManufacturingPage() {
+  const { t } = useLocale();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { hasPermission } = useAuth();
@@ -116,64 +118,63 @@ export default function ManufacturingPage() {
   ];
 
   const bomColumns: Column<Bom>[] = [
-    { key: 'name', label: 'BOM' },
-    { key: 'productName', label: 'Finished product' },
-    { key: 'version', label: 'Version' },
-    { key: 'batchSize', label: 'Batch size' },
-    { key: 'status', label: 'Status' },
-    { key: 'items', label: 'Components', render: value => String(Array.isArray(value) ? value.length : 0) },
+    { key: 'name', label: t('manufacturing.bom') },
+    { key: 'productName', label: t('manufacturing.finishedProduct') },
+    { key: 'version', label: t('manufacturing.version') },
+    { key: 'batchSize', label: t('manufacturing.batchSize') },
+    { key: 'status', label: t('common.status') },
+    { key: 'items', label: t('manufacturing.components'), render: value => String(Array.isArray(value) ? value.length : 0) },
   ];
   const orderColumns: Column<ProductionOrder>[] = [
-    { key: 'orderNumber', label: 'Order' },
-    { key: 'productName', label: 'Finished product' },
-    { key: 'warehouseName', label: 'Warehouse' },
-    { key: 'targetQuantity', label: 'Target' },
-    { key: 'completedQuantity', label: 'Completed' },
-    { key: 'totalMaterialCost', label: 'Material cost', render: value => new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB' }).format(Number(value ?? 0)) },
-    { key: 'status', label: 'Status' },
-    { key: 'expectedDate', label: 'Due date' },
+    { key: 'orderNumber', label: t('manufacturing.order') },
+    { key: 'productName', label: t('manufacturing.finishedProduct') },
+    { key: 'warehouseName', label: t('inventory.warehouse') },
+    { key: 'targetQuantity', label: t('manufacturing.target') },
+    { key: 'completedQuantity', label: t('common.completed') },
+    { key: 'totalMaterialCost', label: t('manufacturing.materialCost'), render: value => new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB' }).format(Number(value ?? 0)) },
+    { key: 'status', label: t('common.status') },
+    { key: 'expectedDate', label: t('manufacturing.dueDate') },
   ];
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Manufacturing" subtitle="Versioned discrete bills of material and production orders post component consumption and finished-stock receipts to the warehouse ledger." />
+      <PageHeader title={t('common.roleManufacturing')} subtitle={t('manufacturing.versionedDiscreteBillsOfMaterial')} />
       <QueryErrorNotice errors={loadErrors} />
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard title="Active BOMs" value={boms.data?.filter(item => item.status === 'ACTIVE').length ?? '…'} icon={<Wrench size={20} />} color="blue" />
-        <StatCard title="Open production orders" value={orders.data?.filter(item => ['PLANNED', 'IN_PROGRESS'].includes(item.status)).length ?? '…'} icon={<Factory size={20} />} color="amber" />
-        <StatCard title="Completed orders" value={orders.data?.filter(item => item.status === 'COMPLETED').length ?? '…'} icon={<PackageCheck size={20} />} color="emerald" />
+        <StatCard title={t('manufacturing.activeBoms')} value={boms.data?.filter(item => item.status === 'ACTIVE').length ?? '…'} icon={<Wrench size={20} />} color="blue" />
+        <StatCard title={t('manufacturing.openProductionOrders')} value={orders.data?.filter(item => ['PLANNED', 'IN_PROGRESS'].includes(item.status)).length ?? '…'} icon={<Factory size={20} />} color="amber" />
+        <StatCard title={t('manufacturing.completedOrders')} value={orders.data?.filter(item => item.status === 'COMPLETED').length ?? '…'} icon={<PackageCheck size={20} />} color="emerald" />
       </div>
 
       {canManage && (
         <section className="grid gap-6 xl:grid-cols-2">
           <form className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
             onSubmit={event => { event.preventDefault(); createBom.mutate(); }}>
-            <h2 className="font-semibold">Create bill of material</h2>
-            <Select label="Finished product" options={productOptions} placeholder="Select output product" value={productId} onChange={event => setProductId(event.target.value)} required />
+            <h2 className="font-semibold">{t('manufacturing.createBillOfMaterial')}</h2>
+            <Select label={t('manufacturing.finishedProduct')} options={productOptions} placeholder={t('manufacturing.selectOutputProduct')} value={productId} onChange={event => setProductId(event.target.value)} required />
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input label="BOM name" value={bomName} onChange={event => setBomName(event.target.value)} required />
-              <Input label="Batch size" type="number" min="1" step="1" value={batchSize} onChange={event => setBatchSize(event.target.value)} required />
+              <Input label={t('manufacturing.bomName')} value={bomName} onChange={event => setBomName(event.target.value)} required />
+              <Input label={t('manufacturing.batchSize')} type="number" min="1" step="1" value={batchSize} onChange={event => setBatchSize(event.target.value)} required />
             </div>
             <div className="space-y-3">
               {components.map((component, index) => (
                 <div key={index} className="grid items-end gap-3 sm:grid-cols-[1fr_140px_auto]">
-                  <Select label={`Component ${index + 1}`} options={productOptions.filter(option => option.value !== productId)} placeholder="Select component"
+                  <Select label={`Component ${index + 1}`} options={productOptions.filter(option => option.value !== productId)} placeholder={t('manufacturing.selectComponent')}
                     value={component.componentProductId}
                     onChange={event => setComponents(current => current.map((item, row) =>
                       row === index ? { ...item, componentProductId: event.target.value } : item))}
                     required />
-                  <Input label="Quantity per batch" type="number" min="1" step="1" value={component.quantity}
+                  <Input label={t('manufacturing.quantityPerBatch')} type="number" min="1" step="1" value={component.quantity}
                     onChange={event => setComponents(current => current.map((item, row) =>
                       row === index ? { ...item, quantity: event.target.value } : item))}
                     required />
-                  {components.length > 1 && <Button type="button" variant="outline" onClick={() => setComponents(current => current.filter((_, row) => row !== index))}>Remove</Button>}
+                  {components.length > 1 && <Button type="button" variant="outline" onClick={() => setComponents(current => current.filter((_, row) => row !== index))}>{t('manufacturing.remove')}</Button>}
                 </div>
               ))}
               <Button type="button" variant="outline" onClick={() => setComponents(current => [...current, { componentProductId: '', quantity: '1' }])}>
-                <Plus size={14} />Add component
-              </Button>
+                <Plus size={14} />{t('manufacturing.addComponent')} </Button>
             </div>
-            <Button type="submit" disabled={!productId || !bomName.trim() || components.some(item => !item.componentProductId || Number(item.quantity) <= 0) || createBom.isPending} loading={createBom.isPending}>Save BOM</Button>
+            <Button type="submit" disabled={!productId || !bomName.trim() || components.some(item => !item.componentProductId || Number(item.quantity) <= 0) || createBom.isPending} loading={createBom.isPending}>{t('manufacturing.saveBom')}</Button>
           </form>
 
           <form className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
@@ -182,32 +183,32 @@ export default function ManufacturingPage() {
               orderRequestKey.current ??= `prod-${crypto.randomUUID()}`;
               createOrder.mutate(orderRequestKey.current);
             }}>
-            <h2 className="font-semibold">Plan production order</h2>
-            <Select label="Active BOM" options={bomOptions} placeholder="Select BOM" value={bomId} onChange={event => setBomId(event.target.value)} required />
-            <Select label="Warehouse" options={warehouseOptions} placeholder="Select warehouse" value={warehouseId} onChange={event => setWarehouseId(event.target.value)} required />
-            <Input label="Production quantity" type="number" min={selectedBom?.batchSize ?? 1} step={selectedBom?.batchSize ?? 1}
+            <h2 className="font-semibold">{t('manufacturing.planProductionOrder')}</h2>
+            <Select label={t('manufacturing.activeBom')} options={bomOptions} placeholder={t('manufacturing.selectBom')} value={bomId} onChange={event => setBomId(event.target.value)} required />
+            <Select label={t('inventory.warehouse')} options={warehouseOptions} placeholder={t('inventory.selectWarehouse')} value={warehouseId} onChange={event => setWarehouseId(event.target.value)} required />
+            <Input label={t('manufacturing.productionQuantity')} type="number" min={selectedBom?.batchSize ?? 1} step={selectedBom?.batchSize ?? 1}
               hint={selectedBom ? `Must be in multiples of batch size ${selectedBom.batchSize}.` : undefined}
               value={targetQuantity} onChange={event => setTargetQuantity(event.target.value)} required />
-            <Input label="Expected completion date" type="date" value={expectedDate} onChange={event => setExpectedDate(event.target.value)} />
-            <Button type="submit" disabled={!bomId || !warehouseId || Number(targetQuantity) <= 0 || createOrder.isPending} loading={createOrder.isPending}>Create production order</Button>
+            <Input label={t('manufacturing.expectedCompletionDate')} type="date" value={expectedDate} onChange={event => setExpectedDate(event.target.value)} />
+            <Button type="submit" disabled={!bomId || !warehouseId || Number(targetQuantity) <= 0 || createOrder.isPending} loading={createOrder.isPending}>{t('manufacturing.createProductionOrder')}</Button>
           </form>
         </section>
       )}
 
-      {!canManage && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">You have read-only access to manufacturing. Inventory adjustment permission is required to create or complete production orders.</p>}
+      {!canManage && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{t('manufacturing.youHaveReadOnlyAccess')}</p>}
 
       <section className="space-y-3">
-        <h2 className="font-semibold">Bills of material</h2>
+        <h2 className="font-semibold">{t('manufacturing.billsOfMaterial')}</h2>
         <DataTable columns={bomColumns} data={boms.data ?? []} loading={boms.isLoading} searchable emptyTitle="No bills of material" />
       </section>
       <section className="space-y-3">
-        <h2 className="font-semibold">Production orders</h2>
+        <h2 className="font-semibold">{t('manufacturing.productionOrders2')}</h2>
         <DataTable columns={orderColumns} data={orders.data ?? []} loading={orders.isLoading} searchable
           actions={order => canManage && ['PLANNED', 'IN_PROGRESS'].includes(order.status) ? (
             <div className="flex justify-end gap-1">
-              {order.status === 'PLANNED' && <Button size="sm" variant="outline" onClick={() => orderAction.mutate({ id: order.id, action: 'start' })}>Start</Button>}
-              <Button size="sm" onClick={() => orderAction.mutate({ id: order.id, action: 'complete' })} disabled={orderAction.isPending}>Complete</Button>
-              <Button size="sm" variant="outline" onClick={() => orderAction.mutate({ id: order.id, action: 'cancel' })}>Cancel</Button>
+              {order.status === 'PLANNED' && <Button size="sm" variant="outline" onClick={() => orderAction.mutate({ id: order.id, action: 'start' })}>{t('manufacturing.start')}</Button>}
+              <Button size="sm" onClick={() => orderAction.mutate({ id: order.id, action: 'complete' })} disabled={orderAction.isPending}>{t('manufacturing.complete')}</Button>
+              <Button size="sm" variant="outline" onClick={() => orderAction.mutate({ id: order.id, action: 'cancel' })}>{t('common.cancel')}</Button>
             </div>
           ) : null}
           emptyTitle="No production orders" />

@@ -144,28 +144,41 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
      * literal so the caller and the service agree on one constant instead of a
      * string repeated in two files.
      */
-    @Query("""
+    @Query(value = """
             SELECT DISTINCT s FROM SaleOrder s
             LEFT JOIN FETCH s.items i
             LEFT JOIN FETCH i.product
             LEFT JOIN FETCH s.customer
             LEFT JOIN FETCH s.createdBy
+            LEFT JOIN FETCH s.warehouse
+            LEFT JOIN FETCH s.branch
             WHERE s.voidStatus = :status OR s.refundStatus = :status
             ORDER BY s.createdAt DESC
+            """,
+            countQuery = """
+            SELECT COUNT(s) FROM SaleOrder s
+            WHERE s.voidStatus = :status OR s.refundStatus = :status
             """)
     Page<SaleOrder> findAwaitingApproval(
             @Param("status") String status,
             Pageable pageable);
 
-    @Query("""
+    @Query(value = """
             SELECT DISTINCT s FROM SaleOrder s
             LEFT JOIN FETCH s.items i
             LEFT JOIN FETCH i.product
             LEFT JOIN FETCH s.customer
             LEFT JOIN FETCH s.createdBy
+            LEFT JOIN FETCH s.warehouse
+            LEFT JOIN FETCH s.branch
             WHERE (s.voidStatus = :status OR s.refundStatus = :status)
               AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
             ORDER BY s.createdAt DESC
+            """,
+            countQuery = """
+            SELECT COUNT(s) FROM SaleOrder s
+            WHERE (s.voidStatus = :status OR s.refundStatus = :status)
+              AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
             """)
     Page<SaleOrder> findAwaitingApprovalInBranch(
             @Param("status") String status,
@@ -181,15 +194,22 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
      * a Cashier on the till. Same fetch-join shape as {@link #findAllWithDetails}
      * so the DTO mapper does not turn into an N+1.
      */
-    @Query("""
+    @Query(value = """
             SELECT DISTINCT s FROM SaleOrder s
             LEFT JOIN FETCH s.items i
             LEFT JOIN FETCH i.product
             LEFT JOIN FETCH s.customer
             LEFT JOIN FETCH s.createdBy
+            LEFT JOIN FETCH s.warehouse
+            LEFT JOIN FETCH s.branch
             WHERE s.createdBy.id = :sellerId
               AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
             ORDER BY s.createdAt DESC
+            """,
+            countQuery = """
+            SELECT COUNT(s) FROM SaleOrder s
+            WHERE s.createdBy.id = :sellerId
+              AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
             """)
     Page<SaleOrder> findBySellerWithDetails(
             @Param("sellerId") Long sellerId,
@@ -216,17 +236,31 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
      * refuses with "function lower(bytea) does not exist". The cast gives the
      * driver the type up front.
      */
-    @Query("""
+    @Query(value = """
             SELECT DISTINCT s FROM SaleOrder s
             LEFT JOIN FETCH s.items i
             LEFT JOIN FETCH i.product
-            LEFT JOIN FETCH s.customer
+            LEFT JOIN FETCH s.customer c
             LEFT JOIN FETCH s.createdBy
             LEFT JOIN FETCH s.warehouse
             LEFT JOIN FETCH s.branch
             WHERE (CAST(:search AS string) IS NULL
                    OR LOWER(s.orderNumber) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))
-                   OR LOWER(COALESCE(s.customer.name, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
+                   OR LOWER(COALESCE(c.name, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
+              AND (CAST(:status AS string) IS NULL OR s.status = CAST(:status AS string))
+              AND (CAST(:paymentStatus AS string) IS NULL
+                   OR s.paymentStatus = CAST(:paymentStatus AS string))
+              AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
+              AND (:warehouseId IS NULL OR s.warehouse.id = :warehouseId)
+              AND (CAST(:from AS java.time.LocalDateTime) IS NULL OR COALESCE(s.transactionDate, s.createdAt) >= :from)
+              AND (CAST(:to AS java.time.LocalDateTime) IS NULL OR COALESCE(s.transactionDate, s.createdAt) <= :to)
+            """,
+            countQuery = """
+            SELECT COUNT(s) FROM SaleOrder s
+            LEFT JOIN s.customer c
+            WHERE (CAST(:search AS string) IS NULL
+                   OR LOWER(s.orderNumber) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))
+                   OR LOWER(COALESCE(c.name, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
               AND (CAST(:status AS string) IS NULL OR s.status = CAST(:status AS string))
               AND (CAST(:paymentStatus AS string) IS NULL
                    OR s.paymentStatus = CAST(:paymentStatus AS string))
@@ -252,17 +286,33 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
      * the pagination metadata cannot disclose how large the whole ledger is to a
      * caller who is only entitled to their own page of it.
      */
-    @Query("""
+    @Query(value = """
             SELECT DISTINCT s FROM SaleOrder s
             LEFT JOIN FETCH s.items i
             LEFT JOIN FETCH i.product
-            LEFT JOIN FETCH s.customer
+            LEFT JOIN FETCH s.customer c
             LEFT JOIN FETCH s.createdBy
+            LEFT JOIN FETCH s.warehouse
+            LEFT JOIN FETCH s.branch
             WHERE s.createdBy.id = :sellerId
               AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
               AND (CAST(:search AS string) IS NULL
                    OR LOWER(s.orderNumber) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))
-                   OR LOWER(COALESCE(s.customer.name, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
+                   OR LOWER(COALESCE(c.name, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
+              AND (CAST(:status AS string) IS NULL OR s.status = CAST(:status AS string))
+              AND (CAST(:paymentStatus AS string) IS NULL
+                   OR s.paymentStatus = CAST(:paymentStatus AS string))
+              AND (CAST(:from AS java.time.LocalDateTime) IS NULL OR COALESCE(s.transactionDate, s.createdAt) >= :from)
+              AND (CAST(:to AS java.time.LocalDateTime) IS NULL OR COALESCE(s.transactionDate, s.createdAt) <= :to)
+            """,
+            countQuery = """
+            SELECT COUNT(s) FROM SaleOrder s
+            LEFT JOIN s.customer c
+            WHERE s.createdBy.id = :sellerId
+              AND (CAST(:branchId AS string) IS NULL OR s.branch.id = CAST(:branchId AS string))
+              AND (CAST(:search AS string) IS NULL
+                   OR LOWER(s.orderNumber) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))
+                   OR LOWER(COALESCE(c.name, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
               AND (CAST(:status AS string) IS NULL OR s.status = CAST(:status AS string))
               AND (CAST(:paymentStatus AS string) IS NULL
                    OR s.paymentStatus = CAST(:paymentStatus AS string))
@@ -289,6 +339,8 @@ public interface SaleOrderRepository extends JpaRepository<SaleOrder, Long> {
             LEFT JOIN FETCH i.product
             LEFT JOIN FETCH s.customer
             LEFT JOIN FETCH s.createdBy
+            LEFT JOIN FETCH s.warehouse
+            LEFT JOIN FETCH s.branch
             ORDER BY s.createdAt DESC
             """)
     List<SaleOrder> findAllWithDetails(org.springframework.data.domain.Pageable pageable);

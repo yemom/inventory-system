@@ -21,7 +21,7 @@ import DateRangeFilter, {
 } from '@/components/ui/DateRangeFilter';
 import { reportsApi } from '@/lib/api/aiApi';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { useLocale } from '@/i18n';
 
 /**
  * One screen, every report.
@@ -104,6 +104,7 @@ export default function ReportScreen({
   initialRange,
 }: ReportScreenProps) {
   const { hasPermission } = useAuth();
+  const { t, formatDate, formatNumber, formatCurrency } = useLocale();
   const [range, setRange] = useState<DateRange>(
     initialRange ?? (() => lastNDays(30)),
   );
@@ -180,7 +181,7 @@ export default function ReportScreen({
       setExportError(
         serverMessage ??
           (error as any)?.message ??
-          'The export could not be produced. The figures on screen are unchanged.',
+          t('reports.exportFailed'),
       );
     } finally {
       setExporting(null);
@@ -280,8 +281,8 @@ export default function ReportScreen({
               setSearch(event.target.value);
               setPage(0);
             }}
-            placeholder="Search the rows below"
-            aria-label={`Search the ${title} rows on this page`}
+            placeholder={t('reports.searchRowsPlaceholder')}
+            aria-label={t('reports.searchRowsAria', { title })}
             className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 pl-8 pr-3 py-1.5 text-xs text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
@@ -293,12 +294,11 @@ export default function ReportScreen({
           className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
         >
           <p className="flex items-center gap-2 font-medium">
-            <AlertTriangle size={15} /> Export refused
+            <AlertTriangle size={15} /> {t('reports.exportRefused')}
           </p>
           <p className="mt-1 text-xs">{exportError}</p>
           <p className="mt-1 text-xs">
-            The figures above are unaffected — an export is a download, not the
-            report.
+            {t('reports.exportRefusedNote')}
           </p>
         </div>
       )}
@@ -318,14 +318,17 @@ export default function ReportScreen({
             <CardContent className="p-0">
               <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
                 <p className="text-xs text-gray-500 dark:text-gray-500">
-                  {filteredRows.length.toLocaleString()} row
-                  {filteredRows.length === 1 ? '' : 's'}
+                  {filteredRows.length === 1
+                    ? t('reports.rowSingular', { count: formatNumber(filteredRows.length) })
+                    : t('reports.rowPlural', { count: formatNumber(filteredRows.length) })}
                   {search.trim() && (
                     <span className="ml-1">
-                      matching “{search.trim()}” within the rows fetched for{' '}
-                      {dateFiltered
-                        ? `${formatDate(range.from)} – ${formatDate(range.to)}`
-                        : 'all time'}
+                      {t('reports.matchingSearchRange', {
+                        query: search.trim(),
+                        range: dateFiltered
+                          ? `${formatDate(range.from)} – ${formatDate(range.to)}`
+                          : t('reports.allTime'),
+                      })}
                     </span>
                   )}
                   {!search.trim() && dateFiltered && (
@@ -394,13 +397,13 @@ export default function ReportScreen({
                                 } ${index === 0 ? '' : 'border-l border-gray-200 dark:border-gray-700'}`}
                               >
                                 {index === 0
-                                  ? 'Total'
+                                  ? t('reports.total')
                                   : value === undefined || value === null
                                     ? ''
                                     : column.money
                                       ? formatCurrency(Number(value))
                                       : column.numeric
-                                        ? Number(value).toLocaleString()
+                                        ? formatNumber(Number(value))
                                         : String(value)}
                               </td>
                             );
@@ -415,7 +418,7 @@ export default function ReportScreen({
               {pageCount > 1 && (
                 <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-gray-700">
                   <p className="text-xs text-gray-500">
-                    Page {safePage + 1} of {pageCount}
+                    {t('reports.pageOf', { page: safePage + 1, total: pageCount })}
                   </p>
                   <div className="flex items-center gap-1">
                     <Button
@@ -424,7 +427,7 @@ export default function ReportScreen({
                       disabled={safePage === 0}
                       onClick={() => setPage(safePage - 1)}
                     >
-                      <ChevronLeft size={14} /> Previous
+                      <ChevronLeft size={14} /> {t('reports.previous')}
                     </Button>
                     <Button
                       variant="outline"
@@ -432,7 +435,7 @@ export default function ReportScreen({
                       disabled={safePage >= pageCount - 1}
                       onClick={() => setPage(safePage + 1)}
                     >
-                      Next <ChevronRight size={14} />
+                      {t('reports.next')} <ChevronRight size={14} />
                     </Button>
                   </div>
                 </div>
@@ -452,6 +455,7 @@ function Cell({
   column: ReportColumn;
   value: unknown;
 }) {
+  const { formatCurrency, formatNumber, formatDate } = useLocale();
   const className = `px-4 py-2.5 ${
     column.money || column.numeric ? 'text-right tabular-nums' : 'text-left'
   }`;
@@ -475,7 +479,7 @@ function Cell({
 
   if (column.numeric) {
     return <td className={`${className} text-gray-700 dark:text-gray-300`}>
-      {Number(value).toLocaleString()}
+      {formatNumber(Number(value))}
     </td>;
   }
 
@@ -507,22 +511,24 @@ function EmptyReport({
   dateFiltered: boolean;
   range: DateRange;
 }) {
+  const { t, formatDate } = useLocale();
   return (
     <div className="py-14 text-center px-6">
       <p className="text-sm font-medium text-gray-600 dark:text-gray-500">
-        {filtered ? 'Nothing matches that search' : 'Nothing recorded in this period'}
+        {filtered ? t('reports.noSearchMatches') : t('reports.nothingRecordedPeriod')}
       </p>
       <p className="mt-1.5 text-xs text-gray-500 max-w-md mx-auto">
         {filtered ? (
-          <>The search covers the rows fetched for this date range only.</>
+          <>{t('reports.searchScopeNote')}</>
         ) : dateFiltered ? (
           <>
-            No transactions were recorded between {formatDate(range.from)} and{' '}
-            {formatDate(range.to)}. Widen the date range, or record a
-            transaction — this is an empty answer, not a missing one.
+            {t('reports.noTransactionsInRange', {
+              from: formatDate(range.from),
+              to: formatDate(range.to),
+            })}
           </>
         ) : (
-          <>Nothing has been recorded yet.</>
+          <>{t('reports.nothingRecordedYet')}</>
         )}
       </p>
       {filtered && (
@@ -531,7 +537,7 @@ function EmptyReport({
           onClick={onClear}
           className="mt-3 text-xs text-blue-600 hover:underline"
         >
-          Clear the search
+          {t('reports.clearSearch')}
         </button>
       )}
     </div>
@@ -547,6 +553,7 @@ function EmptyReport({
  * activity when in fact the page could not load.
  */
 function ReportError({ status, onRetry }: { status?: number; onRetry: () => void }) {
+  const { t } = useLocale();
   const forbidden = status === 403;
   return (
     <div
@@ -556,13 +563,13 @@ function ReportError({ status, onRetry }: { status?: number; onRetry: () => void
       <p className="flex items-center gap-2 font-medium">
         <AlertTriangle size={15} />
         {forbidden
-          ? 'You do not have permission to view this report'
-          : 'This report could not be loaded'}
+          ? t('reports.noPermissionTitle')
+          : t('reports.loadFailedTitle')}
       </p>
       <p className="mt-1 text-xs">
         {forbidden
-          ? 'Ask an administrator for the reporting permission this screen needs. Nothing is hidden behind an error — the report was refused.'
-          : 'The figures could not be retrieved from the server. This is a failure to load, not an absence of data.'}
+          ? t('reports.noPermissionDetail')
+          : t('reports.loadFailedDetail')}
       </p>
       {!forbidden && (
         <button
@@ -570,7 +577,7 @@ function ReportError({ status, onRetry }: { status?: number; onRetry: () => void
           onClick={onRetry}
           className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium hover:underline"
         >
-          <RefreshCw size={12} /> Try again
+          <RefreshCw size={12} /> {t('common.tryAgain')}
         </button>
       )}
     </div>
