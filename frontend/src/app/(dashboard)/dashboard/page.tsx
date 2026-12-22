@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { updateHead } from '@/lib/head';
 import Link from 'next/link';
 import {
@@ -24,15 +25,48 @@ import DateRangeFilter, {
   lastNDays,
 } from '@/components/ui/DateRangeFilter';
 import AiInsightPanel from '@/components/ai/AiInsightPanel';
-import ForecastChart from '@/components/ai/ForecastChart';
-import AssistantPanel from '@/components/ai/AssistantPanel';
 import SalesOrderTable from '@/components/dashboard/SalesOrderTable';
-import CashierDashboard from '@/components/dashboard/CashierDashboard';
-import SupervisorDashboard from '@/components/dashboard/SupervisorDashboard';
-import InventoryStaffDashboard from '@/components/dashboard/InventoryStaffDashboard';
-import AccountantDashboard from '@/components/dashboard/AccountantDashboard';
-import PayrollPage from '../payroll/page';
-import TaxCompliancePage from '../accountant/tax-compliance/page';
+
+const DashboardTabSkeleton = () => (
+  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-hidden="true">
+    {Array.from({ length: 4 }).map((_, i) => (
+      <StatCardSkeleton key={i} />
+    ))}
+  </div>
+);
+
+const ForecastChart = dynamic(() => import('@/components/ai/ForecastChart'), {
+  ssr: false,
+  loading: () => <div className="h-64 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />,
+});
+const AssistantPanel = dynamic(() => import('@/components/ai/AssistantPanel'), {
+  ssr: false,
+  loading: () => <div className="h-32 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />,
+});
+const CashierDashboard = dynamic(() => import('@/components/dashboard/CashierDashboard'), {
+  ssr: false,
+  loading: () => <DashboardTabSkeleton />,
+});
+const SupervisorDashboard = dynamic(() => import('@/components/dashboard/SupervisorDashboard'), {
+  ssr: false,
+  loading: () => <DashboardTabSkeleton />,
+});
+const InventoryStaffDashboard = dynamic(() => import('@/components/dashboard/InventoryStaffDashboard'), {
+  ssr: false,
+  loading: () => <DashboardTabSkeleton />,
+});
+const AccountantDashboard = dynamic(() => import('@/components/dashboard/AccountantDashboard'), {
+  ssr: false,
+  loading: () => <DashboardTabSkeleton />,
+});
+const PayrollPage = dynamic(() => import('../payroll/page'), {
+  ssr: false,
+  loading: () => <DashboardTabSkeleton />,
+});
+const TaxCompliancePage = dynamic(() => import('../accountant/tax-compliance/page'), {
+  ssr: false,
+  loading: () => <DashboardTabSkeleton />,
+});
 import { useAiDashboard, useDashboardFinancial } from '@/hooks/useAiDashboard';
 import { useProducts } from '@/hooks/useProducts';
 import { useAuth } from '@/lib/auth/AuthProvider';

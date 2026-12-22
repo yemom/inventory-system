@@ -1,13 +1,13 @@
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { DEFAULT_LOCALE, I18N_NAMESPACES } from './config';
-import { dictionaries } from './dictionaries';
+import { dictionaries, loadDictionary } from './dictionaries';
+import type { SupportedLocale } from './types';
 
 if (!i18next.isInitialized) {
   void i18next.use(initReactI18next).init({
     resources: {
       en: dictionaries.en,
-      'am-ET': dictionaries['am-ET'],
     },
     lng: DEFAULT_LOCALE,
     fallbackLng: DEFAULT_LOCALE,
@@ -30,6 +30,16 @@ if (!i18next.isInitialized) {
       }
     },
   });
+}
+
+export async function ensureLocaleLoaded(locale: SupportedLocale): Promise<void> {
+  if (locale === 'en') return;
+  const dict = await loadDictionary(locale);
+  for (const ns of I18N_NAMESPACES) {
+    if (!i18next.hasResourceBundle(locale, ns) && dict[ns]) {
+      i18next.addResourceBundle(locale, ns, dict[ns], true, true);
+    }
+  }
 }
 
 export default i18next;

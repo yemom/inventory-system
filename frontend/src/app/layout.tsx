@@ -42,8 +42,20 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+  let apiOrigin: string | null = null;
+  if (apiBase) {
+    try {
+      apiOrigin = new URL(apiBase).origin;
+    } catch {
+      apiOrigin = null;
+    }
+  }
   return (
     <html lang="en" dir="ltr" className="font-sans">
+      <head>
+        {apiOrigin && <link rel="preconnect" href={apiOrigin} crossOrigin="" />}
+      </head>
       <body className="bg-background text-foreground min-h-screen">
         <LocaleProvider>
           <QueryProvider>
