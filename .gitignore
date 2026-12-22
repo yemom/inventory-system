@@ -85,5 +85,5 @@ logfile.txt
 *.keystore
 
 # Local uploaded files / private object storage
-uploads/
-storage/
+/uploads/
+/storage/
