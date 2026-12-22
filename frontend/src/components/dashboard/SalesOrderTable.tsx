@@ -329,11 +329,16 @@ export default function SalesOrderTable({
             <div className="mt-3 flex items-center justify-between text-xs text-gray-500 dark:text-gray-500">
               <span>
                 {data.totalElements > 0
-                  ? t('dashboard.showingOrdersRange', {
-                      from: formatNumber(showingFrom),
-                      to: formatNumber(showingTo),
-                      total: formatNumber(data.totalElements),
-                    })
+                  ? t(
+                      data.totalElements === 1
+                        ? 'dashboard.showingOrdersRange_one'
+                        : 'dashboard.showingOrdersRange',
+                      {
+                        from: formatNumber(showingFrom),
+                        to: formatNumber(showingTo),
+                        total: formatNumber(data.totalElements),
+                      },
+                    )
                   : t('common.showingRange', { start: 0, end: 0, count: 0 })}
               </span>
               {totalPages > 1 && (
