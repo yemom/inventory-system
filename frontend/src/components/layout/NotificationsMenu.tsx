@@ -86,17 +86,26 @@ export default function NotificationsMenu() {
 
   const [open, setOpen] = useState(false);
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
+  const [readyToPoll, setReadyToPoll] = useState(false);
 
   useEffect(() => {
     setReadIds(loadReadIds(user?.id));
   }, [user?.id]);
 
+  // Defer initial background polling slightly so it does not compete with
+  // above-the-fold page hydration and LCP fetches.
+  useEffect(() => {
+    if (!user) return;
+    const timer = window.setTimeout(() => setReadyToPoll(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, [user]);
+
   const query = useQuery({
     queryKey: ['notifications', user?.id, user?.role],
     queryFn: notificationsApi.list,
-    enabled: Boolean(user),
+    enabled: Boolean(user) && (readyToPoll || open),
     refetchInterval: 60_000,
-    staleTime: 20_000,
+    staleTime: 60_000,
     retry: 1,
   });
 

@@ -43,8 +43,8 @@ describe('StockFlow internationalization', () => {
     render(<LocaleProvider><LocaleProbe /></LocaleProvider>);
 
     await user.click(screen.getByRole('button', { name: 'Amharic' }));
+    expect(await screen.findByText('ዳሽቦርድ')).toBeInTheDocument();
     expect(screen.getByTestId('locale')).toHaveTextContent('am-ET');
-    expect(screen.getByText('ዳሽቦርድ')).toBeInTheDocument();
     expect(screen.getByTestId('minimum-quantity')).toHaveTextContent('ዝቅተኛው ብዛት 5 ነው');
     expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('am-ET');
     expect(document.documentElement.lang).toBe('am-ET');
@@ -56,8 +56,8 @@ describe('StockFlow internationalization', () => {
     render(<LocaleProvider><LocaleProbe /></LocaleProvider>);
 
     await user.click(screen.getByRole('button', { name: 'Amharic' }));
+    expect(await screen.findByTestId('product-count')).toHaveTextContent('3 ምርቶች በዝርዝር ውስጥ');
     expect(screen.getByText('A safe English fallback')).toBeInTheDocument();
-    expect(screen.getByTestId('product-count')).toHaveTextContent('3 ምርቶች በዝርዝር ውስጥ');
     expect(getDisplayLabel('PENDING', key => key === 'common.pending' ? 'በመጠባበቅ ላይ' : key))
       .toBe('በመጠባበቅ ላይ');
   });
@@ -65,7 +65,7 @@ describe('StockFlow internationalization', () => {
   it('restores a saved valid locale', async () => {
     localStorage.setItem(LOCALE_STORAGE_KEY, 'am-ET');
     render(<LocaleProvider><LocaleProbe /></LocaleProvider>);
-    await act(async () => {});
+    expect(await screen.findByText('ዳሽቦርድ')).toBeInTheDocument();
     expect(screen.getByTestId('locale')).toHaveTextContent('am-ET');
   });
 

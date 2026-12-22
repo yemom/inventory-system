@@ -5,7 +5,7 @@ import { I18nextProvider, useTranslation } from 'react-i18next';
 import { DEFAULT_LOCALE, LEGACY_LOCALE_STORAGE_KEY, LOCALE_STORAGE_KEY, isSupportedLocale, SUPPORTED_LOCALES } from './config';
 import { getDictionary } from './dictionaries';
 import type { Dictionary, SupportedLocale, TranslationParams } from './types';
-import i18next, { getFormattingLocale } from './client';
+import i18next, { ensureLocaleLoaded, getFormattingLocale } from './client';
 
 interface LocaleContextValue {
   locale: SupportedLocale;
@@ -99,7 +99,7 @@ function LocaleContextProvider({ children }: { children: React.ReactNode }) {
     if (isSupportedLocale(stored)) {
       localStorage.setItem(LOCALE_STORAGE_KEY, stored);
       if (current !== stored) {
-        void i18next.changeLanguage(stored);
+        void ensureLocaleLoaded(stored).then(() => i18next.changeLanguage(stored));
       }
     } else {
       if (stored) localStorage.removeItem(LOCALE_STORAGE_KEY);
@@ -120,7 +120,7 @@ function LocaleContextProvider({ children }: { children: React.ReactNode }) {
     if (!SUPPORTED_LOCALES.includes(next)) return;
     localStorage.setItem(LOCALE_STORAGE_KEY, next);
     document.cookie = `${LOCALE_STORAGE_KEY}=${next}; path=/; max-age=31536000; SameSite=Lax`;
-    void i18next.changeLanguage(next);
+    void ensureLocaleLoaded(next).then(() => i18next.changeLanguage(next));
   }, []);
 
   const dictionary = getDictionary(locale);
