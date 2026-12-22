@@ -34,6 +34,7 @@ const IDENTICAL_VALUE_ALLOWLIST = new Set([
   'VAT (15%)',
   'VAT ({{rate}}%)',
   'VAT (0%)',
+  '→',
   'SO-000123',
   'NEXT_PUBLIC_APP_NAME',
   'AI_ASSISTANT_USE',
