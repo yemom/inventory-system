@@ -74,7 +74,7 @@ export PGHOST=localhost
 export PGPORT=5434
 export PGDATABASE=stockflow_db
 export PGUSER=stockflow
-export PGPASSWORD=stockflowpassword
+export PGPASSWORD="<CHANGE_ME_DATABASE_PASSWORD>"
 
 # Run migration scripts in strict version sequence
 psql -h $PGHOST -p $PGPORT -U $PGUSER -d $PGDATABASE -f backend/src/main/resources/db/migration/V1__initial_schema.sql

@@ -35,6 +35,7 @@ public class TaxService {
     private final AuditLogService auditLogService;
     private final BranchRepository branchRepository;
     private final ObjectProvider<AccountingService> accountingServiceProvider;
+    private final com.inventory.backend.storage.ObjectStorageService objectStorageService;
 
     // ── Tax rules ─────────────────────────────────────────────────────────────
 
@@ -55,7 +56,10 @@ public class TaxService {
             throw new IllegalArgumentException("Tax rate must be between 0 and 1.");
         }
         TaxRule saved = ruleRepository.save(rule);
-        auditLogService.log(null, "system", "TAX_RULE_SAVED", "TAX_RULE",
+        User actor = currentUser();
+        auditLogService.log(actor == null ? null : actor.getId(),
+                actor == null ? "system" : actor.getUsername(),
+                "TAX_RULE_SAVED", "TAX_RULE",
                 String.valueOf(saved.getId()), saved.getCode());
         return saved;
     }
@@ -444,23 +448,16 @@ public class TaxService {
                     "Unsupported receipt content type. Allowed types: application/pdf, image/png, image/jpeg, image/webp.");
         }
 
-        Path uploadRoot = Paths.get(System.getProperty("user.home"), "stockflow-uploads", "receipts")
-                .toAbsolutePath().normalize();
-        Files.createDirectories(uploadRoot);
-        String sanitized = originalName.replaceAll("[^a-zA-Z0-9._-]", "_");
-        String safeFileName = System.currentTimeMillis() + "_" + sanitized;
-        Path filePath = uploadRoot.resolve(safeFileName).normalize();
-        if (!filePath.startsWith(uploadRoot)) {
-            throw new IllegalArgumentException("Invalid receipt file path.");
-        }
-        Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+        String tenantId = com.inventory.backend.tenant.TenantContext.getCurrentTenantId();
+        String namespace = (tenantId != null && !tenantId.isBlank() ? tenantId : "default") + "/receipts";
+        String storedLocation = objectStorageService.store(namespace, originalName, file.getInputStream());
 
         TaxCalculationDTO calc = calculateReceipt(amount, treatment, taxInclusive, receiptName);
         User accountant = currentUser();
 
         TaxReceipt receipt = TaxReceipt.builder()
                 .receiptName(receiptName != null ? receiptName : originalName)
-                .filePath(filePath.toString())
+                .filePath(storedLocation)
                 .fileType(file.getContentType())
                 .detectedAmount(money(amount))
                 .taxableAmount(calc.taxableAmount())
@@ -492,7 +489,7 @@ public class TaxService {
         TaxReceipt receipt = taxReceiptRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Receipt not found."));
         if (receipt.getFilePath() != null) {
-            try { Files.deleteIfExists(Paths.get(receipt.getFilePath())); } catch (IOException ignored) {}
+            objectStorageService.deleteIfExists(receipt.getFilePath());
         }
         taxReceiptRepository.deleteById(id);
         User user = currentUser();

@@ -1,37 +1,62 @@
 # StockFlow Security & Isolation Audit Report
 
-**Audit Date:** 2026-12-01  
-**Authentication Mechanism:** Stateless JWT (`JwtAuthenticationFilter`) + Spring Security `@PreAuthorize`  
-**Filter Chain Order:** `RateLimitFilter` -> `JwtAuthenticationFilter` -> `TenantFilter` -> `BranchFilter`
+**Audit Date:** 2026-12-22
+**Authentication Mechanism:** Stateless JWT (`JwtAuthenticationFilter`) + Spring Security `@PreAuthorize`
+**Filter Chain Order:** `RateLimitFilter` → `JwtAuthenticationFilter` → `TenantFilter` → `BranchFilter`
 
 ---
 
-## 1. Security Controls Verified & Remediated
+## 1. Secret Management & Git History Assessment
 
-| Control Area | Status | Findings & Actions |
+- **Current tracked files:** No real production secrets found in tracked source code, `application.properties`, `docker-compose.yml`, or `.env-example`.
+  - `application.properties` uses `${DATABASE_PASSWORD:}` and `${JWT_SECRET:}` with fail-fast `StartupConfigValidator`.
+  - `docker-compose.yml` uses mandatory `${POSTGRES_PASSWORD:?...}` and `${REDIS_PASSWORD:?...}` syntax.
+  - `.env-example` contains placeholders only (`CHANGE_ME_*`).
+  - `docs/database-operations.md:77` previously contained `export PGPASSWORD=stockflowpassword` — **replaced** with `<CHANGE_ME_DATABASE_PASSWORD>`.
+- **Historical Git exposure (`stockflowpassword`):**
+  - Found in **17 historical commits** starting from `19dfacc` (`Initial commit`).
+  - Values are **never reproduced** here.
+  - **Required remediation (owner action):**
+    1. Confirm any real database/environment using that credential has been rotated.
+    2. With explicit owner approval, run `git-filter-repo --replace-text` on a fresh mirror clone.
+    3. Force-push updated refs and instruct all collaborators to re-clone or hard-reset.
+- **Tracked root artifacts removed:** `logfile` (PostgreSQL startup log, no credentials), `logfile.txt` (PostgreSQL startup log, no credentials), and `stockflow_backup.tar` (0-byte empty file) removed via `git rm` and excluded in `.gitignore`.
+- **Note on untracked local files:** `.env` (gitignored), `backend.zip` (3.65 GB, gitignored), `hs_err_*.log` and `replay_*.log` (gitignored) remain local only.
+
+---
+
+## 2. Dependency & Automated Security Scanning
+
+- **Configured:**
+  - `.github/dependabot.yml` (weekly updates for Maven, npm, Docker, GitHub Actions).
+  - `.github/workflows/security.yml` (Gitleaks secret scanning, `npm audit --omit=dev --audit-level=high`, Trivy container image scanning).
+- **Local `npm audit --omit=dev` result (2026-12-22):**
+  - **Critical:** 0
+  - **High:** 0
+  - **Moderate:** 1 — `semver` `7.0.0 - 7.8.5` (GHSA-rfgr-cjwv-66j6, ReDoS in range parsing under `node_modules/sharp/node_modules/semver`). Fix available via `npm audit fix` when upgrading `sharp`.
+  - **Low / Info:** 0
+
+---
+
+## 3. Application Security Controls Verified
+
+| Control Area | Status | Evidence |
 | --- | --- | --- |
-| Password & Secret Exposure (`User`, `Expense`) | **LOCALLY VERIFIED** | Added `@JsonIgnore` on `User.passwordHash`, `Expense.createdByUser`, and `Expense.approvedBy` to prevent credential hash serialization and lazy graph leakage |
-| POS Server-Side Authority (`POSContextService`, `SaleOrderService`, `BranchFilter`) | **LOCALLY VERIFIED** | Backend owns `organization`, `branch`, `warehouse`, `taxRate`, and `maxDiscountPercent`; browser-supplied mismatched `warehouseId` rejected (`409 WAREHOUSE_MISMATCH`); discount limit enforced server-side (`403` without `PRICE_CHANGE_APPROVE`) |
-| Multi-Tenant & Multi-Branch Isolation | **LOCALLY VERIFIED** | `TenantIsolationIntegrationTest` (8/8), `PosContextIntegrationTest` (5/5), and `PosNegativeIntegrationTest` (9/9) verify cross-tenant isolation, `BRANCH_DISABLED` conflict handling, and `AccessDeniedException` enforcement |
-| Client Session & Cache Cleanup (`AuthProvider`, `QueryProvider`, `apiClient`) | **LOCALLY VERIFIED** | Dispatched `LOGOUT_EVENT` (`stockflow:logout`) on logout and cleared TanStack `QueryClient` on logout & `SESSION_EXPIRED_EVENT` (401) so stale user/tenant cache never leaks across logins |
-| Role-Permission Seeding Integrity (`RolePermissionCatalog`, `Permission`) | **LOCALLY VERIFIED** | Deduplicated permission definitions and implemented `Permission.equals`/`hashCode` on natural key `name`; eliminated startup seeding exceptions |
-| Rate Limiting & CORS Configuration | **LOCALLY VERIFIED / PROD BLOCKED** | `SecurityConfigCorsTest` passed locally; live Render CORS preflight (`https://yemom-inventory-system.vercel.app` -> `https://inventory-system-vxcz.onrender.com`) **BLOCKED** (Render timed out) |
-| Production Bundle Host Leakage Check | **LOCALLY VERIFIED** | `apiClient.ts` statically accesses `process.env.NEXT_PUBLIC_API_BASE_URL`; Next.js prod build verified 0 `localhost:8081` occurrences in `.next/static` and 100% `apiBaseUrl.test.ts` pass |
-| Chapa Webhook & Payment Trust Boundary | **LOCALLY VERIFIED (Unit/Mock)** | Webhook signature & payment direction enforced server-side (`chapa.enabled=false` in test profile; live Chapa sandbox/prod not executed) |
+| JWT Validation (`JwtUtilTest`) | **VERIFIED** | 10/10 unit tests passed |
+| Startup Secret Validation (`StartupConfigValidatorTest`) | **VERIFIED** | 8/8 unit tests passed |
+| Role-Permission Catalog (`RolePermissionCatalogTest`) | **VERIFIED** | 52/52 unit tests passed |
+| Role-Permission Enforcement (`RolePermissionEnforcementIntegrationTest`) | **VERIFIED** | 19/19 tests passed |
+| CORS Policy (`SecurityConfigCorsTest`) | **VERIFIED** | 8/8 unit tests passed |
+| Chapa Webhook Signature & Config | **VERIFIED** | `ChapaWebhookSignatureVerifierTest` (10/10), `ChapaConfigurationValidatorTest` (17/17) |
+| Tax Rule Audit Attribution (`TaxService.saveRule`) | **FIXED** | Now logs authenticated `actor.getId()` and `actor.getUsername()` instead of `"system"` |
+| File Upload Storage Abstraction | **IMPROVED** | `ObjectStorageService` + `LocalObjectStorageService` with tenant-scoped namespace & path-traversal check; extension + content-type allowlist preserved |
+| Cross-Tenant & Branch Isolation | **IMPLEMENTED** | `TenantContext` / `BranchContext` enforced; `TenantIsolationIntegrationTest` requires live PostgreSQL `TEST_DATABASE_URL` |
+| Sales Orders Cashier Scoping | **FIXED** | `@Transactional(readOnly = true)` + explicit `countQuery` in `SaleOrderService` / `SaleOrderRepository` |
+| Notifications Permission Scoping | **IMPLEMENTED** | `NotificationService` filters every source by caller's authorities & branch |
+| Client Session & Cache Cleanup | **IMPLEMENTED** | Logout & 401 clear TanStack `QueryClient` and auth state |
 
 ---
 
-## 2. Specific Vulnerability Fixes Made
-
-1. **Unauthorized Discount Bypass (`SaleOrderService.createSale`):**
-   - Previously, `enforceDiscountLimit(...)` was not invoked on line and order discounts inside `createSale`. Both are now validated before totals and journal entries are posted.
-2. **Stale Cache Retention Across Logout (`AuthProvider.tsx` & `QueryProvider.tsx`):**
-   - Previously, logging out cleared `localStorage` tokens but left cached React Query responses in memory for up to `gcTime = 10m`. Logging out now fires `stockflow:logout`, clearing `QueryClient` immediately.
-3. **Production URL Env Inlining (`apiClient.ts`):**
-   - Previously, `process.env[PRODUCTION_API_VARIABLE]` prevented Webpack/Turbopack from statically inlining `NEXT_PUBLIC_API_BASE_URL` into client bundles, risking `ApiConfigurationError` or broken API routing in browser builds. Static `process.env.NEXT_PUBLIC_API_BASE_URL` now compiles cleanly into client chunks.
-
----
-
-## 3. Repository Hygiene Check
-
-- Confirmed no real secrets were committed (`frontend/.env.local` remains gitignored and untracked; test passwords and test JWT secrets are strictly isolated to test configs and temporary local verification commands).
+## 4. Residual Risks
+1. `LocalObjectStorageService` is for single-node/dev use; configure an S3-compatible adapter for production multi-instance durability and signed download URLs.
+2. Live Chapa webhook/payment tests and cross-tenant PostgreSQL integration tests require environment credentials / running Postgres container.

@@ -66,3 +66,24 @@ frontend/.jest-cache/
 
 # Local archive backups (exceeds GitHub 100 MB limit)
 backend.zip
+stockflow_backup.tar
+*.tar
+*.tar.gz
+*.sql.gz
+*.dump
+*.bak
+
+# Local PostgreSQL / debug logs
+logfile
+logfile.txt
+
+# Private keys & certificates
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# Local uploaded files / private object storage
+uploads/
+storage/
